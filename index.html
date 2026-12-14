@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <link rel="manifest" href="manifest.webmanifest">
+  <title>Web learning path · Orbit School</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="player.css?v=course-plans">
+  <script src="catalog.js" defer></script>
+  <script src="lessons.js" defer></script>
+  <script src="workshops.js" defer></script>
+  <script src="web-topics.js" defer></script>
+  <script src="editor-ui.js" defer></script>
+  <script src="progress.js" defer></script>
+  <script src="sync.js" defer></script>
+  <script src="router.js" defer></script>
+  <script src="offline-cache.js" defer></script>
+  <script src="app.js?v=code-playback" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header><div class="bar">
+    <a class="brand" href="?" aria-label="Orbit School home">orbit<span class="brand-dot">.</span><small>school</small></a>
+    <nav aria-label="Main navigation"><a id="plan-link" href="?view=plan">Learn</a><a id="catalog-link" href="?view=all">Courses</a><a id="path-link" href="?path=web">Web path</a><a id="roadmap-link" href="?view=roadmap">Roadmap</a><a id="online-link" href="?view=online">Online</a><a id="saved-link" href="?view=saved">Saved <span id="saved-count">0</span></a></nav>
+    <div class="tools"><a id="sync-link" class="tool-link" href="?view=sync">Sync</a><button id="search-open" aria-label="Search courses and lessons">⌕ <span>Search</span> <kbd>Ctrl K</kbd></button><button id="theme" aria-label="Dark theme" aria-pressed="false">☾</button></div>
+  </div></header>
+  <main id="main" class="wrap" tabindex="-1"></main>
+  <dialog id="finder"><div class="dialog-head"><label for="find-query">Search courses and lessons</label><button id="close-search" aria-label="Close search">×</button></div><input id="find-query" type="search" placeholder="Try offline, signals, or TypeScript"><div id="find-list"></div></dialog>
+  <footer><span>Orbit School</span><a href="#main">Back to top ↑</a></footer>
+</body>
+</html>
