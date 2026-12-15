@@ -15,6 +15,7 @@ const ROOT = new URL('../', import.meta.url);
 const DIST = fileURLToPath(new URL('dist/', ROOT));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.py': 'text/plain', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 const VIEWS = ['?', '?path=web', '?view=all', '?view=online', '?view=roadmap', '?view=plan', '?view=dashboard', '?view=review', '?view=portfolio', '?view=sync',
+  '?view=study&track=roadmap-html', '?view=study&track=roadmap-javascript&exercise=bindings',
   '?course=online-accessibility&lesson=1&step=2', '?course=roadmap-system-design&lesson=21&step=2', '?course=online-react&lesson=1&step=3'];
 
 await buildSite();
@@ -139,6 +140,32 @@ try {
     await page.goto(base + '?view=portfolio', { waitUntil: 'networkidle' });
     if (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) > 2) failures.push('Empty portfolio overflows on a phone');
 
+    // A cold visit should resume the same lesson. Quick exercise progress is separate.
+    await page.goto(base, {waitUntil:'networkidle'});
+    if (!await page.$('.resume-banner a[href*="lesson=2"]')) failures.push('Home lost the last lesson on reload');
+    await page.click('.study-start a[href*="roadmap-javascript"]');
+    await page.fill('#study-search','reassign a variable');
+    await page.click('#study-list a[href*="exercise=bindings"]');
+    await page.locator('[data-snippet]').filter({hasText:'const'}).click();
+    await page.waitForSelector('[data-snippet][data-result="wrong"]');
+    await page.locator('[data-snippet]').filter({hasText:'let'}).click();
+    await page.waitForFunction(() => document.querySelector('#study-output')?.textContent === '1');
+    await page.fill('#study-code','console.log(42)');
+    await page.click('#study-run');
+    await page.waitForFunction(() => document.querySelector('#study-output')?.textContent === '42');
+    await page.click('#study-restart');
+    if (!await page.locator('#study-code').evaluate(el => el.readOnly && el.value.includes('____'))) failures.push('Exercise reset did not restore the gap');
+    await page.click('.study-switch .back');
+    await page.waitForSelector('#topic-1[aria-current="location"]');
+    if (!await page.locator('a[href*="exercise=bindings"]').first().innerText().then(t => t.includes('Solved'))) failures.push('Guide lost exercise progress');
+    await page.selectOption('#study-course','roadmap-python');
+    await page.waitForSelector('#study-list a[href*="exercise=print"]');
+    await page.goto(base + '?course=roadmap-node&lesson=18&step=4', {waitUntil:'networkidle'});
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)) failures.push('Node practice overflows on a phone');
+    await page.goto(base + '?course=online-react&lesson=1&step=4', {waitUntil:'networkidle'});
+    await page.click('[data-recall=retry]');
+    const firstMiss = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('orbit.srs.v1')).items)[0]?.misses);
+    if (firstMiss !== 1) failures.push('One checkpoint miss counted as ' + firstMiss);
     await browser.close();
     console.log(`Browser: ${VIEWS.length} views + interactive Track 1-3 & mobile checks passed in Chromium`);
   }

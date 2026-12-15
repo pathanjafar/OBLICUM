@@ -1363,7 +1363,7 @@ test('router.js ensureScripts deduplicates script tags in sequential order and r
   const LAZY_CURRICULUM_SCRIPTS = run('LAZY_CURRICULUM_SCRIPTS');
 
   assert.equal(Array.isArray(LAZY_CURRICULUM_SCRIPTS), true);
-  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 39);
+  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 41);
   assert.equal(LAZY_CURRICULUM_SCRIPTS[0], 'roadmap-content.js');
   assert.equal(LAZY_CURRICULUM_SCRIPTS[LAZY_CURRICULUM_SCRIPTS.length - 1], 'player.js');
 
@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v3 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v4 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v3');
-  assert.ok(shellStore, 'install must create orbit-shell-v3');
+  const shellStore = stores.get('orbit-shell-v4');
+  assert.ok(shellStore, 'install must create orbit-shell-v4');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v3 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v4 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2032,8 +2032,8 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(activatePromises);
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
-  assert.equal(stores.has('stale-temp-cache'), false, 'outdated cache stale-temp-cache must be deleted');
-  assert.equal(stores.has('orbit-shell-v3'), true, 'orbit-shell-v3 must be kept');
+  assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
+  assert.equal(stores.has('orbit-shell-v4'), true, 'orbit-shell-v4 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3906,7 +3906,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v3', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v4', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4085,6 +4085,6 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v3'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v4'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });

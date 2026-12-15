@@ -1,5 +1,5 @@
 // Raise this number with every release that changes scripts. Returning visitors then get one complete set of files.
-const SHELL_CACHE = 'orbit-shell-v3';
+const SHELL_CACHE = 'orbit-shell-v4';
 const VENDOR_CACHE = 'orbit-vendor-v1';
 const ACTIVE_CACHES = [SHELL_CACHE, VENDOR_CACHE];
 
@@ -64,6 +64,8 @@ const SHELL_ASSETS = [
   'roadmap.js',
   'course-checkpoints.js',
   'learning-plan.js',
+  'topic-exercises.js',
+  'study-guide.js',
   'player.js',
   'python-worker.js',
   'python-trace.py',
@@ -201,7 +203,7 @@ if (typeof swScope?.addEventListener === 'function' && swCaches) {
     event.waitUntil(
       swCaches.keys()
         .then(async keys => {
-          const outdated = keys.filter(key => !ACTIVE_CACHES.includes(key));
+          const outdated = keys.filter(key => /^orbit-(shell|vendor)-/.test(key) && !ACTIVE_CACHES.includes(key));
           await Promise.all(outdated.map(key => swCaches.delete(key)));
           if (typeof swClients?.claim === 'function') await swClients.claim();
           // A page opened before the update still runs the old scripts and would load new ones beside them.

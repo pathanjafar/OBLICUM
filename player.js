@@ -231,6 +231,7 @@ function renderLesson(c,index,options={}) {
   const afterLesson=path.lessons[pathIndex+1]?planLessonUrl(goal,path.lessons[pathIndex+1]):planUrl(goal);
   const key=planProgressKey(goal,item);
   savePlanValue('orbit.plan.goal',goal);savePlanValue('orbit.plan.'+goal+'.last',key);savePlanValue(key+'.step',pos);
+  savePlanValue('orbit.study.resume',JSON.stringify({key,goal,courseSlug:c.slug,courseTitle:c.title,lessonIndex:index,title:unit.title,step:pos}));
   const draft='orbit.work.'+c.slug+'.'+unit.title;
   const practice=steps.find(s=>s.kind==='Practice');
   const newDomEditor=c.slug==='roadmap-javascript'&&unit.title==='The DOM and events';
@@ -264,7 +265,7 @@ function renderLesson(c,index,options={}) {
   main.innerHTML=`<div class="lesson-player"><div class="player-crumb"><a href="${linkTo(c)}">${c.title}</a><span>›</span>Lesson ${index+1} of ${units.length}</div>
     <h1>${escapeHtml(unit.title)}</h1><p class="player-intro">${escapeHtml(unit.introduction)}</p>
     <p class="player-meta">About ${estMinutes} minutes, ${steps.length} steps, ${escapeHtml(String(unit.level||c.level).toLowerCase())} level</p>
-    <div class="player-utilities"><button id="share-step" class="secondary share-step-btn">Share this step</button><a href="${planUrl(goal)}">${escapeHtml(path.title)} plan</a>${pos?`<a href="${stepHref(0)}">Theory &amp; worked example</a>`:''}<a href="${linkTo(c)}#lessons">Lesson contents</a><span id="share-result" role="status"></span></div>
+    <div class="player-utilities"><button id="share-step" class="secondary share-step-btn">Share this step</button><a href="${planUrl(goal)}">${escapeHtml(path.title)} plan</a>${pos?`<a href="${stepHref(0)}">Theory &amp; worked example</a>`:''}<a href="${linkTo(c)}#lessons">Lesson contents</a><a href="?view=study&amp;track=${c.slug}#topic-${index+1}">Study by topic</a><span id="share-result" role="status"></span></div>
     ${pos===0?`<p class="plan-focus"><strong>What to watch</strong> ${escapeHtml(item[2])}</p>`:''}
     <div class="step-track" role="group" aria-label="Lesson steps">${steps.map((s,n)=>`<a href="${stepHref(n)}" title="${n+1}. ${escapeHtml(s.heading)}" aria-label="Step ${n+1}: ${escapeHtml(s.heading)}" ${n===pos?'aria-current="step"':''} class="${n<=pos?'reached':''}"><span></span><small>${escapeHtml(s.kind)}</small></a>`).join('')}</div>
     <div class="player-grid"><div class="player-left"><section class="step-card" data-step-kind="${escapeHtml(current.kind.toLowerCase())}"><div class="step-caption"><span class="step-pill-badge">${escapeHtml(current.kind)}</span><span>Step ${pos+1} of ${steps.length}</span></div>
@@ -277,6 +278,7 @@ function renderLesson(c,index,options={}) {
     <div class="step-move">${pos?`<a class="secondary" href="${stepHref(pos-1)}">← Back</a>`:`<a class="secondary" href="${stepHref(theory.practiceIndex+1)}">Go to practice</a>`}
     ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">Next: ${escapeHtml(steps[pos+1].kind)}</a>`:`<a id="next-lesson" class="${isDone?'primary':'secondary'}" href="${afterLesson}">${isDone?escapeHtml(nextLabel):'Skip for now'}</a><button type="button" class="${isDone?'secondary':'primary'}" id="finish-step">${isDone?'Lesson completed ✓':nextItem?'Complete and continue':'Complete lesson'}</button>`}</div>
     <div class="step-key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd><span>move between steps</span></div></section>
+    ${(current===theory||current.review)&&typeof lessonStudyLinks==='function'?lessonStudyLinks(c,index):''}
     ${current===theory&&typeof lessonLearnCardMarkup==='function'?lessonLearnCardMarkup(c,unit,steps):''}</div>
     <div class="player-resizer" role="separator" aria-orientation="vertical" aria-label="Resize explanation and workspace panels" aria-valuemin="30" aria-valuemax="65" aria-valuenow="41" tabindex="0"></div>
     <div class="example-stack">${diagramHtml}${current.story?workedExampleMarkup(current.story):''}${current.scene?sceneMarkup(current.scene):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.simulator&&typeof simulatorMarkup==='function'?simulatorMarkup(current.simulator):''}${current.lab?labMarkup(current.lab)+(typeof progressiveHintMarkup==='function'?progressiveHintMarkup(current.lab):''):current.edit?`<section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>Editable example</span></div>${editor()}</section>${!current.lab&&unit.solution&&typeof progressiveHintMarkup==='function'?progressiveHintMarkup({task:current.body,solution:unit.solution,hint:unit.expected}):''}`:current.materials&&!displayCode?roadmapMaterials(current.materials):codePanelHtml}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}</div></div>
@@ -310,8 +312,9 @@ function renderLesson(c,index,options={}) {
     if(saved)feedback(saved);
     for(const button of box.querySelectorAll('button'))button.onclick=()=>{
       const result=button.dataset.recall==='pass'?'passed':'retry';
-      savePlanValue(key,result);feedback(result);
-      if(typeof recordCheckpointAttempt==='function'){recordCheckpointAttempt(key,result==='passed');updateReviewBadge?.();}
+      feedback(result);
+      if(typeof recordCheckpointAttempt==='function')recordCheckpointAttempt(key,result==='passed');
+      savePlanValue(key,result);updateReviewBadge?.();
       if(result==='passed'){
         const finish=document.querySelector('#finish-step');
         if(!q||!finish?.disabled||completed.has(index))complete();

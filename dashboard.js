@@ -43,7 +43,20 @@ function resumeTarget(last) {
 }
 
 function resumeBannerMarkup(storage) {
-  const target = resumeTarget(typeof getLastActivity === 'function' ? getLastActivity(storage) : null);
+  let target = resumeTarget(typeof getLastActivity === 'function' ? getLastActivity(storage) : null);
+  // The home page does not load the plan definitions until a course opens.
+  if (!target && typeof activePlan !== 'function') {
+    try {
+      const store = resolveStorage(storage);
+      const last = JSON.parse(readStorageItem(store, 'orbit.study.resume'));
+      const goal = readStorageItem(store, 'orbit.plan.goal');
+      if (last && last.goal === goal && last.key === readStorageItem(store, 'orbit.plan.' + goal + '.last') &&
+          pathOrder.includes(last.courseSlug) && Number.isInteger(last.lessonIndex) && last.lessonIndex >= 0) {
+        const href = '?' + new URLSearchParams({goal, course:last.courseSlug, lesson:last.lessonIndex+1, step:last.step});
+        target = {href, title:last.title, course:last.courseTitle, step:last.step};
+      }
+    } catch {}
+  }
   const due = typeof getDueReviewCount === 'function' ? getDueReviewCount(storage) : 0;
   if (!target && !due) return '';
   return `<aside class="resume-banner" aria-label="Continue learning">
@@ -697,11 +710,14 @@ function renderHome(options = {}) {
       <div class="home-pitch"><h1>Say what the code will do. Then run it.</h1>
         <p class="lead">Orbit School teaches web and full-stack development in short lessons. Each one asks for your prediction before it shows you the answer.</p>
         <p class="home-terms">Free, no account, and everything runs in your browser.</p>
-        <div class="actions"><a class="primary" href="${dashEscape(pathHref(pathOrder[0], 1))}">Start the first lesson</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
+        <div class="actions"><a class="primary" href="${dashEscape(pathHref(pathOrder[0], 1))}">Start the first lesson</a><a class="secondary" href="#subjects">Choose a subject</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
       <section class="home-try" aria-labelledby="home-ask"><pre class="home-code"><code>${dashEscape(q.code)}</code></pre>
         <fieldset class="choices"><legend id="home-ask">${dashEscape(q.ask)}</legend>${q.answers.map((answer, i) => `<button type="button" class="choice" data-home-choice="${i}" aria-pressed="false"><span>${dashEscape(answer)}</span></button>`).join('')}</fieldset>
         <div id="home-result" role="status"></div></section>
     </div>
+    <section class="study-start" id="subjects" aria-labelledby="study-start-title"><h2 id="study-start-title">Study by topic</h2>
+      <p>Pick a subject. Follow the lessons in order or practice one skill at a time.</p>
+      <div>${[['html','HTML','&lt;/&gt;'],['css','CSS','#'],['javascript','JavaScript','JS'],['typescript','TypeScript','TS'],['python','Python','Py']].map(([slug,name,icon])=>`<a href="?view=study&amp;track=roadmap-${slug}"><b aria-hidden="true">${icon}</b>${name}<span aria-hidden="true">→</span></a>`).join('')}</div></section>
     <section class="home-ways" aria-labelledby="home-ways-title"><h2 id="home-ways-title">Where to start</h2>
       <dl><div><dt><a href="?path=web">New to the web</a></dt><dd>One path through every course, from how the web works to a finished project.</dd></div>
       <div><dt><a href="?view=roadmap">Aiming for full-stack</a></dt><dd>Tracks that build from the browser to databases, Python and system design.</dd></div>

@@ -244,7 +244,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v3'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v4'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -1331,4 +1331,51 @@ test('course path follows saved progress, and finishing a course points to the n
   finish('svelte', 1);
   assert.match(run(`courseFinishMarkup(${course('svelte')}, 2)`), /2 earlier lessons are still open/);
   assert.match(run(`nextCourseMarkup(${course('roadmap-system-design')})`), /Lead Tracker project/);
+});
+
+test('study guides link each lesson to its actual Practice step and cover all five subject tracks', () => {
+  const {run} = loadCurriculumContext(['router.js','player.js','app.js']);
+  const summary = run(`courses.map(c => ({
+    slug:c.slug, topics:studyTopics(c).map(t => ({
+      href:t.href, practice:addLessonActivities(c,t.unit,lessonSteps(c,t.index,t.unit))[t.practice - 1]?.kind,
+      extras:t.extras.length
+    }))
+  }))`);
+  assert.equal(summary.flatMap(c => c.topics).length, 309);
+  const subjects = ['roadmap-html','roadmap-css','roadmap-javascript','roadmap-typescript','roadmap-python'];
+  for (const {slug,topics} of summary) {
+    topics.forEach((topic,i) => {
+      assert.equal(topic.href, '?course=' + slug + '&lesson=' + (i+1));
+      assert.equal(topic.practice, 'Practice', topic.href);
+      if (subjects.includes(slug)) assert.ok(topic.extras > 0, topic.href);
+    });
+  }
+  let count = 0;
+  for (const slug of subjects) {
+    const exercises = run(`exercisesFor('${slug}')`);
+    const n = summary.find(c => c.slug === slug).topics.length;
+    const ids = new Set();
+    for (const x of exercises) {
+      assert.match(x.id,/^[a-z0-9-]+$/);
+      assert.ok(!ids.has(x.id), x.id);
+      ids.add(x.id);
+      assert.ok(x.lesson >= 1 && x.lesson <= n, x.id);
+      assert.ok(x.title && x.goal && x.reason && x.code.includes('§'), x.id);
+      assert.notEqual(x.answer, x.alternative);
+      count++;
+    }
+  }
+  assert.ok(count >= 200);
+});
+
+test('quick exercise saves survive backup merge without awarding a lesson or scheduling a recall', () => {
+  const {run, stubs} = loadCurriculumContext(['router.js','player.js','app.js']);
+  const key = run("studyDoneKey('roadmap-python','print')");
+  stubs.localStorage.setItem(key,'passed');
+  run('const exportedStudy = exportProgressBackup(localStorage)');
+  stubs.localStorage.clear();
+  run("applyBackupImport(exportedStudy,'merge',localStorage)");
+  assert.ok(run("exercisesFor('roadmap-python').find(x=>x.id==='print').done"));
+  assert.equal(run("getCourseProgress('roadmap-python').completedCount"),0);
+  assert.equal(run('getDueReviewCount()'),0);
 });

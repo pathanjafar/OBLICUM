@@ -37,6 +37,8 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'roadmap.js',
   'course-checkpoints.js',
   'learning-plan.js',
+  'topic-exercises.js',
+  'study-guide.js',
   'player.js'
 ];
 
@@ -81,6 +83,8 @@ const SCRIPT_LOADED_PROBES = {
   'roadmap.js': () => typeof renderRoadmapIndex === 'function',
   'course-checkpoints.js': () => typeof courseCheckpoints !== 'undefined',
   'learning-plan.js': () => typeof activePlan === 'function',
+  'topic-exercises.js': () => typeof topicExercises !== 'undefined',
+  'study-guide.js': () => typeof renderStudyGuide === 'function',
   'player.js': () => typeof renderLesson === 'function'
 };
 

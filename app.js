@@ -68,11 +68,11 @@ function updateNav() {
   const reviewView = !course && params.get('view')==='review';
   const view = params.get('view');
   // A course and all its lessons stay under one heading, however the learner reached them.
-  const activeSel = course?(course.roadmap?'#roadmap-link':'#catalog-link'):syncView?'#sync-link':dashView?'#dashboard-link':reviewView?'#review-link':view==='plan'?'#plan-link':view==='roadmap'?'#roadmap-link':view==='online'?'#online-link':savedView?'#saved-link':allView?'#catalog-link':params.get('path')==='web'?'#path-link':'';
+  const activeSel = course?(course.roadmap?'#roadmap-link':'#catalog-link'):syncView?'#sync-link':dashView?'#dashboard-link':reviewView?'#review-link':view==='plan'?'#plan-link':view==='roadmap'?'#roadmap-link':view==='study'?'#study-link':view==='online'?'#online-link':savedView?'#saved-link':allView?'#catalog-link':params.get('path')==='web'?'#path-link':'';
   if(activeSel)document.querySelector(activeSel)?.setAttribute('aria-current','page');
   const more = document.querySelector('#nav-more');
   if (more) {
-    if (['#online-link', '#path-link', '#saved-link'].includes(activeSel)) more.setAttribute('data-active', 'true');
+    if (['#study-link', '#online-link', '#path-link', '#saved-link'].includes(activeSel)) more.setAttribute('data-active', 'true');
     else more.removeAttribute('data-active');
   }
   closeNavMenus();
@@ -185,7 +185,7 @@ function outline(c) {
   main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink(trailLabel,trailHref)}</div>
     <div class="overview-mark">${mark(c,true)}<a class="eco" href="?view=all&eco=${c.ecosystem.toLowerCase()}">${c.ecosystem}</a></div>
     <h1>${c.index===0?'Learn Modern <br>Web Development':c.title}</h1><p class="subtitle">${subtitle}</p><p class="lead">${outcome}</p>
-    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
+    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a><a class="secondary" href="?view=study&amp;track=${c.slug}">Study by topic</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
     ${overview.statsHtml}</div>
     ${beforeCourseMarkup(c)}
     <section class="outline outline-cards" id="outline">
@@ -578,11 +578,20 @@ function searchSite() {
       if(terms.every(t=>lessonText.includes(t)))found.push([c,i,u.title,c.roadmap?'Roadmap · '+c.title:c.title]);
     });
   }
+  if(trimmed && typeof studySubjects!=='undefined'){
+    for(const slug of studySubjects){
+      const subject=courses.find(c=>c.slug===slug);
+      for(const [,id,title,goal,code,answer,alternative,reason] of topicExercises[slug]){
+        const text=[subject.title,title,goal,code,answer,alternative,reason].join(' ').toLowerCase();
+        if(terms.every(t=>text.includes(t)))found.push([subject,undefined,title,subject.title+' · Quick exercise',studyUrl(slug,id)]);
+      }
+    }
+  }
   const shown = trimmed ? found : found.slice(0, 8);
   const listEl = document.querySelector('#find-list');
   const noteHtml = !trimmed && found.length > 8 ? `<p class="finder-note">Showing 8 featured courses · type to search all ${courses.length} courses &amp; lessons</p>` : '';
   const footHtml = shown.length ? '<div class="finder-foot"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>' : '';
-  listEl.innerHTML=(shown.length?noteHtml+shown.map(([c,i,title,context])=>`<a href="${linkTo(c,i)}" role="option" aria-selected="false"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(context)}</small></a>`).join('')+footHtml:'<p class="finder-note">No matching courses or lessons.</p>');
+  listEl.innerHTML=(shown.length?noteHtml+shown.map(([c,i,title,context,href])=>`<a href="${escapeHtml(href||linkTo(c,i))}" role="option" aria-selected="false"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(context)}</small></a>`).join('')+footHtml:'<p class="finder-note">No matching courses or lessons.</p>');
   const links = [...(listEl.querySelectorAll?.('a') || [])];
   finderSelectedIdx = -1;
   if (trimmed && links.length) setFinderSelection(links, 0);
@@ -644,7 +653,7 @@ async function renderRoute() {
   params=parseRouteParams(location.search,location.hash,location.protocol);
   const rawHash=typeof location!=='undefined'?(location.hash||''):'';
   const view=params.get('view')||(!params.has('course')&&rawHash.includes('sync-backup=')?'sync':null);
-  const needsLazy=params.has('course')||['all','saved','online','plan','roadmap','sync','dashboard','review','portfolio'].includes(view);
+  const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio'].includes(view);
   if(needsLazy&&typeof ensureScripts==='function'&&(typeof areScriptsLoaded!=='function'||!areScriptsLoaded(LAZY_CURRICULUM_SCRIPTS))){
     // Show a loading state only when the lazy curriculum takes long enough to notice.
     const slow=setTimeout(()=>{
@@ -679,7 +688,8 @@ async function renderRoute() {
   }else if(params.has('course')){
     document.title='Course unavailable · Orbit School';
     main.innerHTML='<h1>Course unavailable</h1><a href="?view=all">Browse courses</a>';
-  }else if(view==='online')renderOnline();
+  }else if(view==='study')renderStudyGuide();
+  else if(view==='online')renderOnline();
   else if(view==='plan')renderRoadmapPlan({signal});
   else if(view==='roadmap')renderRoadmapIndex();
   else if(view==='sync'&&typeof renderSyncView==='function')renderSyncView({signal});

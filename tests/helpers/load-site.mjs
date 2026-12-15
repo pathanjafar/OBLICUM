@@ -52,7 +52,9 @@ export const ALL_CURRICULUM_FILES = [
   'roadmap-plan.js',
   'roadmap.js',
   'course-checkpoints.js',
-  'learning-plan.js'
+  'learning-plan.js',
+  'topic-exercises.js',
+  'study-guide.js'
 ];
 
 function createStorage() {
