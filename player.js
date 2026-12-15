@@ -200,11 +200,11 @@ function readPrediction(draft,quiz){
   const picked=saved===''?NaN:Number(saved);
   return Array.isArray(quiz?.answers)&&Number.isInteger(picked)&&picked>=0&&picked<quiz.answers.length?picked:-1;
 }
-function predictionMarkup({quiz,question,prompt,picked,note,review,predictHref}){
+function predictionMarkup({quiz,question,code,prompt,picked,note,review,predictHref}){
   if(quiz){
     if(picked<0)return review?`<p class="prediction-none">You haven’t made a prediction for this lesson. <a href="${predictHref}">Make one now</a></p>`:'';
     const right=picked===quiz.correct;
-    return `${question?`<p class="prediction-question">${escapeHtml(question)}</p>`:''}<dl class="prediction" data-result="${right?'right':'wrong'}"><div class="prediction-said"><dt>You predicted</dt><dd>${escapeHtml(quiz.answers[picked])}</dd></div><div class="prediction-happened"><dt>What happens</dt><dd>${right?'Just as you said':escapeHtml(quiz.answers[quiz.correct])}</dd></div></dl>`;
+    return `${question?`<p class="prediction-question">${escapeHtml(question)}</p>`:''}<dl class="prediction" data-result="${right?'right':'wrong'}"><div class="prediction-said"><dt>You predicted</dt><dd>${escapeHtml(quiz.answers[picked])}</dd></div><div class="prediction-happened"><dt>What happens</dt><dd>${right?'Just as you said':escapeHtml(quiz.answers[quiz.correct])}</dd></div></dl>${code?`<details class="prediction-code"><summary>Show the code you predicted</summary><pre>${escapeHtml(code)}</pre></details>`:''}`;
   }
   if(!prompt)return '';
   if(!note)return review?`<p class="prediction-none">You haven’t written a prediction for this lesson. <a href="${predictHref}">Write one now</a></p>`:'';
@@ -244,8 +244,8 @@ function renderLesson(c,index,options={}) {
   const hasNoteBox=Boolean((current.prompt||current.notes)&&!current.lab&&!current.edit);
   const predictPos=steps.findIndex(s=>s.kind==='Predict'),predictStep=steps[predictPos];
   const predicted=readPrediction(draft,predictStep?.quiz);
-  // Roadmap reviews already show the written prediction inside their review record.
-  const prediction=predictStep&&pos>predictPos&&!current.workedAnswer?predictionMarkup({quiz:predictStep.quiz,question:predictStep.quiz?.challenge||predictStep.heading,prompt:predictStep.prompt,picked:predicted,note:reviewDraft(draft+'.prediction').trim(),review:current.review,predictHref:stepHref(predictPos)}):'';
+  // Roadmap reviews show a written prediction inside their review record instead.
+  const prediction=predictStep&&pos>predictPos&&(predictStep.quiz||!current.workedAnswer)?predictionMarkup({code:predictStep.code!==current.code?predictStep.code:'',quiz:predictStep.quiz,question:predictStep.quiz?.challenge||predictStep.heading,prompt:predictStep.prompt,picked:predicted,note:reviewDraft(draft+'.prediction').trim(),review:current.review,predictHref:stepHref(predictPos)}):'';
   const isDone=completed.has(index),nextItem=path.lessons[pathIndex+1];
   const nextLabel=nextItem?'Next lesson: '+nextItem[1]:'Back to learning plan';
   const note=hasNoteBox?`<label class="note-title" for="notes">${escapeHtml(current.prompt||'Your implementation and observations')}</label><textarea id="notes" rows="4" spellcheck="false"></textarea>`:'';
@@ -257,8 +257,8 @@ function renderLesson(c,index,options={}) {
   const estMinutes=Math.max(4,Math.round(steps.length*1.5));
   const useCodeIo=!current.lab&&!current.edit&&(!current.materials||Boolean(displayCode));
   const outputHead=runKind?`<div class="terminal-head"><h3>Output</h3><button type="button" class="secondary step-run-btn" data-step-run="${escapeHtml(runKind)}">▶ Run</button></div>`:'<h3>Output</h3>';
-  // Predict shows the code alone: an output panel there would be empty or give the answer away.
-  const codePanelHtml=useCodeIo?`<div class="code-io-grid"><section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>${focus?'changed in this step':'source code'}</span></div>${sourceMarkup(displayCode,focus)}</section>${current.kind==='Predict'&&!current.run?'':`<section class="step-output${current.run?'':' output-terminal'}">${current.run?'<h3>Running example</h3><iframe id="step-preview" sandbox="allow-scripts allow-forms" title="Running example"></iframe>':`${outputHead}<pre class="terminal-out">${escapeHtml(output)}</pre><div class="step-live-host" hidden></div>`}</section>`}</div>`:'';
+  // Predict shows the code alone. Where the code can run, its output appears after the learner has answered.
+  const codePanelHtml=useCodeIo?`<div class="code-io-grid"><section class="source-panel"><div class="source-header"><strong>${escapeHtml(current.file||file)}</strong><span>${focus?'changed in this step':'source code'}</span></div>${sourceMarkup(displayCode,focus)}</section>${current.kind==='Predict'&&!current.run&&!q?.prints?'':`<section class="step-output${current.run?'':' output-terminal'}"${q?.prints&&current===predictStep?' hidden':''}>${current.run?'<h3>Running example</h3><iframe id="step-preview" sandbox="allow-scripts allow-forms" title="Running example"></iframe>':`${outputHead}<pre class="terminal-out">${escapeHtml(output)}</pre><div class="step-live-host" hidden></div>`}</section>`}</div>`:'';
   const diagramHtml=typeof lessonFlowDiagramMarkup==='function'&&current===theory?lessonFlowDiagramMarkup(c,unit,current,file):'';
   main.classList.add('player-wrap');
   main.innerHTML=`<div class="lesson-player"><div class="player-crumb"><a href="${linkTo(c)}">${c.title}</a><span>›</span>Lesson ${index+1} of ${units.length}</div>
@@ -269,7 +269,7 @@ function renderLesson(c,index,options={}) {
     <div class="step-track" role="group" aria-label="Lesson steps">${steps.map((s,n)=>`<a href="${stepHref(n)}" title="${n+1}. ${escapeHtml(s.heading)}" aria-label="Step ${n+1}: ${escapeHtml(s.heading)}" ${n===pos?'aria-current="step"':''} class="${n<=pos?'reached':''}"><span></span><small>${escapeHtml(s.kind)}</small></a>`).join('')}</div>
     <div class="player-grid"><div class="player-left"><section class="step-card" data-step-kind="${escapeHtml(current.kind.toLowerCase())}"><div class="step-caption"><span class="step-pill-badge">${escapeHtml(current.kind)}</span><span>Step ${pos+1} of ${steps.length}</span></div>
     <h2>${escapeHtml(current.heading)}</h2>${current===theory?`<div class="theory-copy"><div class="explain-grid"><section class="explain-block"><h3>Core idea</h3>${roadmapParagraphs(theory.definition)}</section><section class="explain-block"><h3>${escapeHtml(theory.context&&theory.context!==theory.definition?theory.contextTitle:'Why it works')}</h3>${roadmapParagraphs(theory.context&&theory.context!==theory.definition?theory.context:'Follow the worked comparison beside this explanation, predict how the code reacts before running it, and test your solution in the browser sandbox.')}</section></div></div>`:`<p class="step-body-copy">${escapeHtml(current.body)}</p>`}${prediction}${question}${note}
-    ${current.workedAnswer?`<section class="review-record"><h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p><h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:(codeReview?`<section class="review-record">${codeReview}</section>`:'')}
+    ${current.workedAnswer?`<section class="review-record">${predictStep?.quiz&&!reviewDraft(draft+'.prediction')?'':`<h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p>`}<h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:(codeReview?`<section class="review-record">${codeReview}</section>`:'')}
     ${current.workspace?`<a class="workspace-link" href="${courseGuide[4]}">Open ${escapeHtml(courseGuide[3])}</a>`:''}
     ${current.review?planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&s.animation)))):''}
     ${current.review?'<p id="finish-result" role="status"></p>':''}
@@ -350,6 +350,10 @@ function renderLesson(c,index,options={}) {
             const lines=[...(reply.lines||[]),...(reply.result||[]).map(r=>JSON.stringify(r))];
             outEl.textContent=lines.length?lines.join('\n'):output;
           }
+        }else if(kind==='python'){
+          const reply=await runPythonSnippet(displayCode,current.quiz?.packages,signal,text=>{if(outEl)outEl.textContent=text;});
+          if(signal?.aborted)return;
+          if(outEl)outEl.textContent=reply.error?reply.error+'\n\nExpected output:\n'+output:reply.text;
         }else if(kind==='ts'||kind==='tsx'){
           const compiled=typeof compileTypedSource==='function'?await compileTypedSource(displayCode,kind==='tsx',signal):{error:'TypeScript worker unavailable.'};
           if(signal?.aborted)return;
@@ -360,7 +364,7 @@ function renderLesson(c,index,options={}) {
           const res=evaluateFrameworkSnippet({framework:kind,source:displayCode});
           if(outEl)outEl.textContent=res.error?`Error: ${res.error}`:[...(res.logs||[]),res.text||output].filter(Boolean).join('\n');
         }else{
-          const wrapped='async function solve(){ try{\n'+displayCode+'\n}catch(e){console.log("Error:",e.message);} return true; }';
+          const wrapped='async function solve(){ try{\n'+displayCode+'\n}catch(e){console.log("Error:",e.message);} await new Promise(done=>setTimeout(done,150)); return true; }';
           const reply=typeof runJsCase==='function'?await runJsCase(wrapped,null,null,signal):{lines:[]};
           if(signal?.aborted)return;
           if(outEl){
@@ -458,6 +462,7 @@ function renderLesson(c,index,options={}) {
     const picked=Number(button.dataset.choice);
     markAnswer([...document.querySelectorAll('[data-choice]')],button,picked===q.correct);
     document.querySelector('#choice-result').textContent=answerFeedback(picked===q.correct,q.feedback[picked]);
+    if(q.prints&&current===predictStep){const panel=document.querySelector('.step-output');if(panel)panel.hidden=false;}
     return picked;
   }
   if(q&&current===predictStep&&predicted>=0){

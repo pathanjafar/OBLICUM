@@ -111,7 +111,7 @@ function jsLabBridge(){
     const moduleUrl='data:text/javascript;charset=utf-8,'+encodeURIComponent(source+'\nexport default solve;');
     const workerCode=`${setup||''}
       const lines = [];
-      const show = value => typeof value === 'string' ? value : JSON.stringify(value);
+      const show = value => value !== null && typeof value === 'object' ? JSON.stringify(value) : String(value);
       console.log = (...args) => { if(lines.length<30) lines.push(args.map(show).join(' ').slice(0,1000)); };
       onmessage = async ({data}) => {
         try { const {default:solve} = await import(${JSON.stringify(moduleUrl)}); const result = await solve(data); postMessage({result,lines}); }

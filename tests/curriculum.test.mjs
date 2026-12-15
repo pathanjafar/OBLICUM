@@ -1,3 +1,4 @@
+import vm from 'node:vm';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -1090,4 +1091,72 @@ test('every lesson opens with a visual built from its own content', () => {
   assert.equal(report.variables, null, '"Variables" must not match the ARIA diagram');
   assert.equal(report.reused.length, 0, 'One diagram reused across many lessons: ' + report.reused.join(' | '));
   assert.equal(report.generic, null, 'Lessons no longer fall back to one diagram per course');
+});
+
+test('marked predictions: the correct option is what the code really prints', async () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  const questions = JSON.parse(run(`JSON.stringify([...predictQuestions].flatMap(([track, entries]) => [...entries].map(([title, question]) => {
+    const course = courses.find(c => c.slug === 'roadmap-' + track);
+    const unit = lessons[course.slug].find(u => u.title === title);
+    return { track, title, ...question, wired: unit?.steps[0].quiz?.challenge === question.ask };
+  })))`));
+  const unmarked = run(`['javascript', 'python'].flatMap(track => lessons['roadmap-' + track].filter(u => !u.steps[0].quiz).map(u => track + ': ' + u.title)).join(', ')`);
+  assert.equal(unmarked, '', 'Lessons without a marked prediction');
+
+  const notPrinted = [];
+  for (const q of questions) {
+    const name = `${q.track}: ${q.title}`;
+    assert.ok(q.wired, `${name} does not match a lesson title`);
+    assert.ok(q.answers.length >= 3 && new Set(q.answers).size === q.answers.length, `${name} needs three different options`);
+    assert.equal(q.why.length, q.answers.length, `${name} must explain every option`);
+    assert.ok(Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length, name);
+    if (!q.prints) { notPrinted.push(q.title); continue; }
+    assert.equal(q.answers[q.correct], q.prints.join(', '), `${name} marks the wrong option`);
+    if (q.track === 'python') continue;
+    const lines = [];
+    const context = vm.createContext({ setTimeout, clearTimeout, console: { log: (...args) => lines.push(args.map(String).join(' ')) } });
+    vm.runInContext(q.code, context);
+    await new Promise(done => setTimeout(done, 90));
+    assert.deepEqual(lines, q.prints, `${name} prints something else`);
+  }
+
+  // Python snippets run together in one process, each with its own variables and a temporary folder.
+  const python = questions.filter(q => q.track === 'python' && q.prints);
+  const script = `
+import contextlib, io, json, os, sys, tempfile
+results = []
+os.chdir(tempfile.mkdtemp())
+for code in json.loads(sys.argv[1]):
+    out = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out):
+            exec(compile(code, "example.py", "exec"), {"__name__": "__main__"})
+        results.append(out.getvalue().splitlines())
+    except ModuleNotFoundError as error:
+        results.append({"missing": error.name})
+    except Exception as error:
+        results.append([f"{type(error).__name__}: {error}"])
+print(json.dumps(results))`;
+  const { stdout } = await promisify(execFile)('python', ['-c', script, JSON.stringify(python.map(q => q.code))]);
+  JSON.parse(stdout).forEach((lines, i) => {
+    // pandas and SQLAlchemy are optional on the machine that runs the tests.
+    if (lines.missing && python[i].packages?.includes(lines.missing)) return;
+    assert.deepEqual(lines, python[i].prints, `python: ${python[i].title} prints something else`);
+  });
+
+  // These need a page, several files, a server or another tool, so they were checked by hand.
+  assert.deepEqual(notPrinted, ['The DOM and events', 'Modules: import and export',
+    'Virtual environments and pip', 'Modules and packages', 'Calling APIs with requests', 'Testing with pytest',
+    'Building APIs with FastAPI', 'Packaging a project']);
+});
+
+test('a marked prediction shows its output only after an answer', () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  const html = step => run(`params = new URLSearchParams('course=roadmap-javascript&lesson=1&step=${step}'); renderLesson(courses.find(c => c.slug === 'roadmap-javascript'), 0); main.innerHTML;`);
+  const predict = html(1);
+  assert.equal(predict.split('data-choice=').length - 1, 3);
+  assert.match(predict, /class="step-output output-terminal" hidden/);
+  assert.ok(predict.includes('data-step-run="js"'));
+  assert.ok(!predict.includes('id="notes"'), 'No unmarked text box beside the choices');
+  assert.ok(html(5).includes('Make one now'), 'Review points back to the question when it was skipped');
 });

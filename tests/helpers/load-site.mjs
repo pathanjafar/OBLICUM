@@ -24,6 +24,7 @@ export const ALL_CURRICULUM_FILES = [
   'python-playground.js',
   'python-fundamentals.js',
   'lesson-scenarios.js',
+  'predict-questions.js',
   'lesson-activities.js',
   'teaching-notes.js',
   'lesson-teaching.js',

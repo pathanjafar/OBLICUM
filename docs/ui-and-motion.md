@@ -49,7 +49,7 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 
 `router.js` intercepts internal links and updates the URL with `history.pushState`. It then re-renders `#main`, scrolls to the top and moves focus to `<main>`, so keyboard and screen-reader users land on the new content.
 
-Curriculum-heavy views load 27 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
+Curriculum-heavy views load 29 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
 
 ### 3. Learn a topic: the lesson player
 
@@ -58,7 +58,7 @@ Most lessons have five or six steps. A segmented progress bar sits above the ste
 | Step | What the learner does | What they see |
 | --- | --- | --- |
 | Theory | Reads the idea and a worked example | Text beside a diagram of two cases: one column per stage, one row per case. The cases share a box while they are identical, so the fork shows where they part. SQL row lessons draw real tables and highlight rows found in only one case. 25 lessons also have a diagram of their own |
-| Predict | Chooses or writes a prediction before seeing anything run | Choices marked "Correct" or "Not quite", or a textarea. The first answer is saved locally as the prediction |
+| Predict | Chooses or writes a prediction before seeing anything run | Choices marked "Correct" or "Not quite", or a textarea. The first answer is saved locally as the prediction. In the JavaScript and Python roadmaps (`predict-questions.js`) the output and a Run button appear after the answer, and a test runs each snippet that prints something to confirm the marked option |
 | Observe | Watches the behaviour | Execution trace, browser preview, or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
 | Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide), three-tier hints, and a diff against one working solution (unified or side by side) |
@@ -113,7 +113,7 @@ Colour changes (borders, the diff highlight, dark theme) use plain transitions a
 
 ## Verification
 
-- `node --test tests/*.test.mjs`: 114 tests pass. They cover:
+- `node --test tests/*.test.mjs`: 116 tests pass. They cover:
   - the ZIP output, checked with Python's `zipfile`;
   - the Phase 5 importer, run under real Python 3;
   - the Phase 4 API, run in the Node sandbox;

@@ -385,6 +385,13 @@ function roadmapLesson(track,topic,index) {
     const answer='Only the missing-route request reached the HTTP server. Its GET received HTTP 404. The DNS failure returned no address, so the browser never sent an HTTP request. Inspect the hostname or DNS record for the first failure and the registered route for the second.';
     Object.assign(review,{workedAnswer:answer,quiz:{challenge:'Which failure proves an HTTP server received the request?',answers:['DNS failure, because the browser displayed an error.','The 404 response, because a server replied to GET.','Both failures, because the user opened a URL.'],correct:1,feedback:['DNS stops before the HTTP request can be sent.',answer,'Opening a URL starts resolution. An HTTP response is the evidence of a server reply.']}});
   }
+  const question=typeof predictQuestions==='undefined'?null:predictQuestions.get(track.slug)?.get(topic.title);
+  if(question){
+    const {code:snippet,ask,answers,correct,prints,why,file,packages,canRun}=question;
+    unit.steps[0]={kind:'Predict',heading:'What will this code do?',body:'Read the code and choose before you run anything. Your first answer is kept, so you can compare it later.',
+      code:snippet,file,expected:prints?.join('\n'),
+      quiz:{challenge:ask,answers,correct,feedback:why,prints,packages,run:prints&&canRun!==false?predictLanguages[track.slug]:''}};
+  }
   // Conceptual topics with a deterministic model get an interactive simulator on Observe.
   const simulator=typeof topicSimulator==='function'?topicSimulator(track.slug,topic.title):null;
   if(simulator&&!unit.steps[1].trace&&!unit.steps[1].animation)unit.steps[1].simulator=simulator;

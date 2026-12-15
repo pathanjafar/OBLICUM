@@ -1502,6 +1502,8 @@ function resolveStepExpectedOutput(course, unit, step, displayCode) {
 }
 
 function stepSnippetRunnable(course, unit, step, displayCode) {
+  // A marked prediction can be run, but only once it has an answer to compare with.
+  if (step?.quiz?.prints) return step.quiz.run;
   if (!step || step.run || step.lab || step.edit || step.kind === 'Predict') return '';
   const code = String(displayCode || '').trim();
   if (!code || code.length < 4) return '';

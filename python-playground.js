@@ -41,6 +41,34 @@ function pythonLabMarkup(lab) {
     <details><summary>Worked solution</summary><pre>${escapeHtml(lab.solution)}</pre></details></section>`;
 }
 
+// Runs one snippet from start to finish, without the editor, cases or line recorder.
+function runPythonSnippet(source,packages=[],signal,onStatus=()=>{}) {
+  return new Promise(resolve=>{
+    let worker,timer;
+    const finish=result=>{
+      clearTimeout(timer);worker?.terminate();
+      signal?.removeEventListener('abort',stop);
+      resolve(result);
+    };
+    const stop=()=>finish({error:'Execution stopped.'});
+    if(signal?.aborted)return stop();
+    signal?.addEventListener('abort',stop,{once:true});
+    try{
+      worker=new Worker('python-worker.js?v=3');
+      onStatus('Loading Python. The first run can take a few seconds.');
+      timer=setTimeout(()=>finish({error:'Python took too long to load.'}),45000);
+      worker.onmessage=({data})=>{
+        if(data.ready){
+          clearTimeout(timer);timer=setTimeout(()=>finish({error:'Stopped after 8 seconds.'}),8000);
+          onStatus('Running…');
+        }else if('text' in data)finish(data);
+      };
+      worker.onerror=()=>finish({error:'Python could not start.'});
+      worker.postMessage({source,sample:'',tests:null,packages});
+    }catch(error){finish({error:'Python could not start: '+error.message});}
+  });
+}
+
 function bindPythonLab(lab,key,options={}) {
   const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
   if(signal?.aborted)return;

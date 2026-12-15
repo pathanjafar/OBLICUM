@@ -36,6 +36,7 @@ export const SITE_RUNTIME_ASSETS = [
   'python-playground.js',
   'python-fundamentals.js',
   'lesson-scenarios.js',
+  'predict-questions.js',
   'lesson-activities.js',
   'teaching-notes.js',
   'lesson-teaching.js',

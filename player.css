@@ -605,3 +605,11 @@
   .step-track small{white-space:nowrap}
   .step-key-hint{display:none}
 }
+.choice span,.prediction dd{min-width:0;overflow-wrap:anywhere}
+.prediction-code{margin:-4px 0 18px}.prediction-code summary{font-size:var(--t1);color:var(--muted);cursor:pointer}.prediction-code pre{margin:8px 0 0;overflow-x:auto}
+/* On phones the code comes before the question, and the output after it */
+@media(max-width:760px){
+  .player-grid:has(.step-card[data-step-kind=predict]) :is(.player-left,.example-stack,.code-io-grid){display:contents}
+  .player-grid:has(.step-card[data-step-kind=predict]) .source-panel{order:-1;margin:0}
+  .player-grid:has(.step-card[data-step-kind=predict]) .step-output{order:1;margin:0}
+}

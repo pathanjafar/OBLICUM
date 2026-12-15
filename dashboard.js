@@ -219,6 +219,7 @@ function readSavedUnitStep(slug, title, totalSteps, store) {
     readStorageItem(store, draftBase + '.worked') ||
     readStorageItem(store, draftBase + '.lab') ||
     readStorageItem(store, draftBase + '.prediction') ||
+    readStorageItem(store, draftBase + '.answer') ||
     readStorageItem(store, draftBase + '.observations') ||
     readStorageItem(store, draftBase + '.editor')
   );

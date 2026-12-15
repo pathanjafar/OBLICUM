@@ -1363,7 +1363,7 @@ test('router.js ensureScripts deduplicates script tags in sequential order and r
   const LAZY_CURRICULUM_SCRIPTS = run('LAZY_CURRICULUM_SCRIPTS');
 
   assert.equal(Array.isArray(LAZY_CURRICULUM_SCRIPTS), true);
-  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 28);
+  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 29);
   assert.equal(LAZY_CURRICULUM_SCRIPTS[0], 'roadmap-content.js');
   assert.equal(LAZY_CURRICULUM_SCRIPTS[LAZY_CURRICULUM_SCRIPTS.length - 1], 'player.js');
 
