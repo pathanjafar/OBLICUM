@@ -57,7 +57,7 @@ Most lessons have five or six steps. A segmented progress bar sits above the ste
 
 | Step | What the learner does | What they see |
 | --- | --- | --- |
-| Theory | Reads the idea and a worked example | Text beside a diagram of two cases: one column per stage, one row per case. The cases share a box while they are identical, so the fork shows where they part. SQL row lessons draw real tables and highlight rows found in only one case. 23 topics also have a diagram of their own |
+| Theory | Reads the idea and a worked example | Text beside a diagram of two cases: one column per stage, one row per case. The cases share a box while they are identical, so the fork shows where they part. SQL row lessons draw real tables and highlight rows found in only one case. 25 lessons also have a diagram of their own |
 | Predict | Chooses or writes a prediction before seeing anything run | Choices marked "Correct" or "Not quite", or a textarea. The first answer is saved locally as the prediction |
 | Observe | Watches the behaviour | Execution trace, browser preview, or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
