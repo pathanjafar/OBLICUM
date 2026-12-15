@@ -1,5 +1,6 @@
-.player-wrap{width:min(1480px,95.5%)}
-.study-path {max-width:84ch;margin:0 0 40px}
+.player-wrap{width:var(--player-container,min(1600px,94.5%))}
+.study-path {max-width:none;margin:0 0 40px}
+.study-path .lead,.study-path>p {max-width:65ch}
 .course-plan-picker {display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;margin:1rem 0}
 .course-plan-picker label {font-weight:600}
 .typed-playground textarea {width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid var(--line);border-radius:var(--r1);background:var(--example-bg);color:var(--example-ink);font:var(--t1)/1.55 var(--mono)}
@@ -481,6 +482,7 @@
 
 /* Lesson instructions and controls */
 .player-left{display:flex;flex-direction:column;gap:14px;min-width:0}
+.example-stack{min-width:0;container-type:inline-size}
 .lab .actions{gap:8px;align-items:center}.lab .actions .primary{font-weight:600}.lab .actions .snapshot-share-btn{margin-left:auto}
 
 /* Visual execution flow diagram card */
@@ -511,7 +513,10 @@
 :root[data-theme=dark] .diagram-fail{border-color:#f87171;background:color-mix(in srgb,#ef4444 12%,var(--bg))}
 
 /* Side-by-side Code and dark Output terminal */
-.code-io-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:14px;align-items:start}
+.code-io-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:14px;align-items:start}
+@container (min-width:720px){
+  .code-io-grid:has(> .step-output:not([hidden])){grid-template-columns:minmax(0,1.35fr) minmax(260px,.9fr)}
+}
 .code-io-grid>.source-panel,.code-io-grid>.step-output{min-width:0;margin-top:0}
 .output-terminal{background:#161822;color:#e5e9f0;border-color:#262a3a;border-radius:var(--r2)}
 .output-terminal .output-label{background:#1e2230;color:#94a3b8;border-bottom:1px solid #2a2f42}
@@ -705,3 +710,38 @@
 }
 @keyframes scene-flash {from{background:var(--lesson-accent);color:var(--bg)}}
 @keyframes trip-send {from{transform:scaleX(0)}}
+
+/* Wide & ultrawide desktop responsiveness */
+@media(min-width:761px){
+  body:has(.player-wrap){--player-container:min(1600px,94.5%)}
+  body:has(.player-wrap) .bar,body:has(.player-wrap) footer{width:var(--player-container)}
+}
+@media(min-width:960px) and (min-height:760px){
+  .player-left:not(:has(details[open])){position:sticky;top:20px}
+}
+@media(min-width:1100px){
+  .overview>.band{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(280px,.65fr);column-gap:clamp(32px,5vw,72px);align-items:start}
+  .overview>.band>*{grid-column:1}
+  .overview>.band>.trail{grid-column:1 / -1}
+  .overview>.band>.overview-mark{justify-content:flex-start;gap:14px}
+  .overview>.band>.course-stats{grid-column:2;grid-row:2 / span 5;align-self:center;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 24px;margin:0;padding:20px 24px;border:1px solid var(--line);border-radius:var(--r2);background:var(--bg)}
+}
+@media(min-width:1200px){
+  .study-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}
+  .road-track .module-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 24px}
+  .plan-body:has(.capstone){max-width:none}
+  .plan-body:has(.capstone)>p,.plan-body:has(.capstone)>ul{max-width:76ch}
+}
+@media(min-width:1440px){
+  .mod-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
+  .sim-columns{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+}
+@media(min-width:1800px){
+  body:has(.player-wrap){--player-container:min(1880px,92%)}
+}
+@media(min-width:2200px){
+  body:has(.player-wrap){--player-container:min(2100px,88%)}
+}
+@media(min-height:920px){
+  .scene-code{max-height:540px}
+}

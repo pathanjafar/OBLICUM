@@ -119,11 +119,47 @@ try {
 
     // 6. The header must fit at every width, with nothing pushed off the right-hand edge
     await page.goto(base + '?view=all', { waitUntil: 'networkidle' });
-    for (const width of [320, 768, 961, 1000, 1024, 1100, 1200, 1201, 1280]) {
+    for (const width of [320, 768, 961, 1000, 1024, 1100, 1200, 1201, 1280, 1440, 1920, 2560]) {
       await page.setViewportSize({ width, height: 800 });
       const spill = await page.evaluate(() => Math.round(document.querySelector('.tools').getBoundingClientRect().right - document.documentElement.clientWidth));
       if (spill > 0) failures.push(`Header runs ${spill}px off screen at ${width}px`);
     }
+
+    // 6b. Big desktop layout alignment, side-by-side code/output, and multi-column utilization
+    await page.setViewportSize({ width: 1920, height: 1080 });
+    await page.goto(base + '?course=roadmap-javascript&lesson=1', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.code-io-grid .step-output', { timeout: 5000 });
+    const lesson1920 = await page.evaluate(() => {
+      const bar = document.querySelector('header .bar').getBoundingClientRect();
+      const main = document.querySelector('main#main').getBoundingClientRect();
+      const footer = document.querySelector('footer').getBoundingClientRect();
+      const io = [...document.querySelectorAll('.code-io-grid > *')].map(el => el.getBoundingClientRect());
+      return {
+        overflow: document.documentElement.scrollWidth - window.innerWidth,
+        barMainDiff: Math.round(Math.abs(bar.width - main.width)),
+        footerMainDiff: Math.round(Math.abs(footer.width - main.width)),
+        mainWidth: Math.round(main.width),
+        ioSideBySide: io.length >= 2 && Math.abs(io[0].top - io[1].top) <= 10
+      };
+    });
+    if (lesson1920.overflow > 2) failures.push(`Desktop 1920px overflow (${lesson1920.overflow}px) on lesson player`);
+    if (lesson1920.barMainDiff > 2 || lesson1920.footerMainDiff > 2) failures.push(`Header/footer misaligned with lesson player at 1920px (barDiff=${lesson1920.barMainDiff}, footerDiff=${lesson1920.footerMainDiff})`);
+    if (lesson1920.mainWidth < 1600) failures.push(`Lesson player too narrow at 1920px (${lesson1920.mainWidth}px)`);
+    if (!lesson1920.ioSideBySide) failures.push('Code and output did not sit side-by-side at 1920px');
+
+    await page.setViewportSize({ width: 2560, height: 1440 });
+    await page.goto(base + '?view=sync', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.sync-grid', { timeout: 5000 });
+    const sync2560 = await page.evaluate(() => {
+      const mainW = document.querySelector('main#main').getBoundingClientRect().width;
+      const topRow = ['#sync-export-panel', '#sync-import-panel', '#sync-offline-panel'].map(s => document.querySelector(s).getBoundingClientRect());
+      return {
+        mainWidth: Math.round(mainW),
+        rowAligned: topRow.every(r => Math.abs(r.top - topRow[0].top) <= 4)
+      };
+    });
+    if (sync2560.mainWidth < 1700) failures.push(`Main container did not expand at 2560px (${sync2560.mainWidth}px)`);
+    if (!sync2560.rowAligned) failures.push('Sync panels left an empty column in row 1 at 2560px');
 
     // 7. One correct answer saves the lesson and offers the next one.
     await page.setViewportSize({ width: 1280, height: 800 });
