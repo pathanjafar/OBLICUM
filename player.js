@@ -231,7 +231,6 @@ function renderLesson(c,index,options={}) {
   const afterLesson=path.lessons[pathIndex+1]?planLessonUrl(goal,path.lessons[pathIndex+1]):planUrl(goal);
   const key=planProgressKey(goal,item);
   savePlanValue('orbit.plan.goal',goal);savePlanValue('orbit.plan.'+goal+'.last',key);savePlanValue(key+'.step',pos);
-  savePlanValue('orbit.study.resume',JSON.stringify({key,goal,courseSlug:c.slug,courseTitle:c.title,lessonIndex:index,title:unit.title,step:pos}));
   const draft='orbit.work.'+c.slug+'.'+unit.title;
   const practice=steps.find(s=>s.kind==='Practice');
   const newDomEditor=c.slug==='roadmap-javascript'&&unit.title==='The DOM and events';
@@ -240,14 +239,25 @@ function renderLesson(c,index,options={}) {
   const codeReview=current.review&&practice?.lab?`<details><summary>Compare your code with the solution</summary>${typeof renderDiffMarkup==='function'?renderDiffMarkup(reviewDraft(draft+'.lab',practice.lab.starter),practice.lab.solution):`<h3>Your code</h3><pre>${escapeHtml(reviewDraft(draft+'.lab',practice.lab.starter))}</pre><h3>One working solution</h3><pre>${escapeHtml(practice.lab.solution)}</pre>`}</details>`:'';
   const file=sourceFile(c,unit), courseGuide=guides[c.slug];
   document.title=current.kind+' · '+unit.title+' · Orbit School';
-  const q=current.review&&!c.roadmap&&item?null:current.quiz;
+  const q=current.review?null:current.quiz;
   const question=q?`<fieldset class="choices"><legend>${escapeHtml(q.challenge||current.heading)}</legend>${q.answers.map((a,i)=>`<button type="button" class="choice" data-choice="${i}" aria-pressed="false"><b>${String.fromCharCode(65+i)}</b><span>${escapeHtml(a)}</span></button>`).join('')}</fieldset><p id="choice-result" role="status"></p>`:'';
   const hasNoteBox=Boolean((current.prompt||current.notes)&&!current.lab&&!current.edit);
   const predictPos=steps.findIndex(s=>s.kind==='Predict'),predictStep=steps[predictPos];
   const predicted=readPrediction(draft,predictStep?.quiz);
   // Roadmap reviews show a written prediction inside their review record instead.
-  const prediction=predictStep&&pos>predictPos&&(predictStep.quiz||!current.workedAnswer)?predictionMarkup({code:predictStep.code!==current.code?predictStep.code:'',quiz:predictStep.quiz,question:predictStep.quiz?.challenge||predictStep.heading,prompt:predictStep.prompt,picked:predicted,note:reviewDraft(draft+'.prediction').trim(),review:current.review,predictHref:stepHref(predictPos)}):'';
+  const prediction=predictStep&&(pos===predictPos+1||current.review)&&(predictStep.quiz||!current.workedAnswer)?predictionMarkup({code:predictStep.code!==current.code?predictStep.code:'',quiz:predictStep.quiz,question:predictStep.quiz?.challenge||predictStep.heading,prompt:predictStep.prompt,picked:predicted,note:reviewDraft(draft+'.prediction').trim(),review:current.review,predictHref:stepHref(predictPos)}):'';
   const isDone=completed.has(index),nextItem=path.lessons[pathIndex+1];
+  const prompt={
+    Theory:item[2], Predict:'Read the example and make a prediction before you run it.',
+    Observe:'Follow the example one step at a time. Look for the first change.',
+    Compare:'Compare the result with your prediction. What changed?',
+    Practice:'Try the task yourself. Use the example if you get stuck.',
+    Review:'Answer one question to complete this lesson. You can retry or skip it for now.'
+  }[current.kind]||current.body;
+  const next=nextItem&&{slug:nextItem[0],title:nextItem[1],course:courses.find(x=>x.slug===nextItem[0]).title,
+    index:lessons[nextItem[0]].findIndex(u=>u.title===nextItem[1])};
+  savePlanValue('orbit.study.resume',JSON.stringify({key,goal,courseSlug:c.slug,courseTitle:c.title,
+    lessonIndex:index,title:unit.title,step:pos,prompt,atReview:Boolean(current.review),next}));
   const nextLabel=nextItem?'Next lesson: '+nextItem[1]:'Back to learning plan';
   const note=hasNoteBox?`<label class="note-title" for="notes">${escapeHtml(current.prompt||'Your implementation and observations')}</label><textarea id="notes" rows="4" spellcheck="false"></textarea>`:'';
   const focus=current.focus?current.code.split('\n').findIndex(l=>l.includes(current.focus))+1:0;
@@ -259,45 +269,47 @@ function renderLesson(c,index,options={}) {
   const useCodeIo=!current.lab&&!current.edit&&(!current.materials||Boolean(displayCode));
   const outputHead=runKind?`<div class="terminal-head"><h3>Output</h3><button type="button" class="secondary step-run-btn" data-step-run="${escapeHtml(runKind)}">▶ Run</button></div>`:'<h3>Output</h3>';
   // Predict shows the code alone. Where the code can run, its output appears after the learner has answered.
-  const codePanelHtml=useCodeIo?`<div class="code-io-grid"><section class="source-panel"><div class="source-header"><strong>${escapeHtml(current.file||file)}</strong><span>${focus?'changed in this step':'source code'}</span></div>${sourceMarkup(displayCode,focus)}</section>${current.kind==='Predict'&&!current.run&&!q?.prints?'':`<section class="step-output${current.run?'':' output-terminal'}"${q?.prints&&current===predictStep?' hidden':''}>${current.run?'<h3>Running example</h3><iframe id="step-preview" sandbox="allow-scripts allow-forms" title="Running example"></iframe>':`${outputHead}<pre class="terminal-out">${escapeHtml(output)}</pre><div class="step-live-host" hidden></div>`}</section>`}</div>`:'';
+  const codePanelHtml=useCodeIo?`<div class="code-io-grid"><section class="source-panel"><div class="source-header"><strong>${escapeHtml(current.file||unit.sourceLang||file)}</strong><span>${focus?'changed in this step':'example'}</span></div>${sourceMarkup(displayCode,focus)}</section>${current.kind==='Predict'&&!current.run&&!q?.prints?'':`<section class="step-output${current.run?'':' output-terminal'}"${q?.prints&&current===predictStep?' hidden':''}>${current.run?'<h3>Running example</h3><iframe id="step-preview" sandbox="allow-scripts allow-forms" title="Running example"></iframe>':`${outputHead}<pre class="terminal-out">${escapeHtml(output)}</pre><div class="step-live-host" hidden></div>`}</section>`}</div>`:'';
   const diagramHtml=typeof lessonFlowDiagramMarkup==='function'&&current===theory?lessonFlowDiagramMarkup(c,unit,current,file):'';
   main.classList.add('player-wrap');
   main.innerHTML=`<div class="lesson-player"><div class="player-crumb"><a href="${linkTo(c)}">${c.title}</a><span>›</span>Lesson ${index+1} of ${units.length}</div>
-    <h1>${escapeHtml(unit.title)}</h1><p class="player-intro">${escapeHtml(unit.introduction)}</p>
-    <p class="player-meta">About ${estMinutes} minutes, ${steps.length} steps, ${escapeHtml(String(unit.level||c.level).toLowerCase())} level</p>
-    <div class="player-utilities"><button id="share-step" class="secondary share-step-btn">Share this step</button><a href="${planUrl(goal)}">${escapeHtml(path.title)} plan</a>${pos?`<a href="${stepHref(0)}">Theory &amp; worked example</a>`:''}<a href="${linkTo(c)}#lessons">Lesson contents</a><a href="?view=study&amp;track=${c.slug}#topic-${index+1}">Study by topic</a><span id="share-result" role="status"></span></div>
-    ${pos===0?`<p class="plan-focus"><strong>What to watch</strong> ${escapeHtml(item[2])}</p>`:''}
+    <h1>${escapeHtml(unit.title)}</h1>
+    <div class="lesson-options">${pos===0?`<span>About ${estMinutes} min · ${steps.length} steps</span>`:''}
+    <details><summary>Lesson tools</summary><div class="player-utilities">
+    <a href="${linkTo(c)}#lessons">Course outline</a><a href="${planUrl(goal)}">My plan</a>
+    <a href="?view=study&amp;track=${c.slug}#topic-${index+1}">Topic guide</a>
+    <button id="share-step" class="secondary share-step-btn">Share this step</button><span id="share-result" role="status"></span></div></details></div>
     <div class="step-track" role="group" aria-label="Lesson steps">${steps.map((s,n)=>`<a href="${stepHref(n)}" title="${n+1}. ${escapeHtml(s.heading)}" aria-label="Step ${n+1}: ${escapeHtml(s.heading)}" ${n===pos?'aria-current="step"':''} class="${n<=pos?'reached':''}"><span></span><small>${escapeHtml(s.kind)}</small></a>`).join('')}</div>
-    <div class="player-grid"><div class="player-left"><section class="step-card" data-step-kind="${escapeHtml(current.kind.toLowerCase())}"><div class="step-caption"><span class="step-pill-badge">${escapeHtml(current.kind)}</span><span>Step ${pos+1} of ${steps.length}</span></div>
-    <h2>${escapeHtml(current.heading)}</h2>${current===theory?`<div class="theory-copy"><div class="explain-grid"><section class="explain-block"><h3>Core idea</h3>${roadmapParagraphs(theory.definition)}</section><section class="explain-block"><h3>${escapeHtml(theory.context&&theory.context!==theory.definition?theory.contextTitle:'Why it works')}</h3>${roadmapParagraphs(theory.context&&theory.context!==theory.definition?theory.context:'Follow the worked comparison beside this explanation, predict how the code reacts before running it, and test your solution in the browser sandbox.')}</section></div></div>`:`<p class="step-body-copy">${escapeHtml(current.body)}</p>`}${prediction}${question}${note}
-    ${current.workedAnswer?`<section class="review-record">${predictStep?.quiz&&!reviewDraft(draft+'.prediction')?'':`<h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p>`}<h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:(codeReview?`<section class="review-record">${codeReview}</section>`:'')}
+    <div class="player-grid"><div class="player-left"><section class="step-card" data-step-kind="${escapeHtml(current.kind.toLowerCase())}"><div class="step-content"><div class="step-caption"><span class="step-pill-badge">${escapeHtml(current.kind)}</span><span>Step ${pos+1} of ${steps.length}</span></div>
+    <h2>${current.review?'Check your understanding':current===theory?'What to look for':escapeHtml(current.heading)}</h2>${current.review?`<p>${isDone?'Lesson complete. Try the question again or move on.':prompt}</p>${planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&(s.scene||s.animation)))))}<p id="finish-result" role="status"></p>`:current===theory?`<div class="theory-copy"><p class="plan-focus">${escapeHtml(prompt)}</p><div class="explain-grid"><section class="explain-block"><h3>Core idea</h3>${roadmapParagraphs(theory.definition)}</section><section class="explain-block"><h3>${escapeHtml(theory.context&&theory.context!==theory.definition?theory.contextTitle:'Why it works')}</h3>${roadmapParagraphs(theory.context&&theory.context!==theory.definition?theory.context:'Follow the worked comparison beside this explanation, predict how the code reacts before running it, and test your solution in the browser sandbox.')}</section></div></div>`:`<p class="step-body-copy">${escapeHtml(current.body)}</p>`}${question}${note}
+    ${current.review?`<details class="review-record"><summary>Review the example and your work</summary>
+    ${!current.workedAnswer?`<p>${escapeHtml(current.body)}</p>`:''}${prediction}
+    ${!predictStep?.quiz&&reviewDraft(draft+'.prediction')?`<h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction'))}</p>`:''}
+    ${reviewDraft(practiceKey)?`<h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey))}</p>`:''}${codeReview}
+    ${current.workedAnswer?`<h3 id="worked-answer">Worked answer</h3><p>${escapeHtml(current.workedAnswer)}</p>`:''}</details>`:prediction}
     ${current.workspace?`<a class="workspace-link" href="${courseGuide[4]}">Open ${escapeHtml(courseGuide[3])}</a>`:''}
-    ${current.review?planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&(s.scene||s.animation))))):''}
-    ${current.review?'<p id="finish-result" role="status"></p>':''}
     ${current.review&&isDone&&goal===courseGoal(c.slug)?courseFinishMarkup(c,index):''}
-    <div class="step-move">${pos?`<a class="secondary" href="${stepHref(pos-1)}">← Back</a>`:`<a class="secondary" href="${stepHref(theory.practiceIndex+1)}">Go to practice</a>`}
-    ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">Next: ${escapeHtml(steps[pos+1].kind)}</a>`:`<a id="next-lesson" class="${isDone?'primary':'secondary'}" href="${afterLesson}">${isDone?escapeHtml(nextLabel):'Skip for now'}</a><button type="button" class="${isDone?'secondary':'primary'}" id="finish-step">${isDone?'Lesson completed ✓':nextItem?'Complete and continue':'Complete lesson'}</button>`}</div>
+    </div><div class="step-move">${pos?`<a class="secondary" href="${stepHref(pos-1)}">← Back</a>`:`<a class="secondary" href="${stepHref(theory.practiceIndex+1)}">Go to practice</a>`}
+    ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">Next: ${escapeHtml(steps[pos+1].kind)}</a>`:`<a id="next-lesson" class="${isDone?'primary':'secondary'}" href="${afterLesson}">${isDone?escapeHtml(nextLabel):'Skip for now'}</a>`}</div>
     <div class="step-key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd><span>move between steps</span></div></section>
-    ${(current===theory||current.review)&&typeof lessonStudyLinks==='function'?lessonStudyLinks(c,index):''}
-    ${current===theory&&typeof lessonLearnCardMarkup==='function'?lessonLearnCardMarkup(c,unit,steps):''}</div>
+    ${current.review&&typeof lessonStudyLinks==='function'?lessonStudyLinks(c,index):''}</div>
     <div class="player-resizer" role="separator" aria-orientation="vertical" aria-label="Resize explanation and workspace panels" aria-valuemin="30" aria-valuemax="65" aria-valuenow="41" tabindex="0"></div>
     <div class="example-stack">${diagramHtml}${current.story?workedExampleMarkup(current.story):''}${current.scene?sceneMarkup(current.scene):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.simulator&&typeof simulatorMarkup==='function'?simulatorMarkup(current.simulator):''}${current.lab?labMarkup(current.lab)+(typeof progressiveHintMarkup==='function'?progressiveHintMarkup(current.lab):''):current.edit?`<section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>Editable example</span></div>${editor()}</section>${!current.lab&&unit.solution&&typeof progressiveHintMarkup==='function'?progressiveHintMarkup({task:current.body,solution:unit.solution,hint:unit.expected}):''}`:current.materials&&!displayCode?roadmapMaterials(current.materials):codePanelHtml}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}</div></div>
     <div class="lesson-nav">${backLink(index?'Previous lesson':'Course outline',index?linkTo(c,index-1):linkTo(c)+'#outline')}<span>${completed.size} of ${units.length} lessons completed</span></div>
     ${checkpointIndex>=0?`<p class="resource"><a href="${linkTo(c,checkpointIndex)}">Try the support desk checkpoint: stack, queue or heap?</a></p>`:''}
     ${c.slug==='modern-web-development'&&index===1?'<p class="resource">Related lesson · <a href="?course=modern-css&amp;lesson=1">Respond to the width of a component</a></p>':''}</div>`;
   function complete(){
-    completed.add(index);persist(progressKey,completed);
-    const finishButton=document.querySelector('#finish-step'),nextLink=document.querySelector('#next-lesson');
-    finishButton.textContent='Lesson completed ✓';finishButton.className='secondary';finishButton.disabled=true;
+    completed.add(index);
+    const saved=persist(progressKey,completed);
+    const nextLink=document.querySelector('#next-lesson');
     if(nextLink){nextLink.className='primary';nextLink.textContent=nextLabel;}
-    document.querySelector('#finish-result').textContent='Progress saved.';
+    document.querySelector('#finish-result').textContent=saved?'Lesson complete. Saved in this browser.':'Lesson complete. Browser storage is unavailable, so progress could not be saved.';
     document.querySelector('.lesson-nav > span').textContent=completed.size+' of '+units.length+' lessons completed';
-    // At the end of a course the next step is another course, so say that instead of "next lesson".
+    // The course card offers its own next action.
     const ending=goal===courseGoal(c.slug)&&!document.querySelector('.course-finish')?courseFinishMarkup(c,index):'';
-    if(!ending)return false;
-    document.querySelector('.step-move').insertAdjacentHTML('beforebegin',ending);
+    if(!ending)return;
+    document.querySelector('.step-content').insertAdjacentHTML('beforeend',ending);
     document.querySelector('.course-finish').focus?.();
-    return true;
   }
   if(current.run&&document.querySelector('#step-preview'))document.querySelector('#step-preview').srcdoc=previewDocument(current.code);
   if(current.review){
@@ -309,19 +321,15 @@ function renderLesson(c,index,options={}) {
       box.querySelector('[role=status]').textContent=answerFeedback(result==='passed',item[6]);
       box.querySelector('a').hidden=result==='passed';
     }
-    if(saved)feedback(saved);
+    if(saved==='retry')feedback(saved);
     for(const button of box.querySelectorAll('button'))button.onclick=()=>{
       const result=button.dataset.recall==='pass'?'passed':'retry';
       feedback(result);
       if(typeof recordCheckpointAttempt==='function')recordCheckpointAttempt(key,result==='passed');
       savePlanValue(key,result);updateReviewBadge?.();
       if(result==='passed'){
-        const finish=document.querySelector('#finish-step');
-        if(!q||!finish?.disabled||completed.has(index))complete();
-        else {
-          const finishResult=document.querySelector('#finish-result');
-          if(finishResult)finishResult.textContent='Answer the check question above to mark this lesson complete.';
-        }
+        for(const choice of box.querySelectorAll('button'))choice.disabled=true;
+        complete();
       }
     };
   }
@@ -459,16 +467,6 @@ function renderLesson(c,index,options={}) {
   if(current.edit)bindEditor(current.code,editorKey,current.checks||false,{signal});
   const notesField=hasNoteBox?document.querySelector('#notes'):null;
   if(notesField)bindDraft(notesField,current.prompt?draft+'.prediction':practiceKey,{signal});
-  if(current.review){
-    const finish=document.querySelector('#finish-step');
-    const finishResult=document.querySelector('#finish-result');
-    finish.disabled=Boolean(q)||completed.has(index);
-    if(finish.disabled&&!completed.has(index)&&finishResult)finishResult.textContent='Answer the check question above to unlock completion.';
-    finish.onclick=()=>{
-      if(complete())return;
-      if(typeof navigateTo==='function')navigateTo(afterLesson);else location.href=afterLesson;
-    };
-  }
   function showChoice(button){
     const picked=Number(button.dataset.choice);
     markAnswer([...document.querySelectorAll('[data-choice]')],button,picked===q.correct);
@@ -483,15 +481,6 @@ function renderLesson(c,index,options={}) {
   if(q)document.querySelectorAll('[data-choice]').forEach(button=>button.onclick=()=>{
     const picked=showChoice(button);
     if(current===predictStep&&readPrediction(draft,q)<0)savePlanValue(draft+'.answer',picked);
-    if(current.review&&c.roadmap){
-      const finish=document.querySelector('#finish-step');
-      const finishResult=document.querySelector('#finish-result');
-      finish.disabled=picked!==q.correct||completed.has(index);
-      if(picked===q.correct){
-        document.querySelector('#worked-answer').open=true;
-        if(finishResult&&!completed.has(index))finishResult.textContent='Check passed. You can complete the lesson now.';
-      }
-    }else if(current.review&&picked===q.correct){document.querySelector('#finish-step').disabled=false;complete();}
   });
   document.querySelector('#share-step').onclick=async()=>{
     const href=new URL(stepHref(pos),location.href).href;

@@ -39,13 +39,13 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 
 ### 1. Arrive and choose a direction
 
-- **Home** opens with a short piece of code and one question. Answering shows what the visitor predicted beside what happens, then runs the code. Its main button opens the first lesson of the course path. Three links below it lead to the path, the roadmap and the courses by topic.
+- **Home** introduces coding with a JavaScript prediction and a toggle that changes text into a number. Start leads directly to Foundations. Five subject guides and the full catalog give experienced learners shortcuts. Returning learners get a resume action instead of repeating the demo. See [the learner journey](learner-journey.md) for the audit and route decisions.
 - The **course path** (`?path=web`) is one route through all 32 courses in seven stages. It marks finished courses and where you are, and branches where you choose a framework. The order, what each course builds on and how many lessons are enough to move on live in `course-path.js`. Nothing is locked. Adding a search or filter to the address lists matching courses instead.
 - A **course page** says what to know first, offers three questions to check it, and names the next course. Finishing the last lesson, or enough lessons to move on, shows the next course in the lesson itself.
 - The **catalog pages** use the rules described above. Each course is one compact row. Progress and a Continue link appear only once a course is started, and a search names the lessons it matched.
-- The header has Courses, Learning plan, Roadmap, Progress and Review, plus a More menu (Courses by topic, Course path, Saved). A course and its lessons stay under Courses, or under Roadmap for roadmap tracks, however the learner reached them. The Review link carries a badge with the number of due checkpoints.
+- The header has Courses, Learning path, Review and Progress. More contains Saved courses, Build a project, Portfolio and Sync & offline. Review shows a count of questions due today.
 - At 1200 px and below, the nav collapses into a menu button and controls grow to at least 44 px high.
-- If a lesson is in progress, a **resume banner** at the top of the list and plan pages links straight back to it.
+- Home, the catalog and Progress share a resume target. The learning plan uses the selected goal and opens the next unfinished lesson.
 
 ### 2. Navigate without page loads
 
@@ -66,9 +66,9 @@ Most lessons have five or six steps. A segmented progress bar sits above the ste
 | Observe | Watches the code they just predicted, one step at a time | A **scene** (265 lessons, see below), a data-structure animation (17 lessons), or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
 | Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide), three-tier hints, and a diff against one working solution (unified or side by side) |
-| Review | Compares the saved prediction with what happens, then answers a new case | "You predicted" beside "What happens"; the checkpoint answer is scheduled for spaced review |
+| Review | Answers a new question and can expand earlier work | Feedback, a chance to try again and a link to the example |
 
-The last step has one main button, "Complete and continue", which records the lesson and opens the next one. "Skip for now" leaves without recording it.
+A correct answer completes the lesson. “Skip for now” leaves an unfinished lesson open. The same question can also be passed later from Review. Quick exercises are recorded separately.
 
 **Scenes.** `code-player.js` draws every scene with the same controls: Play, Back, Next, a slider and the arrow keys. A frame holds only what changed. The parts are:
 

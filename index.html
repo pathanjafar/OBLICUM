@@ -11,9 +11,9 @@
   <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
-  <title>Orbit School: predict what code does, then run it</title>
-  <link rel="stylesheet" href="styles.css?v=phase6">
-  <link rel="stylesheet" href="player.css?v=phase6">
+  <title>Orbit School · Learn to code in your browser</title>
+  <link rel="stylesheet" href="styles.css?v=journey1">
+  <link rel="stylesheet" href="player.css?v=journey1">
   <script src="catalog.js" defer></script>
   <script src="lessons.js" defer></script>
   <script src="workshops.js" defer></script>
@@ -27,14 +27,27 @@
   <script src="dashboard.js" defer></script>
   <script src="router.js" defer></script>
   <script src="offline-cache.js" defer></script>
-  <script src="app.js?v=phase6" defer></script>
+  <script src="app.js?v=journey1" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
   <header><div class="bar">
     <a class="brand" href="?" aria-label="Orbit School home">orbit<span class="brand-dot">.</span><small>school</small></a>
-    <nav id="main-nav" aria-label="Main navigation"><a id="catalog-link" href="?view=all">Courses</a><a id="plan-link" href="?view=plan">Learning plan</a><a id="roadmap-link" href="?view=roadmap">Roadmap</a><a id="dashboard-link" href="?view=dashboard">Progress</a><a id="review-link" href="?view=review">Review <span id="review-count" class="nav-badge" hidden>0</span></a><details class="nav-more" id="nav-more"><summary>More <span aria-hidden="true">▾</span></summary><div class="nav-more-menu"><a id="study-link" href="?view=study">Study by topic</a><a id="online-link" href="?view=online">Courses by topic</a><a id="path-link" href="?path=web">Course path</a><a id="saved-link" href="?view=saved">Saved <span id="saved-count">0</span></a></div></details></nav>
-    <div class="tools"><a id="sync-link" class="tool-link" href="?view=sync">Sync</a><button type="button" id="search-open" aria-label="Search courses and lessons">⌕ <span>Search</span> <kbd>Ctrl K</kbd></button><button type="button" id="theme" aria-label="Dark theme" aria-pressed="false">☾</button><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Toggle navigation menu">☰</button></div>
+    <nav id="main-nav" aria-label="Main navigation">
+      <a id="catalog-link" href="?view=all">Courses</a>
+      <a id="path-link" href="?path=web">Learning path</a>
+      <a id="review-link" href="?view=review">Review <span id="review-count" class="nav-badge" hidden>0</span></a>
+      <a id="dashboard-link" href="?view=dashboard">Progress</a>
+      <details class="nav-more" id="nav-more"><summary>More <span aria-hidden="true">▾</span></summary>
+        <div class="nav-more-menu">
+          <a id="saved-link" href="?view=saved">Saved courses <span id="saved-count">0</span></a>
+          <a id="project-link" href="?view=plan#project">Build a project</a>
+          <a id="portfolio-link" href="?view=portfolio">Portfolio</a>
+          <a id="sync-link" href="?view=sync">Sync &amp; offline</a>
+        </div>
+      </details>
+    </nav>
+    <div class="tools"><button type="button" id="search-open" aria-label="Search courses and lessons">⌕ <span>Search</span> <kbd>Ctrl K</kbd></button><button type="button" id="theme" aria-label="Dark theme" aria-pressed="false">☾</button><button type="button" id="nav-toggle" class="nav-toggle" aria-expanded="false" aria-controls="main-nav" aria-label="Toggle navigation menu">☰</button></div>
   </div></header>
   <main id="main" class="wrap" tabindex="-1"></main>
   <dialog id="finder"><div class="dialog-head"><label for="find-query">Search courses and lessons</label><button id="close-search" aria-label="Close search">×</button></div><input id="find-query" type="search" placeholder="Try offline, signals, or TypeScript"><div id="find-list"></div></dialog>

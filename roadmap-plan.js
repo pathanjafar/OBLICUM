@@ -53,9 +53,9 @@ function renderRoadmapPlan(options={}){
   savePlanValue('orbit.plan.goal',goal);
   const key='orbit.roadmap.project.v1';
   const finished=readSet(key);
-  main.innerHTML=`<div class="catalog roadmap-home"><div class="trail">${backLink('Full-stack roadmap','?view=roadmap')}</div>
-    ${typeof resumeBannerMarkup==='function'?resumeBannerMarkup():''}${learningPlanMarkup(goal)}
-    <h2 id="project">Build a lead tracker</h2><p class="lead">Each milestone adds a working feature to the same application. Keep the project and your evidence as you work through the roadmap.</p><p class="actions"><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=dashboard">Dashboard</a></p>
+  main.innerHTML=`<div class="catalog roadmap-home"><div class="trail">${backLink('Learning path','?path=web')}</div>
+    ${learningPlanMarkup(goal)}
+    <h2 id="project">Build a lead tracker</h2><p class="lead">Each milestone adds a working feature to the same application. Keep the project and your evidence as you work through the roadmap.</p><p class="actions"><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=dashboard">Progress</a></p>
     <details class="road-track"><summary><strong>Study routine and tools</strong></summary><div class="plan-body">
     <p>Read the lesson, type the example, predict one change, then run it. Compare the result with your prediction. Move on when you can explain the result without the notes.</p>
     <ul><li>Open HTML and CSS examples in a browser. Use the lesson console for JavaScript exercises.</li>

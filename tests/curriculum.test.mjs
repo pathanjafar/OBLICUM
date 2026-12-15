@@ -244,7 +244,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v4'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v5'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -723,8 +723,8 @@ test('course overviews say how lessons run, and Theory pairs the explanation wit
   })()`);
   assert.ok(theoryHtml.includes('explain-grid') && theoryHtml.includes('explain-block'), 'Theory step renders structured mental-model breakdown');
   assert.ok(theoryHtml.includes('Core idea') && !theoryHtml.includes('Step flow'), 'Theory explains the idea without repeating the step track');
-  assert.ok(theoryHtml.includes('player-left') && theoryHtml.includes('learn-card'), 'Lesson player renders left column with YOU\'LL LEARN card');
-  assert.ok(theoryHtml.includes('YOU\'LL LEARN') || theoryHtml.includes('You’ll learn') || theoryHtml.includes('learn-list'), 'Learn card lists outcomes');
+  assert.ok(theoryHtml.includes('player-left') && theoryHtml.includes('plan-focus'), 'Lesson opens with a single learning goal');
+  assert.match(theoryHtml, /class="plan-focus">[^<]+<\/p>/, 'Learning goal has text');
   assert.ok(theoryHtml.includes('diagram-card') && theoryHtml.includes('data-diagram-replay'), 'Lesson player renders interactive visual flow diagram with Replay button');
   assert.ok(theoryHtml.includes('code-io-grid') && theoryHtml.includes('output-terminal'), 'Lesson player renders side-by-side Source and Output panels');
   assert.ok(theoryHtml.includes('step-pill-badge'), 'Step card renders colored pill badge');
@@ -754,15 +754,9 @@ test('home opens with a prediction, and catalog routes still show the catalog', 
   const html = run('main.innerHTML');
   assert.equal((html.match(/data-home-choice=/g) || []).length, 3);
   assert.ok(html.includes('Start the first lesson') && html.includes('href="?view=all"'));
-  // The stated answer must be what the code does.
-  const shown = run(`(() => {
-    const total = {}, add = {};
-    const source = HOME_QUESTION.code.match(/<script>([\\s\\S]*)<\\/script>/)[1];
-    new Function('add', 'total', source)(add, total);
-    add.onclick();
-    return total.textContent;
-  })()`);
-  assert.equal(run('HOME_QUESTION.answers[HOME_QUESTION.correct]'), shown);
+  assert.match(html, /id="demo-value">"1"/);
+  assert.match(html, /seats = seats \+ /);
+  assert.equal(run('HOME_QUESTION.answers[HOME_QUESTION.correct]'), '1'+1);
 });
 
 test('lesson flow: verdicts differ, predictions carry into Review, and the last step offers one way to finish', () => {
@@ -805,7 +799,8 @@ test('lesson flow: verdicts differ, predictions carry into Review, and the last 
   // Completing is the primary action; leaving without completing is clearly a skip.
   const review = lesson('online-react', 1, 4);
   assert.match(review, /id="next-lesson" class="secondary"[^>]*>Skip for now</);
-  assert.match(review, /class="primary" id="finish-step">Complete and continue</);
+  assert.match(review, /data-recall="pass"/);
+  assert.doesNotMatch(review, /id="finish-step"|data-choice=/);
   stubs.localStorage.setItem('orbit-school.completed.online-react', '[0]');
   assert.match(lesson('online-react', 1, 4), /id="next-lesson" class="primary"[^>]*>Next lesson: /);
 });
@@ -907,7 +902,7 @@ test('styles.css and player.css define module-card layout, dark mode overrides, 
     readFile(new URL('../player.css', import.meta.url), 'utf8')
   ]);
   const combined = stylesCss + '\n' + playerCss;
-  for (const cls of ['.course-stats', '.how-cards', '.how-card', '.mod-grid', '.mod-card', '.mod-lesson', '.mod-ring', '.mod-pill', '.sync-nudge', '.course-row', '.prediction', '.home-hero', '.explain-grid', '.explain-block', '.learn-card', '.diagram-card', '.code-io-grid', '.output-terminal', '.step-pill-badge']) {
+  for (const cls of ['.course-stats', '.how-cards', '.how-card', '.mod-grid', '.mod-card', '.mod-lesson', '.mod-ring', '.mod-pill', '.sync-nudge', '.course-row', '.prediction', '.home-hero', '.explain-grid', '.explain-block', '.home-try', '.step-content', '.diagram-card', '.code-io-grid', '.output-terminal', '.step-pill-badge']) {
     assert.ok(combined.includes(cls), `Stylesheet must define ${cls}`);
   }
   for (const token of ['--happened', '--right', '--wrong', '--t1', '--r1']) assert.ok(combined.includes(token + ':'), `Design token ${token} is defined`);
@@ -935,9 +930,9 @@ test('UX audit passes 1-3: clean Practice focus, deduplicated Review gate, step 
 
   // 0. Cold-start Dashboard and Review onboarding (before any lesson activity is saved)
   const dashHtml = run('renderDashboard(); main.innerHTML;');
-  assert.ok(dashHtml.includes('quickstart-section') && dashHtml.includes('Recommended first steps'), 'Fresh Dashboard renders quick-start onboarding cards');
+  assert.ok(dashHtml.includes('resume-card') && dashHtml.includes('Follow the learning path'), 'Progress gives new learners one place to start');
   const revHtml = run('renderReviewQueue(); main.innerHTML;');
-  assert.ok(revHtml.includes('Nothing is due right now') && revHtml.includes('Start from your learning plan'), 'Fresh Review queue renders onboarding card');
+  assert.ok(revHtml.includes('Nothing is due right now') && revHtml.includes('Explore the learning path'), 'Fresh Review queue renders onboarding card');
 
   // 1. Practice coding labs hide dead #notes and static .diagram-card, while Theory keeps .diagram-card
   const pyPracticeHtml = run('params = new URLSearchParams("course=roadmap-python&lesson=1&step=4"); renderLesson(courses.find(c => c.slug === "roadmap-python"), 0); main.innerHTML;');

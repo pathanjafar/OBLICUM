@@ -9,7 +9,7 @@ function readSet(key) {
   catch { return new Set(); }
 }
 function persist(key, values) {
-  try { localStorage.setItem(key, JSON.stringify([...values])); } catch {}
+  try { localStorage.setItem(key, JSON.stringify([...values])); return true; } catch { return false; }
 }
 let saved = readSet(storageKey);
 let progressKey = '';
@@ -63,18 +63,18 @@ function updateNav() {
   saved = readSet(storageKey);
   document.querySelector('#saved-count').textContent=saved.size;
   document.querySelectorAll('header nav a, #sync-link').forEach(link=>link.removeAttribute('aria-current'));
-  const syncView = !course && params.get('view')==='sync';
-  const dashView = !course && ['dashboard','portfolio'].includes(params.get('view'));
-  const reviewView = !course && params.get('view')==='review';
   const view = params.get('view');
-  // A course and all its lessons stay under one heading, however the learner reached them.
-  const activeSel = course?(course.roadmap?'#roadmap-link':'#catalog-link'):syncView?'#sync-link':dashView?'#dashboard-link':reviewView?'#review-link':view==='plan'?'#plan-link':view==='roadmap'?'#roadmap-link':view==='study'?'#study-link':view==='online'?'#online-link':savedView?'#saved-link':allView?'#catalog-link':params.get('path')==='web'?'#path-link':'';
-  if(activeSel)document.querySelector(activeSel)?.setAttribute('aria-current','page');
+  const navByView = {
+    all: 'catalog', study: 'catalog', online: 'catalog', saved: 'saved',
+    plan: location.hash === '#project' ? 'project' : 'path', roadmap: 'path',
+    review: 'review', dashboard: 'dashboard', portfolio: 'portfolio', sync: 'sync'
+  };
+  const active = course ? 'catalog' : Object.hasOwn(navByView, view) ? navByView[view] :
+    params.get('path') === 'web' ? 'path' : '';
+  if (active) document.querySelector('#'+active+'-link')?.setAttribute('aria-current','page');
   const more = document.querySelector('#nav-more');
-  if (more) {
-    if (['#study-link', '#online-link', '#path-link', '#saved-link'].includes(activeSel)) more.setAttribute('data-active', 'true');
-    else more.removeAttribute('data-active');
-  }
+  if (['saved','project','portfolio','sync'].includes(active)) more?.setAttribute('data-active','true');
+  else more?.removeAttribute('data-active');
   closeNavMenus();
 }
 if (typeof document !== 'undefined') {
@@ -145,17 +145,19 @@ function saveFilters() {
 }
 // The route through all courses. Search and filters on this address still list matching courses.
 function renderPath() {
-  document.title='Course path · Orbit School';
-  main.innerHTML=`<div class="catalog path-page"><h1>Course path</h1>
-    <p class="lead">Start at the top and work down. Each course uses what the one before it taught. Nothing is locked, so skip what you already know.</p>${pathMarkup()}</div>`;
+  document.title='Learning path · Orbit School';
+  main.innerHTML=`<div class="catalog path-page"><h1>Learning path</h1>
+    <p class="lead">Build a working web app in seven stages. Start with how a browser loads a page. You can skip anything you already know.</p>
+    ${pathMarkup()}
+    </div>`;
 }
 function renderList() {
   if(!allView&&!savedView&&!['q','eco','level'].some(key=>params.get(key)))return renderPath();
   const title=savedView?'Saved courses':allView?'All courses':'Web courses';
   document.title=title+' · Orbit School';
-  main.innerHTML=`<div class="catalog"><div class="trail">${allView?'':savedView?backLink('All courses','?view=all'):backLink('Course path','?path=web')}</div>
+  main.innerHTML=`<div class="catalog"><div class="trail">${allView?'':savedView?backLink('All courses','?view=all'):backLink('Learning path','?path=web')}</div>
     <h1>${title}</h1>
-    <p class="lead">${savedView?'Pick up a course you bookmarked.':allView?'Web, database and full-stack courses. Open one to see its lessons.':'Web and database courses that match your search.'}</p>
+    ${allView?`<p class="lead">Find a course or search for a lesson. Each one includes a worked example and hands-on practice.</p><div class="course-directions"><a href="?path=web">New to coding? Follow the learning path →</a><a href="?view=online">Browse by subject</a><a href="?view=roadmap">Full-stack topics by level</a><a href="?view=saved">Saved courses (${saved.size})</a></div>`:`<p class="lead">${savedView?'Pick up a course you bookmarked.':'Web and database courses that match your search.'}</p>`}
     ${typeof resumeBannerMarkup==='function'?resumeBannerMarkup():''}
     <label class="searchbar"><span aria-hidden="true">⌕</span><input id="q" aria-label="Search courses" type="search" placeholder="Search HTML, React, signals, databases…"></label>
     ${filterRow('eco','Ecosystem',[['','All ecosystems'],['web','Web'],['databases','Databases'],...(allView||savedView?[['full-stack roadmap','Full-stack roadmap']]:[])])}
@@ -185,7 +187,7 @@ function outline(c) {
   main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink(trailLabel,trailHref)}</div>
     <div class="overview-mark">${mark(c,true)}<a class="eco" href="?view=all&eco=${c.ecosystem.toLowerCase()}">${c.ecosystem}</a></div>
     <h1>${c.index===0?'Learn Modern <br>Web Development':c.title}</h1><p class="subtitle">${subtitle}</p><p class="lead">${outcome}</p>
-    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a><a class="secondary" href="?view=study&amp;track=${c.slug}">Study by topic</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
+    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="?view=study&amp;track=${c.slug}">Find a topic</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
     ${overview.statsHtml}</div>
     ${beforeCourseMarkup(c)}
     <section class="outline outline-cards" id="outline">
@@ -699,6 +701,7 @@ async function renderRoute() {
   else if(!savedView&&!['path','q','eco','level'].some(key=>params.has(key))&&!allView&&typeof renderHome==='function')renderHome({signal});
   else renderList();
   if(typeof updateReviewBadge==='function')updateReviewBadge();
+  if(view==='plan'&&rawHash==='#project')document.getElementById?.('project')?.scrollIntoView?.();
   syncRouteKey?.();
 }
 renderRoute();

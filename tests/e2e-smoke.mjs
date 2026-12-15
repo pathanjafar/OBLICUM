@@ -125,7 +125,7 @@ try {
       if (spill > 0) failures.push(`Header runs ${spill}px off screen at ${width}px`);
     }
 
-    // 7. Finishing a lesson from its main button records it and moves on; an empty portfolio fits a phone
+    // 7. One correct answer saves the lesson and offers the next one.
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => localStorage.clear());
     await page.goto(base + '?course=online-react&lesson=1&step=1', { waitUntil: 'networkidle' });
@@ -133,7 +133,9 @@ try {
     if (await page.getAttribute('[data-choice="0"]', 'data-result') !== 'wrong') failures.push('A wrong prediction is not marked wrong');
     await page.goto(base + '?course=online-react&lesson=1&step=4', { waitUntil: 'networkidle' });
     if (!await page.$('.prediction[data-result=wrong]')) failures.push('Review does not show the saved prediction');
-    await page.click('#finish-step');
+    await page.click('[data-recall=pass]');
+    await page.waitForSelector('#next-lesson.primary');
+    await page.click('#next-lesson');
     await page.waitForFunction(() => new URLSearchParams(location.search).get('lesson') === '2', null, { timeout: 5000 });
     if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.online-react')) !== '[0]') failures.push('Completing a lesson did not record progress');
     await page.setViewportSize({ width: 375, height: 812 });
@@ -142,7 +144,7 @@ try {
 
     // A cold visit should resume the same lesson. Quick exercise progress is separate.
     await page.goto(base, {waitUntil:'networkidle'});
-    if (!await page.$('.resume-banner a[href*="lesson=2"]')) failures.push('Home lost the last lesson on reload');
+    if (!await page.$('.resume-home a[href*="lesson=2"]')) failures.push('Home lost the last lesson on reload');
     await page.click('.study-start a[href*="roadmap-javascript"]');
     await page.fill('#study-search','reassign a variable');
     await page.click('#study-list a[href*="exercise=bindings"]');
@@ -160,12 +162,42 @@ try {
     if (!await page.locator('a[href*="exercise=bindings"]').first().innerText().then(t => t.includes('Solved'))) failures.push('Guide lost exercise progress');
     await page.selectOption('#study-course','roadmap-python');
     await page.waitForSelector('#study-list a[href*="exercise=print"]');
+    await page.goto(base, {waitUntil:'networkidle'});
+    await page.waitForSelector('.resume-home a[href*="exercise=strings"]');
+    await page.goto(base + '?view=dashboard', {waitUntil:'networkidle'});
+    if (await page.locator('.exercise-progress a[href*="roadmap-javascript"] progress').getAttribute('value') !== '1') failures.push('Exercise totals are wrong');
     await page.goto(base + '?course=roadmap-node&lesson=18&step=4', {waitUntil:'networkidle'});
     if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 2)) failures.push('Node practice overflows on a phone');
-    await page.goto(base + '?course=online-react&lesson=1&step=4', {waitUntil:'networkidle'});
+    await page.goto(base, {waitUntil:'networkidle'});
+    await page.waitForSelector('.resume-home .primary[href*="roadmap-node"][href*="step=4"]');
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?course=roadmap-javascript&lesson=6&step=5', {waitUntil:'networkidle'});
     await page.click('[data-recall=retry]');
     const firstMiss = await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('orbit.srs.v1')).items)[0]?.misses);
     if (firstMiss !== 1) failures.push('One checkpoint miss counted as ' + firstMiss);
+    if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.roadmap-javascript'))) failures.push('Miss marked complete');
+    await page.goto(base + '?view=review', {waitUntil:'networkidle'});
+    await page.click('[data-review-answer=retry]');
+    await page.click('[data-review-answer=pass]');
+    if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.roadmap-javascript')) !== '[5]') failures.push('Passing in Review did not complete the lesson');
+    await page.goto(base, {waitUntil:'networkidle'});
+    await page.waitForSelector('.resume-home .primary[href*="lesson=7"]');
+    await page.evaluate(() => localStorage.clear());
+    await page.reload({waitUntil:'networkidle'});
+    await page.click('[data-home-choice="1"]');
+    if (!await page.locator('#home-result').innerText().then(t => t.includes('11'))) failures.push('Quoted demo output');
+    await page.click('#demo-toggle');
+    if (!await page.locator('#home-result').innerText().then(t => t.includes('Output · 2'))) failures.push('Number demo output');
+    await page.click('.home-pitch .primary');
+    for (const kind of ['theory','predict','observe','compare','practice']) {
+      await page.waitForSelector('.step-card[data-step-kind='+kind+']');
+      if (kind === 'predict') await page.click('[data-choice="0"]');
+      await page.click('.step-move .primary');
+    }
+    await page.click('[data-recall=pass]');
+    await page.click('#next-lesson');
+    await page.waitForSelector('.step-card[data-step-kind=theory]');
+    if (new URL(page.url()).searchParams.get('lesson') !== '2') failures.push('First lesson did not advance');
     await browser.close();
     console.log(`Browser: ${VIEWS.length} views + interactive Track 1-3 & mobile checks passed in Chromium`);
   }

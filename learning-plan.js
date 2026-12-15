@@ -77,7 +77,13 @@ function planUrl(goal){return '?view=plan&goal='+encodeURIComponent(goal);}
 
 function learningPlanMarkup(goal){
   const path=activePlan(goal);
-  const statuses=path.lessons.map(item=>reviewDraft(checkpointKeys.get(item)));
+  // Lesson completion is shared by course plans, shorter goals and Progress.
+  const statuses=path.lessons.map(item=>{
+    const [slug,title]=item;
+    const index=lessons[slug].findIndex(unit=>unit.title===title);
+    const done=readValidIndexSet(resolveStorage(),'orbit-school.completed.'+slug,lessons[slug].length);
+    return done.has(index)?'passed':reviewDraft(checkpointKeys.get(item))==='retry'?'retry':'';
+  });
   const passed=statuses.filter(s=>s==='passed').length;
   const last=path.lessons.findIndex(item=>planProgressKey(goal,item)===reviewDraft('orbit.plan.'+goal+'.last'));
   const unfinished=statuses.findIndex(s=>s!=='passed');
@@ -91,12 +97,12 @@ function learningPlanMarkup(goal){
       ${courseStages.map((stage,i)=>`<optgroup label="${i+1}. ${escapeHtml(stage.title)}">${stageCourses(stage).map(slug=>courses.find(c=>c.slug===slug)).filter(Boolean).map(c=>`<option value="${courseGoal(c.slug)}" ${goal===courseGoal(c.slug)?'selected':''}>${escapeHtml(c.title)} · ${lessons[c.slug].length} lessons</option>`).join('')}</optgroup>`).join('')}</select>
       <button class="secondary" type="submit">Open course plan</button></form>
     <h2>${escapeHtml(path.title)}</h2><p class="lead">${escapeHtml(path.outcome)}</p>
-    <p>Read the idea, predict a result, then step through the animation. Change one input and explain the first step that differs. Each lesson ends with a fresh checkpoint.</p>
-    <div class="actions">${current?`<a class="primary" href="${planLessonUrl(goal,current,step)}">${last===pick?'Resume':'Start'} · ${escapeHtml(current[1])}</a>`:'<a class="primary" href="#project">Apply it to the project</a>'}<span>${passed} of ${path.lessons.length} checkpoints passed</span></div>
-    <ol class="study-list">${path.lessons.map((item,i)=>`<li><a href="${planLessonUrl(goal,item)}"><strong>${escapeHtml(item[1])}</strong><small>${escapeHtml(item[2])}</small></a>${statuses[i]?`<span>${statuses[i]==='passed'?'Passed ✓':'Try again'}</span>`:''}</li>`).join('')}</ol></section>`;
+    <p>Try the example and answer one final question to complete each lesson. You can skip ahead and come back later.</p>
+    <div class="actions">${current?`<a class="primary" href="${planLessonUrl(goal,current,step)}">${last===pick?'Resume':'Start'} · ${escapeHtml(current[1])}</a>`:'<a class="primary" href="#project">Apply it to the project</a>'}<span>${passed} of ${path.lessons.length} lessons completed</span></div>
+    <ol class="study-list">${path.lessons.map((item,i)=>`<li><a href="${planLessonUrl(goal,item)}"><strong>${escapeHtml(item[1])}</strong><small>${escapeHtml(item[2])}</small></a>${statuses[i]?`<span>${statuses[i]==='passed'?'Completed ✓':'Try again'}</span>`:''}</li>`).join('')}</ol></section>`;
 }
 
 function planRecallMarkup(item,position,traceUrl){
   const answers=position%2?[item[5],item[4]]:[item[4],item[5]];
-  return `<section class="road-reading plan-recall"><h3>Try a new case</h3><fieldset class="choices"><legend>${escapeHtml(item[3])}</legend>${answers.map(a=>`<button type="button" class="choice" data-recall="${a===item[4]?'pass':'retry'}">${escapeHtml(a)}</button>`).join('')}</fieldset><p role="status"></p><a href="${escapeHtml(traceUrl)}" hidden>Revisit the animation</a></section>`;
+  return `<section class="road-reading plan-recall"><fieldset class="choices"><legend>${escapeHtml(item[3])}</legend>${answers.map(a=>`<button type="button" class="choice" data-recall="${a===item[4]?'pass':'retry'}">${escapeHtml(a)}</button>`).join('')}</fieldset><p role="status"></p><a href="${escapeHtml(traceUrl)}" hidden>Revisit the example</a></section>`;
 }

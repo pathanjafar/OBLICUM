@@ -1500,7 +1500,7 @@ test('router.js nextRouteSignal and navigateTo abort previous route signals so k
   assert.equal(spaClick.defaultPrevented, true);
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.equal(stubs.location.search, '?view=roadmap');
-  assert.equal(nav.querySelector('#roadmap-link').getAttribute('aria-current'), 'page');
+  assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
   const hashLink = env.dom.makeEl('a');
   hashLink.setAttribute('href', '#outline');
@@ -1554,7 +1554,7 @@ test('navigateTo falls back to file:// #filters= or native navigation when pushS
   await env.run('navigateTo')('?view=roadmap');
   assert.equal(env.stubs.location.hash, '#filters=view%3Droadmap');
   assert.equal(nativeAssigned.length, 0);
-  assert.equal(env.nav.querySelector('#roadmap-link').getAttribute('aria-current'), 'page');
+  assert.equal(env.nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
   // If location.search has a conflicting route param that is dropped, falls back natively
   env.stubs.location.search = '?course=react';
@@ -1628,7 +1628,7 @@ test('eager-only boot on ?path=web renders without lazy scripts and lazy-loads o
   // Initial ?path=web boot must NOT append any lazy scripts
   assert.equal(appended.length, 0);
   assert.equal(vm.runInContext('courses.length', ctx), 21);
-  assert.ok(mainEl.innerHTML.includes('<h1>Course path</h1>'));
+  assert.ok(mainEl.innerHTML.includes('<h1>Learning path</h1>'));
   assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
   // Opening Search awaits ensureScripts(LAZY_CURRICULUM_SCRIPTS) and finds all 32 courses
@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v4 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v5 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v4');
-  assert.ok(shellStore, 'install must create orbit-shell-v4');
+  const shellStore = stores.get('orbit-shell-v5');
+  assert.ok(shellStore, 'install must create orbit-shell-v5');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v4 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v5 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v4'), true, 'orbit-shell-v4 must be kept');
+  assert.equal(stores.has('orbit-shell-v5'), true, 'orbit-shell-v5 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -2282,8 +2282,8 @@ test('progress.js handles dot-containing lesson titles, corrupted JSON, out-of-r
   assert.equal(vm.runInContext('getLastActivity()', eagerCtx), null);
 });
 
-test('player.js recall checkpoint passing marks lesson complete only when no blocking quiz prevents completion', async () => {
-  function mountReviewDom(dom, mainEl, { withQuiz = false } = {}) {
+test('player uses one final question across workshop and roadmap lessons', async () => {
+  function mountReviewDom(dom, mainEl) {
     const recallBox = dom.makeEl('section');
     recallBox.className = 'road-reading plan-recall';
     const passBtn = dom.makeEl('button');
@@ -2295,8 +2295,7 @@ test('player.js recall checkpoint passing marks lesson complete only when no blo
     const revisitLink = dom.makeEl('a');
     recallBox.append(passBtn, retryBtn, recallStatus, revisitLink);
 
-    const finishBtn = dom.makeEl('button');
-    finishBtn.id = 'finish-step';
+    const nextLink = dom.makeEl('a');
     const finishResult = dom.makeEl('p');
     finishResult.id = 'finish-result';
 
@@ -2310,86 +2309,51 @@ test('player.js recall checkpoint passing marks lesson complete only when no blo
     const shareResult = dom.makeEl('span');
     shareResult.id = 'share-result';
 
-    const nodes = [recallBox, finishBtn, finishResult, lessonNav, shareBtn, shareResult];
-    const choiceBtns = [];
-    if (withQuiz) {
-      const choice0 = dom.makeEl('button');
-      choice0.setAttribute('data-choice', '0');
-      choice0.dataset.choice = '0';
-      const choice1 = dom.makeEl('button');
-      choice1.setAttribute('data-choice', '1');
-      choice1.dataset.choice = '1';
-      const choiceResult = dom.makeEl('p');
-      choiceResult.id = 'choice-result';
-      const workedAnswer = dom.makeEl('details');
-      workedAnswer.id = 'worked-answer';
-      choiceBtns.push(choice0, choice1);
-      nodes.push(choice0, choice1, choiceResult, workedAnswer);
-    }
-
+    const nodes = [recallBox, nextLink, finishResult, lessonNav, shareBtn, shareResult];
     mainEl.replaceChildren(...nodes);
     const prevDocQuery = dom.stubs.document.querySelector.bind(dom.stubs.document);
-    const prevDocQueryAll = dom.stubs.document.querySelectorAll.bind(dom.stubs.document);
     dom.stubs.document.querySelector = sel => {
       if (sel === '.plan-recall') return recallBox;
-      if (sel === '#finish-step') return finishBtn;
+      if (sel === '#next-lesson') return nextLink;
       if (sel === '#finish-result') return finishResult;
       if (sel === '.lesson-nav > span') return navSpan;
       if (sel === '#share-step') return shareBtn;
       if (sel === '#share-result') return shareResult;
-      if (sel === '#choice-result') return nodes.find(n => n.id === 'choice-result') || prevDocQuery(sel);
-      if (sel === '#worked-answer') return nodes.find(n => n.id === 'worked-answer') || prevDocQuery(sel);
       return prevDocQuery(sel);
     };
-    dom.stubs.document.querySelectorAll = sel => {
-      if (sel === '[data-choice]') return choiceBtns;
-      return prevDocQueryAll(sel);
-    };
-    return { passBtn, retryBtn, finishBtn, finishResult, choiceBtns };
+    return { passBtn, retryBtn, nextLink, finishResult };
   }
 
-  // 1. Workshop lesson Review step (no Review quiz): clicking pass recall completes lesson
   const env1 = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
-  const reviewDom1 = mountReviewDom(env1.dom, env1.mainEl, { withQuiz: false });
+  const reviewDom1 = mountReviewDom(env1.dom, env1.mainEl);
   await env1.run('navigateTo')('?course=typescript&lesson=2&step=4');
 
-  assert.equal(reviewDom1.finishBtn.disabled, false);
+  assert.match(env1.mainEl.innerHTML, /Skip for now/);
   assert.equal(env1.stubs.localStorage.getItem('orbit-school.completed.typescript'), null);
   reviewDom1.passBtn.onclick();
   assert.deepEqual(
     JSON.parse(env1.stubs.localStorage.getItem('orbit-school.completed.typescript')),
     [1]
   );
-  assert.equal(reviewDom1.finishBtn.textContent, 'Lesson completed ✓');
-  assert.equal(reviewDom1.finishResult.textContent, 'Progress saved.');
+  assert.equal(reviewDom1.nextLink.className, 'primary');
+  assert.match(reviewDom1.finishResult.textContent, /Lesson complete/);
 
-  // 2. Roadmap lesson Review step WITH quiz: recall pass does NOT complete while quiz blocks; once quiz passed, recall pass completes
   const env2 = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
-  const reviewDom2 = mountReviewDom(env2.dom, env2.mainEl, { withQuiz: true });
+  const reviewDom2 = mountReviewDom(env2.dom, env2.mainEl);
   await env2.run('navigateTo')('?course=roadmap-javascript&lesson=6&step=5');
 
-  assert.equal(reviewDom2.finishBtn.disabled, true, 'blocking quiz must initially disable #finish-step');
-  reviewDom2.passBtn.onclick();
-  assert.equal(
-    env2.stubs.localStorage.getItem('orbit-school.completed.roadmap-javascript'),
-    null,
-    'recall pass must NOT complete lesson while blocking Review quiz is unsolved'
-  );
-
-  // Solve the Review quiz (roadmap-javascript Functions: correct answer index is 1)
-  reviewDom2.choiceBtns[1].onclick();
-  assert.equal(reviewDom2.finishBtn.disabled, false, 'solving roadmap quiz unlocks #finish-step');
-  assert.equal(
-    env2.stubs.localStorage.getItem('orbit-school.completed.roadmap-javascript'),
-    null,
-    'solving roadmap quiz alone leaves completion to finish/recall'
-  );
-
+  assert.doesNotMatch(env2.mainEl.innerHTML, /data-choice=|finish-step/);
+  reviewDom2.retryBtn.onclick();
+  assert.equal(env2.stubs.localStorage.getItem('orbit-school.completed.roadmap-javascript'), null);
+  assert.equal(reviewDom2.passBtn.disabled, false);
   reviewDom2.passBtn.onclick();
   assert.deepEqual(
     JSON.parse(env2.stubs.localStorage.getItem('orbit-school.completed.roadmap-javascript')),
     [5]
   );
+  assert.equal(reviewDom2.passBtn.disabled, true);
+  assert.match(env2.run("learningPlanMarkup('course-roadmap-javascript')"), /1 of 29 lessons completed/);
+  assert.equal(env2.run("currentStudyTarget().action"), 'Start next lesson');
 });
 
 test('sync.js exportProgressBackup, validateBackupPayload, summarizeBackupDiff, and applyBackupImport enforce validation and smart merge/replace', () => {
@@ -3823,7 +3787,7 @@ test('review-queue.js matches counts to renderable cards on unknown keys and das
   const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
   env.stubs.localStorage.setItem('orbit-school.saved.v1', '{"corrupt":true}');
   assert.doesNotThrow(() => env.run('renderDashboard()'));
-  assert.match(env.mainEl.innerHTML, /Dashboard/);
+  assert.match(env.mainEl.innerHTML, /Your progress/);
 
   const now = Date.UTC(2026, 0, 10);
   env.run(`recordCheckpointAttempt('orbit.plan.web.roadmap-javascript.Functions.check', false, ${now})`);
@@ -3906,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v4', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v5', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4085,6 +4049,6 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v4'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v5'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });

@@ -479,13 +479,9 @@
 .step-key-hint{display:flex;align-items:center;justify-content:flex-end;gap:5px;margin:10px 0 0;font-size:var(--t1);color:var(--muted)}
 .step-key-hint kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 5px;border:1px solid var(--line);border-bottom-width:2px;border-radius:var(--r1);background:var(--surface);color:var(--ink);font:600 var(--t1)/1 var(--mono)}
 
-/* Left player column and YOU'LL LEARN card */
+/* Lesson instructions and controls */
 .player-left{display:flex;flex-direction:column;gap:14px;min-width:0}
-.learn-card{border:1px solid var(--line);border-radius:var(--r2);background:var(--bg);padding:16px 18px}
-.learn-card h3{margin:0 0 10px;font-size:var(--t1);font-weight:700;letter-spacing:-.01em;color:var(--ink)}
 .lab .actions{gap:8px;align-items:center}.lab .actions .primary{font-weight:600}.lab .actions .snapshot-share-btn{margin-left:auto}
-.learn-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
-.learn-list li{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;font-size:var(--t1);line-height:1.5;color:var(--ink)}
 
 /* Visual execution flow diagram card */
 .diagram-card{border:1px solid var(--line);border-radius:var(--r2);background:var(--bg);padding:18px 20px;margin-bottom:14px;min-width:0}
@@ -533,7 +529,7 @@
   .lesson-player .step-track small{font-size:var(--t1)}
   .share-course-btn{width:100%;justify-content:center}
   .player-left{gap:12px}
-  .learn-card,.diagram-card{padding:14px}
+  .diagram-card{padding:14px}
   .step-key-hint{justify-content:flex-start}
 }
 @media(prefers-reduced-motion:reduce){
@@ -585,11 +581,10 @@
 .step-caption .step-pill-badge{font-size:var(--t1);font-weight:600;color:var(--ink)}
 .explain-block{padding:0;border:0;background:none}.explain-block h3{font-size:var(--t2);color:var(--ink)}
 .explain-grid{gap:16px}
-.learn-list{display:block;padding-left:20px;list-style:disc}.learn-list li{display:list-item;margin:6px 0}
-.learn-card h3{font-size:var(--t2)}
 .player-meta{letter-spacing:0;font-weight:400;font-size:var(--t1)}
 .player-utilities{gap:6px 20px}
 .share-step-btn{margin:0;padding:0;color:var(--accent)}
+.step-content:has(.course-finish)+.step-move #next-lesson{display:none}
 .step-move{flex-wrap:wrap}.step-move .secondary:first-child{margin-right:auto}
 #choice-result:not(:empty),#finish-result:not(:empty){margin-top:10px}
 .mod-ring.is-done .mod-ring-num{color:var(--right)}.mod-ring.is-done .mod-ring-fill{stroke:var(--right)}
@@ -599,10 +594,15 @@
 .how-card strong{font-size:var(--t2)}
 .how-section h3{font-size:var(--t3)}
 @media(max-width:760px){
-  /* Keep the way forward on screen while the explanation scrolls. */
-  .step-move{position:sticky;bottom:0;z-index:3;margin-inline:-16px;padding:10px 16px;background:var(--bg);border-radius:0 0 var(--r2) var(--r2)}
+  /* Let learners reach the workspace before moving on. Keep the review
+     action beside its question, and the prediction beside its source. */
+  .player-grid:has(.step-card:not([data-step-kind=review],[data-step-kind=predict])) .player-left,
+  .step-card:not([data-step-kind=review],[data-step-kind=predict]){display:contents}
+  .step-card:not([data-step-kind=review],[data-step-kind=predict]) .step-content{padding:16px;border:1px solid var(--line);border-radius:var(--r2);min-width:0}
+  .step-move{order:2;margin-top:8px;padding-block:12px 0}
+  .step-caption .step-pill-badge{display:none}
   .step-track a:not([aria-current]) small{display:none}
-  .step-track small{white-space:nowrap}
+  .step-track small{white-space:nowrap}.step-track a[aria-current]{flex:2;align-items:center}.step-track a:last-child small{align-self:end}
   .step-key-hint{display:none}
 }
 .choice span,.prediction dd{min-width:0;overflow-wrap:anywhere}

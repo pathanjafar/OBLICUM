@@ -213,7 +213,7 @@ function pathMarkup() {
   const action = target
     ? `<a class="primary" href="${pathText(pathHref(here, firstOpenLesson(here)))}">${started ? 'Continue: ' + pathText(target.title) : 'Start the first lesson'}</a>`
     : `<a class="primary" href="${PATH_PROJECT.href}">${PATH_PROJECT.title}</a>`;
-  return `<div class="actions">${action}<a class="secondary" href="?view=all">Search all courses</a></div>
+  return `<div class="actions">${action}<a class="secondary" href="?view=plan">Choose a shorter plan</a><a href="?view=plan#project" class="path-project">View the project</a></div>
     <ol class="path-map">${courseStages.map((stage, i) => `<li class="path-stage" data-state="${i < hereStage ? 'done' : i === hereStage ? 'here' : 'ahead'}">
       <div class="path-stage-head"><h2><span class="path-number">${i + 1}</span>${pathText(stage.title)}</h2><p>${pathText(stage.can)}</p></div>
       ${stage.lead ? `<div class="path-line"><ol class="path-stops">${pathStopMarkup(stage.lead, here)}</ol></div>` : ''}

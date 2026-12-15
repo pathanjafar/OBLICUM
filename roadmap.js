@@ -413,7 +413,7 @@ function renderTrackOverview(c) {
   document.title=c.title+' · Full-stack roadmap';
   main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink('Full-stack roadmap','?view=roadmap')}</div>
     ${mark(c,true)}<h1>${escapeHtml(c.title)}</h1><p class="lead">${escapeHtml(c.description)}</p>
-    <div class="actions roadmap-actions"><a class="primary" href="${linkTo(c,Math.max(next,0))}">${completed.size?(next<0?'Review lessons':'Continue learning'):'Start the first lesson'}</a><a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a><a class="secondary" href="?view=study&amp;track=${c.slug}">Study by topic</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
+    <div class="actions roadmap-actions"><a class="primary" href="${linkTo(c,Math.max(next,0))}">${completed.size?(next<0?'Review lessons':'Continue learning'):'Start the first lesson'}</a><a class="secondary" href="?view=study&amp;track=${c.slug}">Topics &amp; practice</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
     ${overview.statsHtml}</div>
     ${beforeCourseMarkup(c)}
     <section id="outline" class="outline outline-cards">

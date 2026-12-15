@@ -42,34 +42,59 @@ function resumeTarget(last) {
   return { href: '?' + q, title: last.title, course: c.title, step: last.step };
 }
 
-function resumeBannerMarkup(storage) {
-  let target = resumeTarget(typeof getLastActivity === 'function' ? getLastActivity(storage) : null);
-  // The home page does not load the plan definitions until a course opens.
-  if (!target && typeof activePlan !== 'function') {
-    try {
-      const store = resolveStorage(storage);
-      const last = JSON.parse(readStorageItem(store, 'orbit.study.resume'));
-      const goal = readStorageItem(store, 'orbit.plan.goal');
-      if (last && last.goal === goal && last.key === readStorageItem(store, 'orbit.plan.' + goal + '.last') &&
-          pathOrder.includes(last.courseSlug) && Number.isInteger(last.lessonIndex) && last.lessonIndex >= 0) {
-        const href = '?' + new URLSearchParams({goal, course:last.courseSlug, lesson:last.lessonIndex+1, step:last.step});
-        target = {href, title:last.title, course:last.courseTitle, step:last.step};
+function currentStudyTarget(storage) {
+  const fallback = () => resumeTarget(typeof getLastActivity === 'function' ? getLastActivity(storage) : null);
+  try {
+    const store = resolveStorage(storage);
+    const last = JSON.parse(readStorageItem(store,'orbit.study.resume'));
+    if (!last || !pathOrder.includes(last.courseSlug)) return fallback();
+    if (last.exercise && /^[a-z0-9-]+$/.test(last.exercise)) {
+      const href = '?view=study&track='+last.courseSlug;
+      const solved = readStorageItem(store,'orbit.study.'+last.courseSlug+'.'+last.exercise+'.check') === 'passed';
+      const id = solved ? last.nextId : last.exercise;
+      return {course:last.courseTitle, exercise:true, href:id ? href+'&exercise='+encodeURIComponent(id) : href,
+        title:solved ? last.nextTitle || 'Review your exercises' : last.title,
+        action:solved ? (id ? 'Start next exercise' : 'Open subject') : 'Continue exercise',
+        prompt:solved ? 'Your last exercise is solved. Keep practicing or choose a different topic below.' : 'Choose the missing code, then change it and run the example.'};
+    }
+    if (!Number.isInteger(last.lessonIndex) || last.lessonIndex < 0 || !last.goal ||
+        last.key !== readStorageItem(store,'orbit.plan.' + last.goal + '.last')) return fallback();
+    const completed = readValidIndexSet(store,'orbit-school.completed.' + last.courseSlug,pathCourse(last.courseSlug).total);
+    if (completed.has(last.lessonIndex) && last.atReview) {
+      const info = pathCourse(last.courseSlug);
+      if (last.goal === 'course-'+last.courseSlug && info.done === info.total) {
+        const slug = nextCourse(last.courseSlug);
+        return {href:slug ? pathHref(slug) : PATH_PROJECT.href, course:info.title, summary:'Course complete',
+          title:slug ? pathCourse(slug).title : PATH_PROJECT.title, action:slug ? 'See next course' : 'Open project',
+          prompt:'You completed every lesson in '+info.title+'. Your certificate is available in Portfolio.'};
       }
-    } catch {}
-  }
+      const next = last.next;
+      if (next && pathOrder.includes(next.slug) && !readValidIndexSet(store,'orbit-school.completed.'+next.slug,pathCourse(next.slug).total).has(next.index)) {
+        return {href:'?'+new URLSearchParams({goal:last.goal,course:next.slug,lesson:next.index+1}),
+          course:next.course,title:next.title,step:0,action:'Start next lesson',prompt:'Previous lesson complete. Continue with the next idea in your sequence.'};
+      }
+      return {href:'?view=plan&goal='+encodeURIComponent(last.goal),course:last.courseTitle,title:'Review your learning plan',summary:'Lesson complete',action:'Open plan',prompt:'Your lesson is complete. See what is still open or put your skills into practice.'};
+    }
+    return {href:'?'+new URLSearchParams({goal:last.goal,course:last.courseSlug,lesson:last.lessonIndex+1,step:last.step}),
+      title:last.title,course:last.courseTitle,step:last.step||0,prompt:last.prompt};
+  } catch { return fallback(); }
+}
+
+function resumeBannerMarkup(storage) {
+  const target = currentStudyTarget(storage);
   const due = typeof getDueReviewCount === 'function' ? getDueReviewCount(storage) : 0;
   if (!target && !due) return '';
   return `<aside class="resume-banner" aria-label="Continue learning">
     ${target ? `<div><a href="${dashEscape(target.href)}"><strong>Continue: ${dashEscape(target.title)}</strong><small>${dashEscape(target.course)}${target.step ? ', step ' + (target.step + 1) : ''}</small></a></div>` : ''}
     ${due ? `<a class="resume-review" href="?view=review">${due} ${due === 1 ? 'checkpoint' : 'checkpoints'} to review</a>` : ''}
-    <a class="resume-dash" href="?view=dashboard">Dashboard</a></aside>`;
+    <a class="resume-dash" href="?view=dashboard">Progress</a></aside>`;
 }
 
 function renderDashboard(options = {}) {
   if (options?.signal?.aborted) return;
-  document.title = 'Your dashboard · Orbit School';
+  document.title = 'Your progress · Orbit School';
   const data = dashboardSummaryData();
-  const target = resumeTarget(data.last);
+  const target = currentStudyTarget();
   const savedSlugs = (() => { try { const parsed = JSON.parse(localStorage.getItem('orbit-school.saved.v1') || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } })();
   const inProgress = (typeof courses !== 'undefined' ? courses : [])
     .map(c => ({ c, p: getCourseProgress(c.slug) }))
@@ -77,21 +102,17 @@ function renderDashboard(options = {}) {
     .sort((a, b) => b.p.percent - a.p.percent).slice(0, 6);
   const saved = (typeof courses !== 'undefined' ? courses : []).filter(c => savedSlugs.includes(c.slug)).slice(0, 6);
   const link = c => `<li><a href="${typeof linkTo === 'function' ? linkTo(c) : '?course=' + c.slug}"><strong>${dashEscape(c.title)}</strong>${cardProgressMarkup(c.slug)}</a></li>`;
-  const quickStartHtml = !target && data.overallPercent === 0
-    ? `<section class="quickstart-section" aria-label="Quick start"><h2>Recommended first steps</h2><div class="quickstart-grid">
-      <a class="quickstart-card" href="?course=online-html&amp;lesson=1"><strong>HTML Foundations</strong><small>Connect a form label, preview the DOM live, and run your first accessibility check.</small><span>Start HTML lesson</span></a>
-      <a class="quickstart-card" href="?course=roadmap-python&amp;lesson=1"><strong>Python syntax</strong><small>Edit real Python in WebAssembly and step line-by-line through variables and branches.</small><span>Start Python trace</span></a>
-      <a class="quickstart-card" href="?view=plan"><strong>The Lead Tracker project</strong><small>Follow 7 guided milestones from accessible HTML through React, SQLite, Node, and Python.</small><span>Open study plan</span></a>
-    </div></section>`
-    : '';
-  main.innerHTML = `<div class="catalog dashboard-home"><h1>Dashboard</h1>
-    <p class="lead">Everything is stored in this browser. Use Sync to back it up or move it to another device.</p>
-    ${target ? `<a class="resume-card" href="${dashEscape(target.href)}"><span class="kicker">Continue where you left off</span><strong>${dashEscape(target.title)}</strong><small>${dashEscape(target.course)}${target.step ? ', step ' + (target.step + 1) : ''}</small><span aria-hidden="true" class="resume-arrow">→</span></a>` : `<a class="resume-card" href="?view=plan"><span class="kicker">Get started</span><strong>Pick a learning plan</strong><small>Your next lesson will appear here once you begin.</small><span aria-hidden="true" class="resume-arrow">→</span></a>`}
+  main.innerHTML = `<div class="catalog dashboard-home"><h1>Your progress</h1>
+    <p class="lead">Lessons count when you pass the final check. Quick exercises have their own totals below. Progress stays in this browser unless you back it up.</p>
+    ${target ? `<a class="resume-card" href="${dashEscape(target.href)}"><span class="kicker">${target.action || 'Continue where you left off'}</span><strong>${dashEscape(target.title)}</strong><small>${dashEscape(target.course)}${target.step ? ', step ' + (target.step + 1) : ''}</small><span aria-hidden="true" class="resume-arrow">→</span></a>` : `<a class="resume-card" href="?path=web"><span class="kicker">Get started</span><strong>Follow the learning path</strong><small>Start with how a browser loads a page.</small><span aria-hidden="true" class="resume-arrow">→</span></a>`}
     <section class="dash-grid" aria-label="Progress by area">${data.categories.map(c => `<a class="dash-stat" href="${c.href}" style="--p:${c.percent}">
       <span class="dash-ring" aria-hidden="true"><b>${c.percent}%</b></span><span><strong>${dashEscape(c.label)}</strong><small>${c.done} of ${c.total} ${c.unit}</small>
       <progress value="${c.done}" max="${c.total || 1}" aria-label="${dashEscape(c.label)}: ${c.done} of ${c.total} ${c.unit}"></progress></span></a>`).join('')}</section>
     <section class="dash-actions"><a class="primary" href="?view=review">Review queue${data.dueReviews ? ` · ${data.dueReviews} due` : ''}</a><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=sync">Back up progress</a></section>
-    ${quickStartHtml}
+    ${typeof studySubjects !== 'undefined' ? `<section class="exercise-progress"><h2>Quick exercises</h2><div>${studySubjects.map(slug=>{
+      const items=exercisesFor(slug), next=items.find(x=>!x.done), count=items.filter(x=>x.done).length;
+      return `<a href="${studyUrl(slug,next?.id)}"><strong>${dashEscape(pathCourse(slug).title)}</strong><span>${count} / ${items.length} solved</span><progress value="${count}" max="${items.length}"></progress></a>`;
+    }).join('')}</div></section>` : ''}
     ${inProgress.length ? `<section><h2>In progress</h2><ul class="dash-list">${inProgress.map(({ c }) => link(c)).join('')}</ul></section>` : ''}
     ${saved.length ? `<section><h2>Saved courses</h2><ul class="dash-list">${saved.map(link).join('')}</ul></section>` : ''}</div>`;
 }
@@ -683,83 +704,92 @@ function renderCourseShowcaseCard(c, options = {}) {
 }
 
 // ---------------------------------------------------------------------------
-// Home: one prediction a visitor can make straight away, then the ways in.
-// ---------------------------------------------------------------------------
+// Home is available before the lesson scripts load.
 const HOME_QUESTION = {
-  code: `<button id="add">Add a seat</button>
-<p id="total">Seats: 1</p>
-<script>
-  let seats = "1";
-  add.onclick = () => {
-    seats = seats + 1;
-    total.textContent = "Seats: " + seats;
-  };
-</script>`,
-  ask: 'You click “Add a seat” once. What does the page say?',
-  answers: ['Seats: 2', 'Seats: 11', 'Seats: 1'],
-  correct: 1,
-  why: 'seats holds the text "1", not the number 1. With text, + joins instead of adding, so "1" + 1 gives "11".'
+  ask: 'What will the console print?',
+  answers: ['2', '11', 'An error'],
+  correct: 1
 };
 
-function renderHome(options = {}) {
-  if (options?.signal?.aborted) return;
-  const q = HOME_QUESTION;
-  document.title = 'Orbit School: predict what code does, then run it';
-  main.innerHTML = `<div class="home">${resumeBannerMarkup()}
-    <div class="home-hero">
-      <div class="home-pitch"><h1>Say what the code will do. Then run it.</h1>
-        <p class="lead">Orbit School teaches web and full-stack development in short lessons. Each one asks for your prediction before it shows you the answer.</p>
-        <p class="home-terms">Free, no account, and everything runs in your browser.</p>
-        <div class="actions"><a class="primary" href="${dashEscape(pathHref(pathOrder[0], 1))}">Start the first lesson</a><a class="secondary" href="#subjects">Choose a subject</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
-      <section class="home-try" aria-labelledby="home-ask"><pre class="home-code"><code>${dashEscape(q.code)}</code></pre>
-        <fieldset class="choices"><legend id="home-ask">${dashEscape(q.ask)}</legend>${q.answers.map((answer, i) => `<button type="button" class="choice" data-home-choice="${i}" aria-pressed="false"><span>${dashEscape(answer)}</span></button>`).join('')}</fieldset>
-        <div id="home-result" role="status"></div></section>
-    </div>
-    <section class="study-start" id="subjects" aria-labelledby="study-start-title"><h2 id="study-start-title">Study by topic</h2>
-      <p>Pick a subject. Follow the lessons in order or practice one skill at a time.</p>
-      <div>${[['html','HTML','&lt;/&gt;'],['css','CSS','#'],['javascript','JavaScript','JS'],['typescript','TypeScript','TS'],['python','Python','Py']].map(([slug,name,icon])=>`<a href="?view=study&amp;track=roadmap-${slug}"><b aria-hidden="true">${icon}</b>${name}<span aria-hidden="true">→</span></a>`).join('')}</div></section>
-    <section class="home-ways" aria-labelledby="home-ways-title"><h2 id="home-ways-title">Where to start</h2>
-      <dl><div><dt><a href="?path=web">New to the web</a></dt><dd>One path through every course, from how the web works to a finished project.</dd></div>
-      <div><dt><a href="?view=roadmap">Aiming for full-stack</a></dt><dd>Tracks that build from the browser to databases, Python and system design.</dd></div>
-      <div><dt><a href="?view=online">After one topic</a></dt><dd>Courses grouped by subject, many of them three lessons long.</dd></div></dl></section></div>`;
-  const result = document.querySelector('#home-result');
-  const buttons = [...document.querySelectorAll('[data-home-choice]')];
-  for (const button of buttons) button.onclick = () => {
-    const picked = Number(button.dataset.homeChoice);
-    const right = picked === q.correct;
-    if (typeof markAnswer === 'function') markAnswer(buttons, button, right);
-    result.innerHTML = `<dl class="prediction" data-result="${right ? 'right' : 'wrong'}"><div class="prediction-said"><dt>You predicted</dt><dd>${dashEscape(q.answers[picked])}</dd></div><div class="prediction-happened"><dt>What happens</dt><dd>${dashEscape(q.answers[q.correct])}</dd></div></dl>
-      <p>${dashEscape(q.why)} Click the button to check.</p><iframe id="home-frame" sandbox="allow-scripts" title="The example, running"></iframe>`;
-    const frame = document.querySelector('#home-frame');
-    if (frame && typeof previewDocument === 'function') frame.srcdoc = previewDocument(q.code);
-  };
-}
-
-function lessonOutcomes(c, unit, steps) {
-  const outcomes = [];
-  const intro = String(unit?.introduction || '').replace(/\s+/g, ' ').trim();
-  if (intro) {
-    const firstSentence = intro.split(/(?<=[.!?])\s+/)[0];
-    if (firstSentence) outcomes.push(firstSentence);
-  }
-  const practice = (steps || []).find(s => s && s.kind === 'Practice');
-  const practiceHint = String(practice?.task || practice?.lab?.task || unit?.task || '').replace(/\s+/g, ' ').trim();
-  if (practiceHint) {
-    const trimmed = practiceHint.split(/(?<=[.!?])\s+/)[0];
-    if (trimmed && !outcomes.includes(trimmed)) outcomes.push(trimmed);
-  }
-  return outcomes;
-}
-
-function lessonLearnCardMarkup(c, unit, steps) {
-  const items = lessonOutcomes(c, unit, steps);
-  if (!items.length) return '';
-  return `<section class="learn-card" aria-label="What you will learn">
-    <h3>You’ll learn</h3>
-    <ul class="learn-list">
-      ${items.map(text => `<li>${dashEscape(text)}</li>`).join('')}
-    </ul>
+function subjectChoices() {
+  const subjects = [
+    ['html', 'HTML', '&lt;/&gt;', 'Structure a page'],
+    ['css', 'CSS', '#', 'Style a layout'],
+    ['javascript', 'JavaScript', 'JS', 'Add interactions'],
+    ['typescript', 'TypeScript', 'TS', 'Catch type errors'],
+    ['python', 'Python', 'Py', 'Write your first script']
+  ];
+  return `<section class="study-start" id="subjects" aria-labelledby="study-start-title">
+    <div class="section-heading"><h2 id="study-start-title">Pick a subject</h2><a href="?view=all">All 32 courses →</a></div>
+    <p>Follow the lessons in order or try a quick exercise.</p>
+    <div class="subject-list">${subjects.map(([slug,name,icon,goal]) => `<a data-subject="${slug}" href="?view=study&amp;track=roadmap-${slug}">
+      <b aria-hidden="true">${icon}</b><strong>${name}</strong><small>${goal}</small><span aria-hidden="true">↗</span>
+    </a>`).join('')}</div>
   </section>`;
+}
+
+function renderHome(options = {}) {
+  if (options.signal?.aborted) return;
+  const q = HOME_QUESTION;
+  const target = currentStudyTarget();
+  const due = typeof getDueReviewCount === 'function' ? getDueReviewCount() : 0;
+  document.title = 'Orbit School · Learn to code in your browser';
+  main.innerHTML = `<div class="home">
+    <div class="home-hero">
+      ${target ? `<div class="home-pitch resume-home">
+        <p class="home-label">${dashEscape(target.course)} · ${dashEscape(target.summary || (target.exercise ? 'Quick exercise' : 'Step ' + (target.step+1)))}</p>
+        <h1>${dashEscape(target.title)}</h1>
+        <p class="lead">${dashEscape(target.prompt || 'Pick up where you left off. Your work is saved in this browser.')}</p>
+        <div class="actions"><a class="primary" href="${dashEscape(target.href)}">${target.action || 'Continue learning'} →</a>
+          <a class="secondary" href="${due ? '?view=review' : '?view=dashboard'}">${due ? 'Review ('+due+' due)' : 'See progress'}</a></div>
+        </div>` : `<div class="home-pitch">
+        <p class="home-label">Free lessons · No sign-up</p>
+        <h1>Learn to code<br>by <em>trying it.</em></h1>
+        <p class="lead">Predict what a program will do, run it in your browser, then change the code to see why it works.</p>
+        <div class="actions"><a class="primary" href="${dashEscape(pathHref(pathOrder[0], 1))}">Start the first lesson →</a>
+          <a class="secondary" href="#subjects">Choose a subject</a></div>
+        <p class="home-terms">Up first · How the web works · 9 min</p>
+      </div>`}
+      ${target ? `<section class="return-path"><h2>What’s next?</h2>
+        <a href="?path=web"><strong>Learning path</strong><small>See which course comes next</small></a>
+        <a href="?view=plan#project"><strong>Build a project</strong><small>Put your skills to work in Lead Tracker</small></a>
+        <a href="?view=sync"><strong>Back up your work</strong><small>Keep a copy or move to another device</small></a></section>` :
+      `<section class="home-try" aria-labelledby="home-ask">
+        <div class="demo-file"><span>Try it now</span><span>JavaScript</span></div>
+        <pre class="home-code"><code><i>1</i> <b>let</b> seats = <mark id="demo-value">"1"</mark>;
+<i>2</i> seats = seats + <mark>1</mark>;
+<i>3</i> console.log(seats);</code></pre>
+        <fieldset class="choices"><legend id="home-ask">${q.ask}</legend>
+        ${q.answers.map((answer,i) => `<button type="button" class="choice" data-home-choice="${i}" aria-pressed="false"><span>${answer}</span></button>`).join('')}</fieldset>
+        <div id="home-result" role="status">Choose an answer to run the code.</div>
+        <button id="demo-toggle" hidden type="button"></button>
+      </section>`}
+    </div>
+    ${subjectChoices()}
+    ${target ? '' : `<section class="home-route"><div><h2>Want a guided route?</h2><p>Go from your first web page to a full-stack project in seven stages.</p></div>
+    <a href="?path=web" class="secondary">Explore the learning path →</a></section>`}
+  </div>`;
+  if (target) return;
+  const result = document.querySelector('#home-result');
+  const toggle = document.querySelector('#demo-toggle');
+  const buttons = [...document.querySelectorAll('[data-home-choice]')];
+  let asText = true;
+  function runExample() {
+    const seats = asText ? '1' : 1;
+    document.querySelector('#demo-value').textContent = asText ? '"1"' : '1';
+    result.innerHTML = `<strong>${buttons.some(b=>b.dataset.result==='right')?'Correct. ':buttons.some(b=>b.dataset.result==='wrong')?'Not quite. ':''}Output · ${seats + 1}</strong> ${asText ? 'The quotes make “1” text. The + joins the two digits.' : 'Without quotes both values are numbers, so + adds them.'}`;
+    toggle.hidden = false;
+    toggle.textContent = asText ? 'Remove the quotes and run again →' : 'Put the quotes back →';
+  }
+  for (const button of buttons) button.onclick = () => {
+    markAnswer(buttons, button, Number(button.dataset.homeChoice) === (asText ? q.correct : 0));
+    runExample();
+  };
+  if (toggle) toggle.onclick = () => {
+    asText = !asText;
+    markAnswer(buttons, null, false);
+    runExample();
+  };
 }
 
 // Only topics with a diagram of their own get one. Other lessons draw their two worked cases instead.

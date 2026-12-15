@@ -49,9 +49,9 @@ function renderStudyGuide() {
       <label>Change course <select id="study-course">${courses.map(item => `<option value="${item.slug}" ${item === c ? 'selected' : ''}>${escapeHtml(item.title)}</option>`).join('')}</select></label>
     </div>
     <div class="study-layout">
-      <aside class="study-summary"><p class="study-eyebrow">Study by topic</p>
+      <aside class="study-summary"><p class="study-eyebrow">Lessons and practice</p>
         <h1>${title}</h1>
-        <p>${exercises.length ? 'Learn a concept in a full lesson or try a quick exercise. Choose a snippet, see what happens, then change it yourself.' : 'Open a lesson for a worked example and a prediction, or jump straight to hands-on practice.'}</p>
+        <p>${exercises.length ? 'Learn opens the full explanation. Predict lets you guess the result. Practice takes you to the editor. For a smaller task, pick a quick exercise.' : 'Open a lesson for a worked example and a prediction, or jump straight to hands-on practice.'}</p>
         <label>${completedCount} of ${topics.length} lessons complete<progress value="${completedCount}" max="${topics.length}"></progress></label>
         ${exercises.length ? `<label>${solved} of ${exercises.length} quick exercises solved<progress value="${solved}" max="${exercises.length}"></progress></label>` : ''}
         <div class="actions"><a class="primary" href="${(next || topics[0]).href}">${!next ? 'Review lessons' : completedCount ? 'Continue lessons' : 'Start first lesson'} →</a>
@@ -78,7 +78,7 @@ function renderStudyGuide() {
       <h2><a href="${t.href}">${escapeHtml(t.unit.title)}</a></h2>
       <div class="study-links"><a href="${t.href}">Learn</a><a href="${t.href}&step=1">Predict</a>
       <a href="${t.href}&step=${t.practice}">Practice</a></div>
-      ${t.extras.length ? `<ul aria-label="Quick exercises">${t.extras.filter(x => !open.checked || !x.done).map(x =>
+      ${t.extras.length ? `<p class="mini-title">Quick exercises</p><ul aria-label="Quick exercises">${t.extras.filter(x => !open.checked || !x.done).map(x =>
         `<li><a href="${studyUrl(c.slug,x.id)}"><span>${escapeHtml(x.title)}</span><small>${x.done ? '✓ Solved' : 'Try →'}</small></a></li>`).join('')}</ul>` : ''}
       </div></article>`).join('') || '<p class="empty">No topics match. <button type="button" class="secondary" id="study-reset">Show all topics</button></p>';
     const reset = list.querySelector('#study-reset');
@@ -123,8 +123,10 @@ async function runStudyCode(slug, source, signal, output) {
 
 function renderStudyExercise(c, exercises, x) {
   const position = exercises.indexOf(x);
-  const next = exercises[position + 1];
+  const next = exercises.slice(position + 1).find(item=>!item.done) || exercises.slice(0,position).find(item=>!item.done);
   const related = lessons[c.slug][x.lesson - 1];
+  savePlanValue('orbit.study.resume', JSON.stringify({courseSlug:c.slug, courseTitle:c.title,
+    exercise:x.id,title:x.title,nextId:next?.id,nextTitle:next?.title}));
   const courseUrl = studyUrl(c.slug);
   const title = escapeHtml(x.title);
   const choices = [x.answer, x.alternative];
@@ -196,7 +198,7 @@ function renderStudyExercise(c, exercises, x) {
     help.textContent = 'Edit the code and try another version.';
     explanation.hidden = true;
     feedback.dataset.result = correct ? 'right' : 'wrong';
-    feedback.textContent = (correct ? 'Correct. ' : 'Try the other option. ') + x.reason;
+    feedback.textContent = (correct ? 'Correct. ' : 'Not quite. ') + x.reason;
     if (correct) {
       try {
         localStorage.setItem(studyDoneKey(c.slug,x.id), 'passed');

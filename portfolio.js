@@ -215,7 +215,7 @@ function renderPortfolioView(options = {}) {
   if (!mainEl) return;
   const data = portfolioData(store);
   document.title = 'Completion portfolio · Orbit School';
-  mainEl.innerHTML = `<div class="catalog portfolio-home"><div class="trail no-print">${typeof backLink === 'function' ? backLink('Your dashboard', '?view=dashboard') : ''}</div>
+  mainEl.innerHTML = `<div class="catalog portfolio-home"><div class="trail no-print">${typeof backLink === 'function' ? backLink('Your progress', '?view=dashboard') : ''}</div>
     <h1 class="no-print">Completion portfolio</h1>
     <div class="actions no-print pf-actions"><button type="button" class="primary" id="pf-print">Print / Save PDF</button><button type="button" class="secondary" id="pf-md">Download portfolio (.md)</button><span id="pf-status" role="status"></span></div>
     ${certificateStudioMarkup(data, preferredSlug, store)}

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DEFAULT_ROOT = new URL('./', import.meta.url);
@@ -145,18 +145,30 @@ export async function buildSite({ root = DEFAULT_ROOT, output = new URL('dist/',
   const mergedHook = Array.isArray(hook) ? { extraAssets: hook, root } : { ...(hook || {}), root };
   const assets = getBuildAssets(html, mergedHook);
 
-  await rm(output, { recursive: true, force: true });
+  // A local preview can hold the dist directory open on Windows. Keep its
+  // handle valid while clearing generated files, including stale assets.
+  const outPath = fileURLToPath(output);
+  if (outPath === fileURLToPath(new URL('dist/', DEFAULT_ROOT)) && existsSync(output) &&
+      realpathSync(output) === join(realpathSync(DEFAULT_ROOT), 'dist')) {
+    for (const name of await readdir(output)) {
+      await rm(join(outPath, name), { recursive: true, force: true });
+    }
+  } else {
+    await rm(output, { recursive: true, force: true });
+  }
   await mkdir(output, { recursive: true });
   const hash = createHash('sha256').update(html);
-  await Promise.all(assets.map(async asset => {
+  const contents = await Promise.all(assets.map(async asset => {
     const srcUrl = new URL(asset, root);
     const destUrl = new URL(asset, output);
     await mkdir(dirname(fileURLToPath(destUrl)), { recursive: true });
     await cp(srcUrl, destUrl, { recursive: true });
     if (asset !== 'vendor' && asset !== 'sw.js') {
-      try { hash.update(await readFile(srcUrl)); } catch {}
+      return readFile(srcUrl);
     }
   }));
+  // Hash in manifest order, independent of concurrent I/O completion order.
+  for (const content of contents) if (content) hash.update(content);
   const buildDigest = hash.digest('hex').slice(0, 12);
   if (assets.includes('sw.js')) {
     const swSrc = await readFile(new URL('sw.js', root), 'utf8');

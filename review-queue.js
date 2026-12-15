@@ -171,15 +171,14 @@ function renderReviewQueue(options = {}) {
       <p class="review-feedback" role="status" aria-live="polite"></p>
       <a class="review-revisit" href="${reviewEscape(url)}">Revisit the lesson</a></article>`;
   }).join('');
-  main.innerHTML = `<div class="catalog review-home"><div class="trail">${typeof backLink === 'function' ? backLink('Your dashboard', '?view=dashboard') : ''}</div>
-    <h1>Review queue</h1><p class="lead">Checkpoints come back after 1, 3, 7, 14 and 30 days. A miss brings a checkpoint back today.</p>
-    <nav class="toolbar review-filters" aria-label="Filter the review queue">${chip('all', `All due (${all.length})`)}${chip('weak', 'Weakest first')}${slugs.map(s => chip(s, titleOf(s))).join('')}</nav>
+  main.innerHTML = `<div class="catalog review-home"><div class="trail">${typeof backLink === 'function' ? backLink('Your progress', '?view=dashboard') : ''}</div>
+    <h1>Review queue</h1><p class="lead">Practice the final questions from your lessons. Missed questions return today. Correct answers come back after 1, 3, 7, 14 and 30 days.</p>
+    ${all.length?`<nav class="toolbar review-filters" aria-label="Filter the review queue">${chip('all', `All due (${all.length})`)}${chip('weak', 'Weakest first')}${slugs.map(s => chip(s, titleOf(s))).join('')}</nav>`:''}
     <p class="counts" role="status">${renderable.length} ${renderable.length === 1 ? 'checkpoint' : 'checkpoints'} due${upcoming.length ? ` · next one ${formatDueIn(upcoming[0].nextDueAt - Date.now())}` : ''}</p>
     <div class="review-list">${cards || `<article class="review-card">
-      <div class="review-meta"><span>All caught up</span></div>
       <h3>Nothing is due right now</h3>
-      <p class="review-observe">Answer the recall checkpoint at the end of any lesson (or jump into the guided study plan). Missed checks appear here today; passed checks return after 1, 3, 7, 14, and 30 days.</p>
-      <div class="actions"><a class="primary" href="?view=plan">Start from your learning plan</a><a class="secondary" href="?course=online-html&amp;lesson=1">Try HTML Foundations Lesson 1</a></div>
+      <p class="review-observe">Answer a lesson’s final question to add it here.</p>
+      <div class="actions"><a class="primary" href="?view=dashboard">Go to your progress</a><a class="secondary" href="?path=web">Explore the learning path</a></div>
     </article>`}</div></div>`;
   for (const card of main.querySelectorAll('[data-review-key]')) {
     const key = card.dataset.reviewKey;
@@ -189,10 +188,23 @@ function renderReviewQueue(options = {}) {
         const passed = button.dataset.reviewAnswer === 'pass';
         const entry = recordCheckpointAttempt(key, passed);
         if (typeof savePlanValue === 'function') savePlanValue(key, passed ? 'passed' : 'retry');
-        for (const b of card.querySelectorAll('[data-review-answer]')) b.disabled = true;
+        let completedNow = false;
+        if (passed && item) {
+          const [slug,title] = item;
+          const index = lessons[slug].findIndex(unit => unit.title === title);
+          const progressKey = 'orbit-school.completed.' + slug;
+          const done = readSet(progressKey);
+          if (index >= 0 && !done.has(index)) completedNow = persist(progressKey, done.add(index));
+          for (const b of card.querySelectorAll('[data-review-answer]')) b.disabled = true;
+          card.classList.remove('reviewed-retry');
+          const count = main.querySelector('.counts');
+          if (count) count.textContent = getDueReviewCount() + ' due';
+          const chip = main.querySelector('.review-filters a');
+          if (chip) chip.textContent = 'All due (' + getDueReviewCount() + ')';
+        }
         if (typeof markAnswer === 'function') markAnswer([...card.querySelectorAll('[data-review-answer]')], button, passed);
         card.classList.add(passed ? 'reviewed-pass' : 'reviewed-retry');
-        card.querySelector('.review-feedback').textContent = (passed ? 'Correct. Next review ' + formatDueIn(entry.nextDueAt - Date.now()) + '. ' : 'Not quite. This checkpoint stays in today’s queue. ') + (item?.[6] || '');
+        card.querySelector('.review-feedback').textContent = (passed ? (completedNow ? 'Correct. Lesson complete. ' : 'Correct. ') + 'Next review ' + formatDueIn(entry.nextDueAt - Date.now()) + '. ' : 'Not quite. Try again or revisit the lesson. ') + (item?.[6] || '');
         updateReviewBadge();
       }, signal ? { signal } : undefined);
     }
