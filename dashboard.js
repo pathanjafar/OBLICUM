@@ -1,0 +1,795 @@
+// Learner dashboard (?view=dashboard), resume banner and course-card progress bars.
+// Everything is derived from progress.js and the review queue at render time.
+
+function dashEscape(value) {
+  if (typeof escapeHtml === 'function') return escapeHtml(value);
+  return String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function cardProgressMarkup(slug, storage) {
+  if (typeof getCourseProgress !== 'function') return '';
+  const p = getCourseProgress(slug, storage);
+  if (!p.totalLessons) return '';
+  const label = `${p.completedCount} of ${p.totalLessons} completed`;
+  return `<div class="card-progress${p.completedCount ? ' started' : ''}${p.completedCount === p.totalLessons ? ' done' : ''}"><progress value="${p.completedCount}" max="${p.totalLessons}" aria-label="${dashEscape(label)}"></progress><span>${p.completedCount ? label : 'Not started'}</span></div>`;
+}
+
+function dashboardSummaryData(storage) {
+  const o = typeof getOverallProgress === 'function' ? getOverallProgress(storage) : null;
+  const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
+  const categories = o ? [
+    { id: 'web', label: 'Web path courses', done: o.webCompleted, total: o.webTotal, unit: 'lessons', href: '?path=web' },
+    { id: 'online', label: 'Online courses', done: o.onlineCompleted, total: o.onlineTotal, unit: 'lessons', href: '?view=online' },
+    { id: 'roadmap', label: 'Full-stack roadmap', done: o.roadmapCompleted, total: o.roadmapTotal, unit: 'topics', href: '?view=roadmap' },
+    { id: 'milestones', label: 'Lead tracker project', done: o.milestonesDone, total: o.milestonesTotal, unit: 'milestones', href: '?view=plan#project' }
+  ].map(c => ({ ...c, percent: pct(c.done, c.total) })) : [];
+  const done = categories.reduce((s, c) => s + c.done, 0);
+  const total = categories.reduce((s, c) => s + c.total, 0);
+  return {
+    categories,
+    overallPercent: pct(done, total),
+    dueReviews: typeof getDueReviewCount === 'function' ? getDueReviewCount(storage) : 0,
+    last: typeof getLastActivity === 'function' ? getLastActivity(storage) : null
+  };
+}
+
+function resumeTarget(last) {
+  if (!last) return null;
+  const c = typeof courses !== 'undefined' ? courses.find(x => x.slug === last.courseSlug) : null;
+  if (!c) return null;
+  const q = new URLSearchParams({ goal: last.goal, course: last.courseSlug, lesson: String(last.lessonIndex + 1) });
+  if (last.step) q.set('step', String(last.step));
+  return { href: '?' + q, title: last.title, course: c.title, step: last.step };
+}
+
+function resumeBannerMarkup(storage) {
+  const target = resumeTarget(typeof getLastActivity === 'function' ? getLastActivity(storage) : null);
+  const due = typeof getDueReviewCount === 'function' ? getDueReviewCount(storage) : 0;
+  if (!target && !due) return '';
+  return `<aside class="resume-banner" aria-label="Continue learning">
+    ${target ? `<div><a href="${dashEscape(target.href)}"><strong>Continue: ${dashEscape(target.title)}</strong><small>${dashEscape(target.course)}${target.step ? ', step ' + (target.step + 1) : ''}</small></a></div>` : ''}
+    ${due ? `<a class="resume-review" href="?view=review">${due} ${due === 1 ? 'checkpoint' : 'checkpoints'} to review</a>` : ''}
+    <a class="resume-dash" href="?view=dashboard">Dashboard</a></aside>`;
+}
+
+function renderDashboard(options = {}) {
+  if (options?.signal?.aborted) return;
+  document.title = 'Your dashboard · Orbit School';
+  const data = dashboardSummaryData();
+  const target = resumeTarget(data.last);
+  const savedSlugs = (() => { try { const parsed = JSON.parse(localStorage.getItem('orbit-school.saved.v1') || '[]'); return Array.isArray(parsed) ? parsed : []; } catch { return []; } })();
+  const inProgress = (typeof courses !== 'undefined' ? courses : [])
+    .map(c => ({ c, p: getCourseProgress(c.slug) }))
+    .filter(({ p }) => p.completedCount > 0 && p.completedCount < p.totalLessons)
+    .sort((a, b) => b.p.percent - a.p.percent).slice(0, 6);
+  const saved = (typeof courses !== 'undefined' ? courses : []).filter(c => savedSlugs.includes(c.slug)).slice(0, 6);
+  const link = c => `<li><a href="${typeof linkTo === 'function' ? linkTo(c) : '?course=' + c.slug}"><strong>${dashEscape(c.title)}</strong>${cardProgressMarkup(c.slug)}</a></li>`;
+  const quickStartHtml = !target && data.overallPercent === 0
+    ? `<section class="quickstart-section" aria-label="Quick start"><h2>Recommended first steps</h2><div class="quickstart-grid">
+      <a class="quickstart-card" href="?course=online-html&amp;lesson=1"><strong>HTML Foundations</strong><small>Connect a form label, preview the DOM live, and run your first accessibility check.</small><span>Start HTML lesson</span></a>
+      <a class="quickstart-card" href="?course=roadmap-python&amp;lesson=1"><strong>Python syntax</strong><small>Edit real Python in WebAssembly and step line-by-line through variables and branches.</small><span>Start Python trace</span></a>
+      <a class="quickstart-card" href="?view=plan"><strong>The Lead Tracker project</strong><small>Follow 7 guided milestones from accessible HTML through React, SQLite, Node, and Python.</small><span>Open study plan</span></a>
+    </div></section>`
+    : '';
+  main.innerHTML = `<div class="catalog dashboard-home"><h1>Dashboard</h1>
+    <p class="lead">Everything is stored in this browser. Use Sync to back it up or move it to another device.</p>
+    ${target ? `<a class="resume-card" href="${dashEscape(target.href)}"><span class="kicker">Continue where you left off</span><strong>${dashEscape(target.title)}</strong><small>${dashEscape(target.course)}${target.step ? ', step ' + (target.step + 1) : ''}</small><span aria-hidden="true" class="resume-arrow">→</span></a>` : `<a class="resume-card" href="?view=plan"><span class="kicker">Get started</span><strong>Pick a learning plan</strong><small>Your next lesson will appear here once you begin.</small><span aria-hidden="true" class="resume-arrow">→</span></a>`}
+    <section class="dash-grid" aria-label="Progress by area">${data.categories.map(c => `<a class="dash-stat" href="${c.href}" style="--p:${c.percent}">
+      <span class="dash-ring" aria-hidden="true"><b>${c.percent}%</b></span><span><strong>${dashEscape(c.label)}</strong><small>${c.done} of ${c.total} ${c.unit}</small>
+      <progress value="${c.done}" max="${c.total || 1}" aria-label="${dashEscape(c.label)}: ${c.done} of ${c.total} ${c.unit}"></progress></span></a>`).join('')}</section>
+    <section class="dash-actions"><a class="primary" href="?view=review">Review queue${data.dueReviews ? ` · ${data.dueReviews} due` : ''}</a><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=sync">Back up progress</a></section>
+    ${quickStartHtml}
+    ${inProgress.length ? `<section><h2>In progress</h2><ul class="dash-list">${inProgress.map(({ c }) => link(c)).join('')}</ul></section>` : ''}
+    ${saved.length ? `<section><h2>Saved courses</h2><ul class="dash-list">${saved.map(link).join('')}</ul></section>` : ''}</div>`;
+}
+
+const COMPANION_ROADMAP_MAP = {
+  'online-html': 'roadmap-html',
+  'modern-css': 'roadmap-css',
+  'browser-apis': 'roadmap-javascript',
+  'online-accessibility': 'roadmap-html',
+  'practical-javascript': 'roadmap-javascript',
+  'online-react': 'roadmap-react',
+  'online-typescript': 'roadmap-typescript',
+  'online-postgresql': 'roadmap-databases',
+  'modern-web-development': 'roadmap-foundations',
+  'typescript': 'roadmap-typescript',
+  'react': 'roadmap-react',
+  'react-advanced': 'roadmap-react',
+  'nodejs': 'roadmap-node',
+  'postgresql-for-developers': 'roadmap-databases'
+};
+
+const COMPANION_ONLINE_MAP = {
+  'roadmap-html': 'online-html',
+  'roadmap-css': 'modern-css',
+  'roadmap-javascript': 'practical-javascript',
+  'roadmap-react': 'online-react',
+  'roadmap-typescript': 'online-typescript',
+  'roadmap-databases': 'online-postgresql',
+  'roadmap-foundations': 'modern-web-development',
+  'roadmap-node': 'nodejs'
+};
+
+const CURATED_COURSE_MODULES = {
+  'online-html': [
+    { title: 'Forms & Field Connections', subtitle: 'Link labels cleanly to controls and choose safe button types inside forms', range: [0, 2] },
+    { title: 'Semantic Page Landmarks', subtitle: 'Structure document regions so screen readers and keyboard visitors can jump', range: [2, 3] }
+  ],
+  'modern-css': [
+    { title: 'Responsive Containers & Layers', subtitle: 'Respond to component container widths and control cascade layer order', range: [0, 2] },
+    { title: 'Scoped Design Tokens', subtitle: 'Override custom properties cleanly on an isolated component branch', range: [2, 3] }
+  ],
+  'browser-apis': [
+    { title: 'DOM Delegation & URL State', subtitle: 'Coordinate delegated events and mirror filters in URL query params', range: [0, 2] },
+    { title: 'Async Requests & Abort Control', subtitle: 'Cancel superseded fetches so slow responses never overwrite new queries', range: [2, 3] }
+  ],
+  'online-accessibility': [
+    { title: 'Accessible Names & Contrast', subtitle: 'Give icon controls clear names and verify readable 4.5:1 text contrast', range: [0, 2] },
+    { title: 'Keyboard Focus Visibility', subtitle: 'Preserve crisp :focus-visible indicators across mouse and keyboard flows', range: [2, 3] }
+  ],
+  'practical-javascript': [
+    { title: 'Data Shaping & Scope', subtitle: 'Transform arrays predictably and reason carefully about closures', range: [0, 2] },
+    { title: 'Async Flows & Error Recovery', subtitle: 'Coordinate concurrent requests and handle rejections without silent drops', range: [2, 3] }
+  ],
+  'online-react': [
+    { title: 'Components & Stateful UI', subtitle: 'Render structured props into JSX and trigger reliable re-renders via state', range: [0, 2] },
+    { title: 'Reconciliation & Stable Keys', subtitle: 'Keep row state attached cleanly with durable keys when lists reorder', range: [2, 3] }
+  ],
+  'online-typescript': [
+    { title: 'Narrowing & Exact Contracts', subtitle: 'Narrow union values at runtime and model discriminated status fields', range: [0, 2] },
+    { title: 'Generic Abstractions', subtitle: 'Preserve caller input types across reusable generic utility functions', range: [2, 3] }
+  ],
+  'online-postgresql': [
+    { title: 'Filtering & Relational Joins', subtitle: 'Select precise row subsets with WHERE and join normalized tables on keys', range: [0, 2] },
+    { title: 'Grouping & Aggregate Summaries', subtitle: 'Roll up groups with GROUP BY and count empty or matching rows accurately', range: [2, 3] }
+  ],
+  'modern-web-development': [
+    { title: 'HTML Semantics, Grids & Async Order', subtitle: 'Form labels, wrapping grid tracks, and ordered JSON response handling', range: [0, 3] },
+    { title: 'Offline Caching & Interactive Forms', subtitle: 'Cache API response clones, form submission, and multi-word filtering', range: [3, 6] },
+    { title: 'Accessibility & CSS Debugging', subtitle: 'Live status announcements, specificity diagnostics, and DOM timing marks', range: [6, 9] },
+    { title: 'Storage, Media Captions & Capstone', subtitle: 'Persistent preferences, WebVTT caption tracks, and the complete finder', range: [9, 12] }
+  ]
+};
+
+function matchingCompanionCourse(slug) {
+  const all = [
+    ...(typeof courses !== 'undefined' && Array.isArray(courses) ? courses : []),
+    ...(typeof roadmapTracks !== 'undefined' && Array.isArray(roadmapTracks) ? roadmapTracks : [])
+  ];
+  const targetSlug = COMPANION_ROADMAP_MAP[slug] || COMPANION_ONLINE_MAP[slug] || '';
+  if (!targetSlug) return null;
+  return all.find(item => item && item.slug === targetSlug) || null;
+}
+
+function unitTotalSteps(c, unit, index) {
+  if (typeof lessonSteps === 'function' && typeof addLessonActivities === 'function') {
+    try {
+      const activities = addLessonActivities(c, unit, lessonSteps(c, index, unit));
+      if (Array.isArray(activities)) return 1 + activities.length;
+    } catch {}
+  }
+  return Array.isArray(unit?.steps) ? 1 + unit.steps.length : 5;
+}
+
+function summarizeLessonText(raw, maxLen = 108) {
+  const clean = String(raw || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return 'Step through the explanation, inspect live execution, and test your understanding.';
+  if (clean.length <= maxLen) return clean;
+  // A whole first sentence reads better than one cut off part-way.
+  const sentence = clean.match(/^.+?[.!?](?=\s+[A-Z])/)?.[0];
+  if (sentence && sentence.length >= 30 && sentence.length <= 160) return sentence;
+  const cut = clean.slice(0, maxLen - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > 40 ? cut.slice(0, space) : cut).trim() + '…';
+}
+
+function resolveCourseCompletedSet(slug, totalUnits, store) {
+  const saved = typeof readValidIndexSet === 'function'
+    ? readValidIndexSet(store, 'orbit-school.completed.' + slug, totalUnits)
+    : new Set();
+  if (
+    typeof progressKey === 'string' &&
+    progressKey === 'orbit-school.completed.' + slug &&
+    typeof completed !== 'undefined' &&
+    completed instanceof Set
+  ) {
+    for (const idx of completed) {
+      if (Number.isInteger(idx) && idx >= 0 && idx < totalUnits) saved.add(idx);
+    }
+  }
+  return saved;
+}
+
+function readSavedUnitStep(slug, title, totalSteps, store) {
+  if (!store || !title) return 0;
+  const goals = new Set(['course-' + slug, 'web', 'python', 'fullstack']);
+  if (typeof courseGoal === 'function') {
+    try { goals.add(courseGoal(slug)); } catch {}
+  }
+  let maxStep = 0;
+  for (const goal of goals) {
+    const raw = readStorageItem(store, 'orbit.plan.' + goal + '.' + slug + '.' + title + '.step');
+    const num = raw !== null && raw !== '' ? Number(raw) : 0;
+    if (Number.isInteger(num) && num > maxStep) maxStep = num;
+  }
+  const draftBase = 'orbit.work.' + slug + '.' + title;
+  const hasDraft = Boolean(
+    readStorageItem(store, draftBase) ||
+    readStorageItem(store, draftBase + '.worked') ||
+    readStorageItem(store, draftBase + '.lab') ||
+    readStorageItem(store, draftBase + '.prediction') ||
+    readStorageItem(store, draftBase + '.observations') ||
+    readStorageItem(store, draftBase + '.editor')
+  );
+  if (hasDraft && maxStep === 0) maxStep = 1;
+  return Math.min(Math.max(maxStep, 0), Math.max(totalSteps - 1, 1));
+}
+
+function resolveCourseActiveLesson(slug, units, completedSet, lastActivity) {
+  if (
+    lastActivity &&
+    lastActivity.courseSlug === slug &&
+    Number.isInteger(lastActivity.lessonIndex) &&
+    lastActivity.lessonIndex >= 0 &&
+    lastActivity.lessonIndex < units.length &&
+    !completedSet.has(lastActivity.lessonIndex)
+  ) {
+    return lastActivity.lessonIndex;
+  }
+  const firstIncomplete = units.findIndex((_, idx) => !completedSet.has(idx));
+  return firstIncomplete >= 0 ? firstIncomplete : 0;
+}
+
+function splitBalancedChunks(items) {
+  const n = items.length;
+  if (n <= 4) return [items];
+  const groupCount = n <= 8 ? 2 : Math.ceil(n / 4);
+  const baseSize = Math.floor(n / groupCount);
+  const extra = n % groupCount;
+  const chunks = [];
+  let cursor = 0;
+  for (let i = 0; i < groupCount; i++) {
+    const size = baseSize + (i < extra ? 1 : 0);
+    chunks.push(items.slice(cursor, cursor + size));
+    cursor += size;
+  }
+  return chunks;
+}
+
+function buildCourseModules(c, units, options = {}) {
+  const curated = CURATED_COURSE_MODULES[c.slug];
+  if (Array.isArray(curated) && !options.sectioned) {
+    return curated
+      .map((mod, idx) => ({
+        number: idx + 1,
+        accent: idx % 6,
+        title: mod.title,
+        subtitle: mod.subtitle,
+        sectionId: '',
+        sectionLabel: '',
+        items: units
+          .map((unit, index) => ({ unit, index }))
+          .slice(mod.range[0], mod.range[1])
+      }))
+      .filter(mod => mod.items.length > 0);
+  }
+
+  if (c.roadmap || options.sectioned) {
+    const rows = units.map((unit, index) => ({ unit, index }));
+    const levels = typeof roadmapLevels !== 'undefined' && Array.isArray(roadmapLevels)
+      ? roadmapLevels.slice(1)
+      : ['Beginner', 'Intermediate', 'Advanced'];
+    const dsaLabel = typeof pythonDsaSection === 'string' ? pythonDsaSection : 'Data structures and algorithms';
+    const sections = [];
+    for (const levelName of levels) {
+      const groupRows = rows.filter(row => !row.unit.section && row.unit.level === levelName);
+      if (groupRows.length) {
+        sections.push({ id: levelName.toLowerCase(), label: levelName, rows: groupRows });
+      }
+    }
+    const dsaRows = rows.filter(row => row.unit.section === dsaLabel);
+    if (dsaRows.length) {
+      sections.push({ id: 'dsa', label: dsaLabel, rows: dsaRows });
+    }
+    if (!sections.length && rows.length) {
+      sections.push({ id: 'lessons', label: 'Lessons', rows });
+    }
+    const modules = [];
+    let moduleNum = 1;
+    for (const sec of sections) {
+      const chunks = splitBalancedChunks(sec.rows);
+      chunks.forEach((chunk, chunkIdx) => {
+        const partSuffix = chunks.length > 1 ? ` · Part ${chunkIdx + 1}` : '';
+        const topicPreview = chunk.slice(0, 3).map(r => r.unit.title).join(', ');
+        modules.push({
+          number: moduleNum,
+          accent: (moduleNum - 1) % 6,
+          title: sec.label + partSuffix,
+          subtitle: topicPreview + (chunk.length > 3 ? ` (+${chunk.length - 3} more)` : ''),
+          sectionId: chunkIdx === 0 ? sec.id : '',
+          sectionName: sec.label,
+          items: chunk
+        });
+        moduleNum++;
+      });
+    }
+    return modules;
+  }
+
+  const indexed = units.map((unit, index) => ({ unit, index }));
+  if (indexed.length === 3) {
+    return [
+      {
+        number: 1,
+        accent: 0,
+        title: 'Core Patterns & Mechanics',
+        subtitle: `${indexed[0].unit.title} and ${indexed[1].unit.title}`,
+        sectionId: '',
+        sectionName: '',
+        items: indexed.slice(0, 2)
+      },
+      {
+        number: 2,
+        accent: 1,
+        title: 'Applied Boundary & Practice',
+        subtitle: indexed[2].unit.title,
+        sectionId: '',
+        sectionName: '',
+        items: indexed.slice(2, 3)
+      }
+    ];
+  }
+
+  const chunks = splitBalancedChunks(indexed);
+  return chunks.map((chunk, idx) => ({
+    number: idx + 1,
+    accent: idx % 6,
+    title: chunks.length === 1 ? c.title + ' Lessons' : `Module ${idx + 1}`,
+    subtitle: chunk.slice(0, 2).map(r => r.unit.title).join(' · '),
+    sectionId: '',
+    sectionName: '',
+    items: chunk
+  }));
+}
+
+function lessonRingSvg(displayNumber, fraction, status) {
+  const radius = 13.5;
+  const circ = 2 * Math.PI * radius;
+  const clamped = status === 'completed' ? 1 : Math.max(0, Math.min(0.92, fraction || 0));
+  const offset = (circ * (1 - clamped)).toFixed(2);
+  const labelText = status === 'completed' ? '✓' : String(displayNumber);
+  return `<span class="mod-ring${status === 'completed' ? ' is-done' : status === 'in-progress' ? ' is-started' : ''}" aria-hidden="true">
+    <svg viewBox="0 0 32 32" width="32" height="32" focusable="false">
+      <circle class="mod-ring-track" cx="16" cy="16" r="${radius}"></circle>
+      ${clamped > 0 ? `<circle class="mod-ring-fill" cx="16" cy="16" r="${radius}" stroke-dasharray="${circ.toFixed(2)}" stroke-dashoffset="${offset}"></circle>` : ''}
+    </svg>
+    <span class="mod-ring-num">${labelText}</span>
+  </span>`;
+}
+
+function courseSyncNudgeMarkup() {
+  return `<p class="sync-nudge">Your progress is saved in this browser only. <a href="?view=sync">Copy it to another device</a></p>`;
+}
+
+function courseStatsMarkup(stats) {
+  return `<dl class="course-stats" aria-label="Course statistics">
+    ${stats.map(([label, value]) => `<div class="course-stat"><dt>${dashEscape(label)}</dt><dd>${dashEscape(String(value))}</dd></div>`).join('')}
+  </dl>`;
+}
+
+// These are the actual stages of a lesson, in order, so the numbering carries meaning.
+function howItWorksMarkup() {
+  const stages = [
+    ['Read one idea', 'A short explanation and the code it describes, side by side.'],
+    ['Predict the result', 'Choose or write what you think the code will do before you see it run.'],
+    ['Watch what happens', 'Run the example or step through it, and compare it with your prediction.'],
+    ['Write it yourself', 'Change the code, run the checks, then answer one new case from memory.']
+  ];
+  return `<section class="how-section" aria-labelledby="how-title"><h3 id="how-title">How each lesson works</h3><ol class="how-cards">${stages.map(([title, body]) => `<li class="how-card"><strong>${dashEscape(title)}</strong><p>${dashEscape(body)}</p></li>`).join('')}</ol></section>`;
+}
+
+function courseShareButtonMarkup() {
+  return `<button type="button" id="share-course" class="secondary share-course-btn"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true" focusable="false"><path fill="none" stroke="currentColor" stroke-width="1.6" d="M13.5 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm-7 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm7 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4ZM8.2 9.2l3.6-1.4m-3.6 3l3.6 1.4"/></svg><span>Share this course</span></button><span id="share-course-status" class="share-course-status" role="status"></span>`;
+}
+
+function bindCourseShare(root = document, signal = undefined) {
+  const btn = root?.querySelector?.('#share-course') || document.querySelector('#share-course');
+  const status = root?.querySelector?.('#share-course-status') || document.querySelector('#share-course-status');
+  if (!btn || signal?.aborted) return;
+  const onClick = async () => {
+    const href = typeof location !== 'undefined' ? location.href : '';
+    try {
+      await navigator.clipboard.writeText(href);
+      if (status) status.textContent = 'Course link copied.';
+    } catch {
+      if (status) status.textContent = href;
+    }
+  };
+  btn.addEventListener('click', onClick, signal ? { signal } : undefined);
+}
+
+function moduleLessonRowMarkup(c, unit, index, localNumber, state) {
+  const href = typeof linkTo === 'function' ? linkTo(c, index) : `?course=${encodeURIComponent(c.slug)}&lesson=${index + 1}`;
+  const isDone = state.completedSet.has(index);
+  const steps = unitTotalSteps(c, unit, index);
+  const savedStep = isDone ? steps : readSavedUnitStep(c.slug, unit.title, steps, state.store);
+  const inProgress = !isDone && (savedStep > 0 || (state.lastActivity?.courseSlug === c.slug && state.lastActivity?.lessonIndex === index));
+  const status = isDone ? 'completed' : inProgress ? 'in-progress' : 'not-started';
+  const fraction = isDone ? 1 : inProgress ? Math.max(0.22, (savedStep + 1) / Math.max(steps, 1)) : 0;
+  const isActive = index === state.activeIndex;
+  const levelLabel = unit.level || c.level || 'Core';
+  const summary = summarizeLessonText(unit.introduction || unit.task || '');
+  const pill = isDone
+    ? '<span class="mod-pill mod-pill-done">Completed ✓</span>'
+    : inProgress
+      ? '<span class="mod-pill mod-pill-progress">In progress</span>'
+      : '';
+  return `<a class="mod-lesson${isActive ? ' is-active' : ''}${isDone ? ' is-done' : ''}" href="${dashEscape(href)}"${isActive ? ' aria-current="true"' : ''}>
+    ${lessonRingSvg(localNumber, fraction, status)}
+    <span class="mod-lesson-body">
+      <strong>${dashEscape(unit.title)}</strong>
+      <span class="mod-lesson-desc">${dashEscape(summary)}</span>
+    </span>
+    <span class="mod-lesson-meta">
+      <span>${steps} steps</span>
+      <span>${dashEscape(levelLabel)}</span>
+      ${pill}
+    </span>
+  </a>`;
+}
+
+function moduleCardsMarkup(c, units, modules, options = {}) {
+  const store = resolveStorage();
+  const completedSet = resolveCourseCompletedSet(c.slug, units.length, store);
+  const lastActivity = typeof getLastActivity === 'function' ? getLastActivity(store) : null;
+  const activeIndex = resolveCourseActiveLesson(c.slug, units, completedSet, lastActivity);
+  const state = { store, completedSet, lastActivity, activeIndex };
+
+  if (options.groupBySection && modules.some(m => m.sectionName)) {
+    const groups = [];
+    for (const mod of modules) {
+      let group = groups.find(g => g.name === mod.sectionName);
+      if (!group) {
+        group = { id: mod.sectionId || mod.sectionName.toLowerCase().replace(/[^a-z0-9]+/g, '-'), name: mod.sectionName, modules: [] };
+        groups.push(group);
+      }
+      group.modules.push(mod);
+    }
+    return groups.map(group => `<div class="mod-level-section" id="${dashEscape(group.id)}">
+      <h3 class="mod-section-heading">${dashEscape(group.name)}</h3>
+      <div class="mod-grid">${group.modules.map(mod => renderSingleModuleCard(c, mod, state)).join('')}</div>
+    </div>`).join('');
+  }
+
+  return `<div class="mod-grid">${modules.map(mod => renderSingleModuleCard(c, mod, state)).join('')}</div>`;
+}
+
+function renderSingleModuleCard(c, mod, state) {
+  const doneInMod = mod.items.filter(({ index }) => state.completedSet.has(index)).length;
+  const hasProgressText = doneInMod ? `<span class="mod-count">${doneInMod}/${mod.items.length} done</span>` : `<span class="mod-count">${mod.items.length} ${mod.items.length === 1 ? 'lesson' : 'lessons'}</span>`;
+  return `<article class="mod-card">
+    <div class="mod-card-head">
+      <span class="mod-num">${mod.number}</span>
+      <div class="mod-title-group">
+        <div class="mod-title-row"><h4>${dashEscape(mod.title)}</h4>${hasProgressText}</div>
+        <p>${dashEscape(mod.subtitle)}</p>
+      </div>
+    </div>
+    <div class="mod-lessons">
+      ${mod.items.map(({ unit, index }, pos) => moduleLessonRowMarkup(c, unit, index, pos + 1, state)).join('')}
+    </div>
+  </article>`;
+}
+
+const ONLINE_HUB_SECTIONS = [
+  {
+    id: 'web-platform',
+    tocTitle: 'WEB PLATFORM',
+    title: 'Web platform',
+    subtitle: 'Pages that work for everyone and look right in light and dark themes, running live HTML, CSS and ARIA checks in the lesson.',
+    entries: [
+      { slug: 'online-html', badge: 'Modern HTML', shortTitle: 'HTML Foundations', shortDesc: 'Forms, labels, buttons and semantic landmarks' },
+      { slug: 'modern-css', badge: 'Modern CSS', shortTitle: 'Modern CSS', shortDesc: 'Container queries, layers, tokens and dark themes' },
+      { slug: 'browser-apis', badge: 'Web APIs', shortTitle: 'Browser APIs', shortDesc: 'Delegated events, URL state and fetch cancellation' },
+      { slug: 'online-accessibility', badge: 'WCAG 2.2 AA', shortTitle: 'Accessibility', shortDesc: 'Accessible names, 4.5:1 contrast and focus rings' }
+    ]
+  },
+  {
+    id: 'programming-frameworks',
+    tocTitle: 'PROGRAMMING & FRAMEWORKS',
+    title: 'Programming & frameworks',
+    subtitle: 'Languages, component models and algorithms — every interactive step runs real JS, React, TypeScript or Python right beside its code.',
+    entries: [
+      { slug: 'practical-javascript', badge: 'JavaScript', shortTitle: 'Practical JavaScript', shortDesc: 'Array shaping, closures and async flows' },
+      { slug: 'online-react', badge: 'React JSX', shortTitle: 'React Essentials', shortDesc: 'Components, state updates and stable list keys' },
+      { slug: 'online-typescript', badge: 'TypeScript', shortTitle: 'TypeScript Essentials', shortDesc: 'Narrowing unions, literals and generics' },
+      { slug: 'roadmap-python', badge: 'Python 3.12 + DSA', shortTitle: 'Python & DSA', shortDesc: 'Pyodide runtime, pytest checks & algorithm tracers' },
+      { slug: 'web-frameworks-seminar', badge: 'Frameworks', shortTitle: 'Angular, React, Vue or Svelte?', shortDesc: 'Compare component models side-by-side live' }
+    ]
+  },
+  {
+    id: 'systems-databases-backend',
+    tocTitle: 'SYSTEMS, DATABASES & BACKEND',
+    title: 'Systems, databases & backend',
+    subtitle: 'Relational SQL queries, virtual Node.js HTTP routing, system architecture simulators and OWASP security fixes.',
+    entries: [
+      { slug: 'online-postgresql', badge: 'PostgreSQL / SQL', shortTitle: 'PostgreSQL Essentials', shortDesc: 'WHERE filters, JOINs and GROUP BY queries' },
+      { slug: 'roadmap-node', badge: 'Node.js Sandbox', shortTitle: 'Node.js Backend', shortDesc: 'Async fs, streams, HTTP servers & Express routes' },
+      { slug: 'roadmap-system-design', badge: 'System Design', shortTitle: 'System Design', shortDesc: 'Rate limiters, consistent hashing, caches & CAP' },
+      { slug: 'roadmap-engineering', badge: 'Engineering & Security', shortTitle: 'Engineering Practices', shortDesc: 'Docker layers, CI gates & OWASP fixes' }
+    ]
+  },
+  {
+    id: 'fullstack-capstone',
+    tocTitle: 'FULL-STACK & CAPSTONE',
+    title: 'Full-stack foundations & capstone',
+    subtitle: 'End-to-end engineering combining browser fundamentals, Git graphs and the full 12-lesson web workshop.',
+    entries: [
+      { slug: 'modern-web-development', badge: '12-Lesson Workshop', shortTitle: 'Modern Web Development', shortDesc: 'Accessible forms to offline PWAs & tested search' },
+      { slug: 'roadmap-foundations', badge: 'Web & Git Basics', shortTitle: 'Foundations', shortDesc: 'Browser request lifecycle, Git DAG & terminal lab' }
+    ]
+  }
+];
+
+function findCourseBySlug(slug) {
+  const base = typeof courses !== 'undefined' && Array.isArray(courses) ? courses : [];
+  const tracks = typeof roadmapTracks !== 'undefined' && Array.isArray(roadmapTracks) ? roadmapTracks : [];
+  return base.find(item => item && item.slug === slug) || tracks.find(item => item && item.slug === slug) || null;
+}
+
+function courseRuntimeDetail(c) {
+  if (!c) return 'Interactive browser runner';
+  const slug = c.slug || '';
+  if (slug.includes('python')) return 'Runs live via Pyodide Python 3.12 + pytest in WebAssembly';
+  if (slug.includes('typescript') || slug === 'online-react' || slug.includes('react')) return 'Compiles strict TypeScript & React JSX inside isolated browser sandboxes';
+  if (slug.includes('postgresql') || slug.includes('database')) return 'Executes live SQL queries & query plans inside in-browser SQLite WebAssembly';
+  if (slug.includes('node')) return 'Runs HTTP, Express & fs handlers inside an isolated Node worker sandbox';
+  if (slug.includes('system-design') || slug.includes('engineering') || slug.includes('foundations')) return 'Runs deterministic visual simulators, Git DAG & code-check labs locally';
+  if (slug.includes('accessibility')) return 'Runs live DOM previews with built-in WCAG 2.2 accessibility & contrast audits';
+  if (['angular', 'angular-advanced', 'vue', 'svelte', 'solidjs', 'lit', 'web-frameworks-seminar'].includes(slug)) return 'Compares and executes framework components inside sandboxed browser runtimes';
+  return 'Runs HTML, CSS and JavaScript live in your browser, and can step through the code line by line';
+}
+
+function courseOverviewSectionsMarkup(c, units, options = {}) {
+  const modules = buildCourseModules(c, units, options);
+  const totalSteps = units.reduce((sum, u, i) => sum + unitTotalSteps(c, u, i), 0);
+  const totalMinutes = Math.round(totalSteps * 2.5);
+  const timeStat = totalMinutes >= 60
+    ? ['Hours', String(Math.max(1, Math.round((totalMinutes / 60) * 2) / 2))]
+    : ['Minutes', String(Math.max(15, Math.round(totalMinutes / 5) * 5))];
+  const store = resolveStorage();
+  const completedSet = resolveCourseCompletedSet(c.slug, units.length, store);
+  const stats = [
+    ['Modules', modules.length],
+    ['Lessons', units.length],
+    ['Steps', totalSteps],
+    timeStat
+  ];
+  if (completedSet.size > 0) {
+    stats.push(['Completed', `${completedSet.size}/${units.length}`]);
+  }
+  const uniqueSections = [];
+  for (const mod of modules) {
+    if (mod.sectionId && mod.sectionName && !uniqueSections.some(s => s.id === mod.sectionId)) {
+      uniqueSections.push({ id: mod.sectionId, label: mod.sectionName });
+    }
+  }
+  const jumpStrip = uniqueSections.length > 1
+    ? `<nav class="level-pills" aria-label="Module sections">${uniqueSections.map(s => `<a href="#${dashEscape(s.id)}">${dashEscape(s.label)}</a>`).join('')}<a href="#resources">Further study</a></nav>`
+    : '';
+
+  return {
+    runtimeHtml: dashEscape(courseRuntimeDetail(c)) + '.',
+    nudgeHtml: courseSyncNudgeMarkup(),
+    statsHtml: courseStatsMarkup(stats),
+    howHtml: howItWorksMarkup(),
+    jumpStripHtml: jumpStrip,
+    modulesHtml: moduleCardsMarkup(c, units, modules, { groupBySection: Boolean(options.groupBySection || c.roadmap) }),
+    moduleCount: modules.length,
+    totalSteps
+  };
+}
+
+function renderOnlineOverviewCards(localRefs) {
+  const shown = new Set();
+  const groups = ONLINE_HUB_SECTIONS.map(section => ({
+    ...section,
+    items: section.entries.map(entry => ({ course: findCourseBySlug(entry.slug), summary: entry.shortDesc })).filter(item => item.course)
+  })).filter(group => group.items.length);
+  for (const group of groups) for (const item of group.items) shown.add(item.course.slug);
+  for (const ref of localRefs || []) {
+    if (!ref?.course || shown.has(ref.course.slug)) continue;
+    shown.add(ref.course.slug);
+    groups[0]?.items.push({ course: ref.course, summary: ref.desc });
+  }
+  return {
+    nudgeHtml: courseSyncNudgeMarkup(),
+    cardsHtml: groups.map(group => `<section class="course-group" id="sec-${dashEscape(group.id)}" aria-labelledby="heading-${dashEscape(group.id)}">
+    <h2 id="heading-${dashEscape(group.id)}">${dashEscape(group.title)}</h2><p class="course-group-note">${dashEscape(group.subtitle)}</p>
+    <div class="showcase-list">${group.items.map(item => renderCourseShowcaseCard(item.course, { summary: item.summary })).join('')}</div>
+  </section>`).join('')
+  };
+}
+
+// One compact row per course: what it is, how long it is, and where you are in it.
+function renderCourseShowcaseCard(c, options = {}) {
+  const store = resolveStorage();
+  const lastActivity = typeof getLastActivity === 'function' ? getLastActivity(store) : null;
+  const units = (typeof lessons !== 'undefined' && lessons[c.slug]) || [];
+  const completedSet = resolveCourseCompletedSet(c.slug, units.length, store);
+  const done = completedSet.size;
+  const started = done > 0 || units.some((unit, i) => readSavedUnitStep(c.slug, unit.title, unitTotalSteps(c, unit, i), store) > 0);
+  const href = index => (typeof linkTo === 'function' ? linkTo(c, index) : `?course=${encodeURIComponent(c.slug)}${index === undefined ? '' : '&lesson=' + (index + 1)}`);
+  const guide = typeof guides !== 'undefined' ? guides[c.slug] : null;
+  const summary = options.summary || guide?.[0] || c.description || '';
+  const level = c.roadmap ? 'All levels' : c.level || '';
+  const words = options.words || [];
+  // When the search matches lesson titles, name those lessons so the result explains itself.
+  const hits = words.length
+    ? units.map((unit, index) => ({ unit, index })).filter(({ unit }) => words.every(w => unit.title.toLowerCase().includes(w))).slice(0, 3)
+    : [];
+  const status = units.length && done >= units.length
+    ? '<span class="mod-pill mod-pill-done">Completed</span>'
+    : started ? `<a class="course-row-continue" href="${dashEscape(href(resolveCourseActiveLesson(c.slug, units, completedSet, lastActivity)))}" aria-label="Continue ${dashEscape(c.title)}">Continue</a>` : '';
+  const symbol = options.numbered && Number.isInteger(c.index) ? String(c.index + 1) : c.index === 0 ? '<>' : c.symbol || c.title.slice(0, 2);
+  return `<article class="course-row" id="${dashEscape((options.idPrefix || 'card-') + c.slug)}">
+    <span class="course-row-mark" aria-hidden="true">${dashEscape(symbol)}</span>
+    <div class="course-row-copy"><h3><a href="${dashEscape(href())}">${dashEscape(c.title)}</a></h3><p>${dashEscape(summary)}</p>
+      ${hits.length ? `<p class="course-row-hits">Lessons: ${hits.map(({ unit, index }) => `<a href="${dashEscape(href(index))}">${dashEscape(unit.title)}</a>`).join(', ')}</p>` : ''}</div>
+    <div class="course-row-meta"><span>${units.length} ${units.length === 1 ? 'lesson' : 'lessons'}</span><span>${dashEscape(level)}</span></div>
+    <div class="course-row-state">${started ? cardProgressMarkup(c.slug, store) : ''}${status}</div>
+    ${typeof bookmark === 'function' ? bookmark(c) : ''}
+  </article>`;
+}
+
+// ---------------------------------------------------------------------------
+// Home: one prediction a visitor can make straight away, then the ways in.
+// ---------------------------------------------------------------------------
+const HOME_QUESTION = {
+  code: `<button id="add">Add a seat</button>
+<p id="total">Seats: 1</p>
+<script>
+  let seats = "1";
+  add.onclick = () => {
+    seats = seats + 1;
+    total.textContent = "Seats: " + seats;
+  };
+</script>`,
+  ask: 'You click “Add a seat” once. What does the page say?',
+  answers: ['Seats: 2', 'Seats: 11', 'Seats: 1'],
+  correct: 1,
+  why: 'seats holds the text "1", not the number 1. With text, + joins instead of adding, so "1" + 1 gives "11".'
+};
+
+function renderHome(options = {}) {
+  if (options?.signal?.aborted) return;
+  const q = HOME_QUESTION;
+  document.title = 'Orbit School: predict what code does, then run it';
+  main.innerHTML = `<div class="home">${resumeBannerMarkup()}
+    <div class="home-hero">
+      <div class="home-pitch"><h1>Say what the code will do. Then run it.</h1>
+        <p class="lead">Orbit School teaches web and full-stack development in short lessons. Each one asks for your prediction before it shows you the answer.</p>
+        <p class="home-terms">Free, no account, and everything runs in your browser.</p>
+        <div class="actions"><a class="primary" href="?course=modern-web-development&amp;lesson=1">Start the first lesson</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
+      <section class="home-try" aria-labelledby="home-ask"><pre class="home-code"><code>${dashEscape(q.code)}</code></pre>
+        <fieldset class="choices"><legend id="home-ask">${dashEscape(q.ask)}</legend>${q.answers.map((answer, i) => `<button type="button" class="choice" data-home-choice="${i}" aria-pressed="false"><span>${dashEscape(answer)}</span></button>`).join('')}</fieldset>
+        <div id="home-result" role="status"></div></section>
+    </div>
+    <section class="home-ways" aria-labelledby="home-ways-title"><h2 id="home-ways-title">Where to start</h2>
+      <dl><div><dt><a href="?path=web">New to the web</a></dt><dd>HTML, CSS and JavaScript first, then a framework, in a recommended order.</dd></div>
+      <div><dt><a href="?view=roadmap">Aiming for full-stack</a></dt><dd>Tracks that build from the browser to databases, Python and system design.</dd></div>
+      <div><dt><a href="?view=online">After one topic</a></dt><dd>Courses grouped by subject, many of them three lessons long.</dd></div></dl></section></div>`;
+  const result = document.querySelector('#home-result');
+  const buttons = [...document.querySelectorAll('[data-home-choice]')];
+  for (const button of buttons) button.onclick = () => {
+    const picked = Number(button.dataset.homeChoice);
+    const right = picked === q.correct;
+    if (typeof markAnswer === 'function') markAnswer(buttons, button, right);
+    result.innerHTML = `<dl class="prediction" data-result="${right ? 'right' : 'wrong'}"><div class="prediction-said"><dt>You predicted</dt><dd>${dashEscape(q.answers[picked])}</dd></div><div class="prediction-happened"><dt>What happens</dt><dd>${dashEscape(q.answers[q.correct])}</dd></div></dl>
+      <p>${dashEscape(q.why)} Click the button to check.</p><iframe id="home-frame" sandbox="allow-scripts" title="The example, running"></iframe>`;
+    const frame = document.querySelector('#home-frame');
+    if (frame && typeof previewDocument === 'function') frame.srcdoc = previewDocument(q.code);
+  };
+}
+
+function lessonOutcomes(c, unit, steps) {
+  const outcomes = [];
+  const intro = String(unit?.introduction || '').replace(/\s+/g, ' ').trim();
+  if (intro) {
+    const firstSentence = intro.split(/(?<=[.!?])\s+/)[0];
+    if (firstSentence) outcomes.push(firstSentence);
+  }
+  const practice = (steps || []).find(s => s && s.kind === 'Practice');
+  const practiceHint = String(practice?.task || practice?.lab?.task || unit?.task || '').replace(/\s+/g, ' ').trim();
+  if (practiceHint) {
+    const trimmed = practiceHint.split(/(?<=[.!?])\s+/)[0];
+    if (trimmed && !outcomes.includes(trimmed)) outcomes.push(trimmed);
+  }
+  return outcomes;
+}
+
+function lessonLearnCardMarkup(c, unit, steps) {
+  const items = lessonOutcomes(c, unit, steps);
+  if (!items.length) return '';
+  return `<section class="learn-card" aria-label="What you will learn">
+    <h3>You’ll learn</h3>
+    <ul class="learn-list">
+      ${items.map(text => `<li>${dashEscape(text)}</li>`).join('')}
+    </ul>
+  </section>`;
+}
+
+// Only topics with a diagram of their own get one. Other lessons draw their two worked cases instead.
+function lessonDiagramSpec(c, unit, current, file) {
+  return typeof resolveTopicDiagram === 'function' ? resolveTopicDiagram(c, unit, current, file) : null;
+}
+
+function lessonFlowDiagramMarkup(c, unit, current, file) {
+  const spec = lessonDiagramSpec(c, unit, current, file);
+  if (!spec) return '';
+  const text = value => dashEscape(value).replace(/-&gt;|->/g, '→');
+  return `<section class="diagram-card" aria-label="How this topic fits together">
+    <div class="diagram-head">
+      <div><strong>${text(spec.caption)}</strong><small>${text(spec.subtitle)}</small></div>
+      <button type="button" class="secondary diagram-replay" data-diagram-replay>Play</button>
+    </div>
+    <div class="diagram-flow">
+      ${spec.nodes.map((node, i) => `
+        ${i > 0 ? '<span class="diagram-arrow" aria-hidden="true">→</span>' : ''}
+        <div class="diagram-col" data-diagram-step="${i}">
+          <div class="diagram-box${i === 2 ? ' is-primary' : i === 1 ? ' is-tint' : ''}">
+            <strong>${text(node.label)}</strong>
+            <span>${text(node.sub)}</span>
+          </div>
+          ${node.failTitle ? `<div class="diagram-branch"><span class="diagram-down" aria-hidden="true">↓</span><div class="diagram-fail"><strong>${text(node.failTitle)}</strong><span>${text(node.failNote)}</span></div></div>` : ''}
+        </div>
+      `).join('')}
+    </div>
+  </section>`;
+}
+
+function bindLessonFlowDiagram(root = document, signal = undefined) {
+  const card = root?.querySelector?.('.diagram-card') || document.querySelector('.diagram-card');
+  if (!card || signal?.aborted) return;
+  const cols = [...card.querySelectorAll('[data-diagram-step]')];
+  const replayBtn = card.querySelector('[data-diagram-replay]');
+  let timers = [];
+  function clearTimers() {
+    for (const id of timers) clearTimeout(id);
+    timers = [];
+  }
+  function activate(stepIdx) {
+    cols.forEach((col, i) => col.classList.toggle('is-diagram-active', i === stepIdx));
+  }
+  function play() {
+    clearTimers();
+    if (!cols.length) return;
+    activate(0);
+    for (let i = 1; i < cols.length; i++) {
+      timers.push(setTimeout(() => {
+        if (!signal?.aborted) activate(i);
+      }, i * 650));
+    }
+    timers.push(setTimeout(() => {
+      if (!signal?.aborted) cols.forEach(col => col.classList.remove('is-diagram-active'));
+    }, cols.length * 650 + 400));
+  }
+  if (replayBtn) {
+    replayBtn.addEventListener('click', play, signal ? { signal } : undefined);
+  }
+  signal?.addEventListener('abort', clearTimers, { once: true });
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', clearTimers, signal ? { once: true, signal } : { once: true });
+  }
+}
+
+function renderRoadmapInlineModuleRows(c, entries) {
+  const store = resolveStorage();
+  const units = (typeof lessons !== 'undefined' && lessons[c.slug]) || [];
+  const completedSet = resolveCourseCompletedSet(c.slug, units.length, store);
+  const lastActivity = typeof getLastActivity === 'function' ? getLastActivity(store) : null;
+  const activeIndex = resolveCourseActiveLesson(c.slug, units, completedSet, lastActivity);
+  const state = { store, completedSet, lastActivity, activeIndex };
+  return `<div class="mod-lessons mod-lessons-inline">${entries.map(({ unit, index }, pos) => moduleLessonRowMarkup(c, unit, index, pos + 1, state)).join('')}</div>`;
+}

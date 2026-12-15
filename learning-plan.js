@@ -92,11 +92,11 @@ function learningPlanMarkup(goal){
       <button class="secondary" type="submit">Open course plan</button></form>
     <h2>${escapeHtml(path.title)}</h2><p class="lead">${escapeHtml(path.outcome)}</p>
     <p>Read the idea, predict a result, then step through the animation. Change one input and explain the first step that differs. Each lesson ends with a fresh checkpoint.</p>
-    <div class="actions">${current?`<a class="primary" href="${planLessonUrl(goal,current,step)}">${last===pick?'Resume':'Start'} · ${escapeHtml(current[1])} →</a>`:'<a class="primary" href="#project">Apply it to the project →</a>'}<span>${passed} of ${path.lessons.length} checkpoints passed</span></div>
+    <div class="actions">${current?`<a class="primary" href="${planLessonUrl(goal,current,step)}">${last===pick?'Resume':'Start'} · ${escapeHtml(current[1])}</a>`:'<a class="primary" href="#project">Apply it to the project</a>'}<span>${passed} of ${path.lessons.length} checkpoints passed</span></div>
     <ol class="study-list">${path.lessons.map((item,i)=>`<li><a href="${planLessonUrl(goal,item)}"><strong>${escapeHtml(item[1])}</strong><small>${escapeHtml(item[2])}</small></a>${statuses[i]?`<span>${statuses[i]==='passed'?'Passed ✓':'Try again'}</span>`:''}</li>`).join('')}</ol></section>`;
 }
 
 function planRecallMarkup(item,position,traceUrl){
   const answers=position%2?[item[5],item[4]]:[item[4],item[5]];
-  return `<section class="road-reading plan-recall"><h3>Try a fresh case</h3><fieldset class="choices"><legend>${escapeHtml(item[3])}</legend>${answers.map(a=>`<button type="button" class="choice" data-recall="${a===item[4]?'pass':'retry'}">${escapeHtml(a)}</button>`).join('')}</fieldset><p role="status"></p><a href="${escapeHtml(traceUrl)}" hidden>Revisit the animation →</a></section>`;
+  return `<section class="road-reading plan-recall"><h3>Try a new case</h3><fieldset class="choices"><legend>${escapeHtml(item[3])}</legend>${answers.map(a=>`<button type="button" class="choice" data-recall="${a===item[4]?'pass':'retry'}">${escapeHtml(a)}</button>`).join('')}</fieldset><p role="status"></p><a href="${escapeHtml(traceUrl)}" hidden>Revisit the animation</a></section>`;
 }

@@ -9,20 +9,25 @@ const onlineReferences = [
   ['PostgreSQL','SQL, JSON and search with PostgreSQL.','postgresql']
 ];
 function renderOnline(){
-  document.title='Online courses · Orbit School';
-  main.innerHTML=`<div class="online-home"><div class="kicker">Online learning</div><h1>Learn one running example at a time.</h1><p class="lead">Open a lesson, predict the result, then work through the code. Your practice drafts and completed lessons are saved in this browser.</p>
-    <p class="actions"><a class="primary" href="?view=plan">Study plan and lead tracker project →</a></p>
-    <h2>Orbit School lessons</h2><div class="grid">${courses.map(c=>`<article class="card"><div class="card-head">${mark(c)}<span class="kicker">${lessons[c.slug].length} lessons</span></div><h3><a href="${linkTo(c)}">${c.title}</a></h3><p>${guides[c.slug][2]}</p></article>`).join('')}</div>
-    <section id="oblicum-online"><h2>Study with Oblicum</h2><p>Continue with Rick Beerendonk’s free, self-paced courses on Oblicum.</p>
-    <ul class="reference-list">${onlineReferences.map(([name,desc,slug])=>`<li><a href="https://oblicum.com/training/online/${slug}"><strong>${name} ↗</strong><small>${desc}</small></a></li>`).join('')}</ul></section></div>`;
+  document.title='Courses by topic · Orbit School';
+  const local=onlineReferences.map(([name,desc,slug])=>({name,desc,slug,course:courses.find(c=>c.online===slug)})).filter(r=>r.course);
+  const overview=renderOnlineOverviewCards(local);
+  main.innerHTML=`<div class="catalog online-home"><h1>Courses by topic</h1><p class="lead">The same short lessons, grouped by what you want to build. Each one asks what the code will do before it runs, and it all runs in this browser.</p>
+    ${overview.nudgeHtml}
+    <div class="online-modules" id="lessons">${overview.cardsHtml}</div>
+    <p class="catalog-more"><a href="?view=all">Browse all ${courses.length} courses</a> or <a href="?view=roadmap">follow the full-stack roadmap</a>.</p></div>`;
 }
 function sourceFile(c,unit){
-  if(unit.live||unit.lab||c.slug==='modern-web-development')return 'example.html';
-  if(c.slug.includes('postgresql'))return 'workshop.sql';
-  if(c.slug.includes('angular')||c.slug==='typescript')return 'example.ts';
-  if(c.slug==='vue')return 'CourseView.vue';
-  if(c.slug==='svelte')return 'CourseView.svelte';
-  if(c.slug.includes('react')||c.slug==='solidjs')return 'CourseView.jsx';
+  const slug=String(c?.slug||'');
+  const lang=String(unit?.lab?.language||unit?.parts?.find?.(p=>p.kind==='code')?.lang||'').toLowerCase();
+  if(slug.includes('python')||lang==='python'||lang==='py')return 'example.py';
+  if(slug.includes('postgresql')||slug==='roadmap-databases'||lang==='sql')return 'workshop.sql';
+  if(slug.includes('angular')||slug.includes('typescript')||lang==='ts'||lang==='typescript')return 'example.ts';
+  if(slug==='vue'||lang==='vue')return 'CourseView.vue';
+  if(slug==='svelte'||lang==='svelte')return 'CourseView.svelte';
+  if(slug.includes('react')||slug==='solidjs'||lang==='tsx'||lang==='jsx')return 'CourseView.jsx';
+  if(slug==='nodejs'||slug==='roadmap-node'||lang==='node')return 'server.mjs';
+  if(unit?.live||slug==='modern-web-development'||slug.includes('html')||slug.includes('accessibility')||slug.includes('css')||lang==='html')return 'example.html';
   return 'example.js';
 }
 function sourceMarkup(code,line){
@@ -72,13 +77,65 @@ function formSteps(unit){
     {kind:'Observe',heading:'Try the disconnected label',body:'Click the words “Find a course” in the running page. Then type a letter. The click did not focus the input. Clicking the input itself still works.',code:broken,focus:'for="old-course"',run:true},
     {kind:'Connect',heading:'Point the label at the field',body:'The label now names course, which is the field’s id. Click the label and type again. The browser sends the keystrokes to the field.',code:unit.code,focus:'for="course"',run:true},
     {kind:'Practice',heading:'Rename the field and keep the connection',body:'Change the input id to topic. Change the matching attribute on the label, run the preview, and verify that clicking the label still focuses the field.',code:unit.code,edit:true},
-    {...quizStep(unit),kind:'Review',review:true}
+    {kind:'Review',heading:'Review the label connection',body:unit.explanation,code:unit.code,focus:'for="course"',review:true}
   ];
+}
+function offlineSteps(unit){
+  const wrap=fnCode=>`<label><input type="checkbox" id="offline"> Offline mode</label>
+<div style="display:flex;gap:8px;margin-bottom:8px">
+  <button type="button" id="load">Read courses</button>
+  <button type="button" id="clear-cache">Clear cache</button>
+</div>
+<p role="status" id="cache-status">Cache: empty</p>
+<output id="cache-result"></output>
+<script>
+const __cacheStore = new Map();
+const cache = {
+  async match(url) {
+    return __cacheStore.has(url) ? __cacheStore.get(url).clone() : undefined;
+  },
+  async put(url, res) {
+    const body = await res.text();
+    __cacheStore.set(url, new Response(body, { status: res.status, headers: res.headers }));
+    document.querySelector("#cache-status").textContent = "Cache: stored " + url;
+  }
+};
+async function fetch(url) {
+  if (document.querySelector("#offline").checked) throw new TypeError("Network offline");
+  return new Response(JSON.stringify(["HTML", "CSS", "Offline Apps"]), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+}
+${fnCode}
+document.querySelector("#load").onclick = async () => {
+  const out = document.querySelector("#cache-result");
+  try {
+    const courses = await readCourseList(cache);
+    out.textContent = "Loaded: " + courses.join(", ");
+  } catch (err) {
+    out.textContent = "Error: " + err.message;
+  }
+};
+document.querySelector("#clear-cache").onclick = () => {
+  __cacheStore.clear();
+  document.querySelector("#cache-status").textContent = "Cache: empty";
+  document.querySelector("#cache-result").textContent = "";
+};
+<\/script>`;
+  const working=wrap(unit.code);
+  const noClone=wrap(unit.code.replace('response.clone()','response'));
+  return [quizStep(unit),
+    {kind:'Observe',heading:'Trace cache miss, populate, and offline hit',body:'Click Read courses while online to populate the cache. Then check Offline mode and click Read courses again: the cached response loads offline. Clear cache while offline to see a miss fail.',code:working,focus:'cache.match',run:true},
+    {kind:'Compare',heading:'See why response.clone() is required',body:'This version passes response directly into cache.put without cloning. Click Read courses online: cache.put consumes the stream, so response.json() throws because the body can be read only once.',code:noClone,focus:'cache.put',run:true},
+    {kind:'Practice',heading:'Test offline fallback and cache updates',body:'Click Read courses online, switch on Offline mode, and confirm the saved list still loads. Then edit readCourseList to catch an offline miss and return ["Offline fallback"] after clicking Clear cache.',code:working,edit:true},
+    {kind:'Review',heading:'Review cache-first behavior',body:unit.explanation,code:working,focus:'cache.match',review:true}];
 }
 function lessonSteps(c,index,unit) {
   if(unit.steps)return unit.steps;
   if(c.slug==='modern-web-development'&&index===0)return formSteps(unit);
   if(c.slug==='modern-web-development'&&unit.title==='Ship a tested course finder')return courseFinderSteps(unit);
+  if(c.slug==='modern-web-development'&&index===3)return offlineSteps(unit);
   if(c.slug==='modern-web-development'&&index===1){
     const narrow=unit.code.replace('display: grid;', 'width: 300px;\n    display: grid;');
     const wide=narrow.replace('300px','440px');
@@ -86,7 +143,7 @@ function lessonSteps(c,index,unit) {
       {kind:'Observe',heading:'Fit two cards in 300 pixels',body:'The gap uses 10 pixels. The remaining 290 pixels are divided between two columns. Inspect the output: the third card begins a new row.',code:narrow,focus:'width: 300px',run:true},
       {kind:'Compare',heading:'Make room for the third column',body:'The only changed line sets a width of 440 pixels. Three minimum-width cards plus two gaps fit exactly. On a narrow screen, scroll the preview horizontally to inspect the fixed-width example.',code:wide,focus:'width: 440px',run:true},
       {kind:'Practice',heading:'Find the breakpoint yourself',body:'Set the width to 439px, run the preview, then increase it to 440px. Change the gap to 16px. Calculate and test the new threshold for three cards.',code:unit.code,edit:true},
-      {...quizStep(unit),kind:'Review',heading:'Check the column calculation',review:true}];
+      {kind:'Review',heading:'Check the column calculation',body:unit.explanation,code:wide,focus:'width: 440px',review:true}];
   }
   if(c.slug==='modern-web-development'&&index===2){
     const broken=unit.code.replace('if (!response.ok) throw new Error("Course list unavailable");','// Attempt JSON decoding even if the status is 404.');
@@ -95,21 +152,21 @@ function lessonSteps(c,index,unit) {
       {kind:'Diagnose',heading:'Decode an error response',body:'This version omits the status check. Select 404, then load the courses. The response body contains plain text, so JSON parsing fails. Notice which part of the program produced the error.',code:broken,focus:'// Attempt JSON',run:true},
       {kind:'Fix',heading:'Handle the status before decoding',body:'The status check is back. Repeat the 404 request. The user now sees a course-loading error that explains the failed request.',code:unit.code,focus:'!response.ok',run:true},
       {kind:'Practice',heading:'Make the error message more specific',body:'Edit the error to include response.status. Run the preview and try 404. Verify that an empty but successful response still displays 0 courses.',code:unit.code,edit:true},
-      {...quizStep(unit),kind:'Review',heading:'Separate an empty list from an error',review:true}];
+      {kind:'Review',heading:'Separate an empty list from an error',body:unit.explanation,code:unit.code,focus:'!response.ok',review:true}];
   }
   const live=Boolean(unit.live||unit.lab);
   const lab=typeof courseLab==='function'?courseLab(c.slug,unit.title):null;
   if(unit.workshop)return [
     {kind:'Predict',heading:'Trace the starting point',body:unit.introduction,code:unit.code,prompt:'Before changing the code, record what the starter already does and what it still needs to do.'},
     {kind:'Investigate',heading:'Set up the experiment',body:unit.task,code:unit.code,run:live,workspace:!live},
-    {kind:'Practice',heading:'Implement and check your changes',body:unit.expected,code:unit.code,edit:live,notes:!live,workspace:!live,lab},
+    {kind:'Practice',heading:'Implement and check your changes',body:unit.expected,code:unit.code,edit:live,notes:!live,workspace:!live,lab,checks:unit.checks},
     {kind:'Review',heading:'Compare with the worked solution',body:unit.reasoning,code:unit.solution,expected:unit.expected,review:true}
   ];
   return [
     quizStep(unit),
-    {kind:'Trace',heading:'Follow the example',body:unit.explanation,code:unit.code,run:live,workspace:!live,expected:live?null:expectedTraces[c.slug]||'A matching cached response returns its saved JSON, even when the network is unavailable.'},
-    {kind:'Practice',heading:live?'Change the input and run it again':'Trace a different input',body:live?'Change one value in the example. Predict the effect, run the page, and compare the result with your prediction.':unit.challenge,code:unit.code,edit:live,notes:!live,workspace:!live,lab},
-    {kind:'Review',heading:'Check your reasoning',body:unit.explanation,code:unit.code,quiz:unit,review:true}
+    {kind:'Trace',heading:'Follow the example',body:unit.explanation,code:unit.code,run:live,workspace:!live,expected:live?null:unit.expected||expectedTraces[c.slug]||'A matching cached response returns its saved JSON, even when the network is unavailable.'},
+    {kind:'Practice',heading:lab?'Write it yourself':live?'Change the input and run it again':'Trace a different input',body:lab?'Edit the code in the playground until it does what its task asks, then run the checks. Your edits are saved in this browser.':live?'Change one value in the example. Predict the effect, run the page, and compare the result with your prediction.':unit.challenge,code:unit.code,edit:live,notes:!live,workspace:!live,lab},
+    {kind:'Review',heading:'Compare with your prediction',body:'Set what you expected beside what the code does. Then answer one new case without looking back.',code:unit.code,expected:live?null:unit.expected||expectedTraces[c.slug],review:true}
   ];
 }
 const browserTraces={
@@ -137,6 +194,22 @@ function stripSnapshotHash(){
     }
   }catch{}
 }
+// The first answer is the prediction. Later attempts give feedback but do not replace it.
+function readPrediction(draft,quiz){
+  const saved=reviewDraft(draft+'.answer');
+  const picked=saved===''?NaN:Number(saved);
+  return Array.isArray(quiz?.answers)&&Number.isInteger(picked)&&picked>=0&&picked<quiz.answers.length?picked:-1;
+}
+function predictionMarkup({quiz,question,prompt,picked,note,review,predictHref}){
+  if(quiz){
+    if(picked<0)return review?`<p class="prediction-none">You haven’t made a prediction for this lesson. <a href="${predictHref}">Make one now</a></p>`:'';
+    const right=picked===quiz.correct;
+    return `${question?`<p class="prediction-question">${escapeHtml(question)}</p>`:''}<dl class="prediction" data-result="${right?'right':'wrong'}"><div class="prediction-said"><dt>You predicted</dt><dd>${escapeHtml(quiz.answers[picked])}</dd></div><div class="prediction-happened"><dt>What happens</dt><dd>${right?'Just as you said':escapeHtml(quiz.answers[quiz.correct])}</dd></div></dl>`;
+  }
+  if(!prompt)return '';
+  if(!note)return review?`<p class="prediction-none">You haven’t written a prediction for this lesson. <a href="${predictHref}">Write one now</a></p>`:'';
+  return `<dl class="prediction"><div class="prediction-said"><dt>You predicted</dt><dd>${escapeHtml(note)}</dd></div></dl>`;
+}
 function renderLesson(c,index,options={}) {
   const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
   if(signal?.aborted)return;
@@ -144,8 +217,8 @@ function renderLesson(c,index,options={}) {
   const theory=teachingStep(c,unit,index,activities);
   const steps=[theory,...activities];
   const requested=Number(params.get('step'));
-  // Existing numeric bookmarks point to the same activities. The opening lesson has its own URL.
-  const pos=Number.isInteger(requested)&&requested>=1&&requested<=activities.length?requested:0;
+  // Existing numeric bookmarks point to the same activities; out-of-range steps clamp to Review.
+  const pos=Number.isInteger(requested)&&requested>=1?Math.min(requested,activities.length):0;
   const current=steps[pos];
   const checkpointIndex=current.review&&c.slug==='roadmap-python'&&['Stacks: matching brackets','Queues with collections.deque','Heaps and priority queues'].includes(unit.title)
     ?units.findIndex(item=>item.title===structureCheckpointTitle):-1;
@@ -163,62 +236,182 @@ function renderLesson(c,index,options={}) {
   const newDomEditor=c.slug==='roadmap-javascript'&&unit.title==='The DOM and events';
   const editorKey=newDomEditor?draft+'.editor':draft;
   const practiceKey=practice?.edit&&c.roadmap&&!newDomEditor?draft+'.observations':draft;
-  const codeReview=current.review&&practice?.lab?`<details><summary>Compare your code with the solution</summary><h3>Your code</h3><pre>${escapeHtml(reviewDraft(draft+'.lab',practice.lab.starter))}</pre><h3>One working solution</h3><pre>${escapeHtml(practice.lab.solution)}</pre></details>`:'';
-  const file=c.roadmap?'HTML preview':sourceFile(c,unit), courseGuide=guides[c.slug];
+  const codeReview=current.review&&practice?.lab?`<details><summary>Compare your code with the solution</summary>${typeof renderDiffMarkup==='function'?renderDiffMarkup(reviewDraft(draft+'.lab',practice.lab.starter),practice.lab.solution):`<h3>Your code</h3><pre>${escapeHtml(reviewDraft(draft+'.lab',practice.lab.starter))}</pre><h3>One working solution</h3><pre>${escapeHtml(practice.lab.solution)}</pre>`}</details>`:'';
+  const file=sourceFile(c,unit), courseGuide=guides[c.slug];
   document.title=current.kind+' · '+unit.title+' · Orbit School';
-  const q=current.quiz;
+  const q=current.review&&!c.roadmap&&item?null:current.quiz;
   const question=q?`<fieldset class="choices"><legend>${escapeHtml(q.challenge||current.heading)}</legend>${q.answers.map((a,i)=>`<button type="button" class="choice" data-choice="${i}" aria-pressed="false"><b>${String.fromCharCode(65+i)}</b><span>${escapeHtml(a)}</span></button>`).join('')}</fieldset><p id="choice-result" role="status"></p>`:'';
-  const note=current.prompt||current.notes?`<label class="note-title" for="notes">${escapeHtml(current.prompt||'Your implementation and observations')}</label><textarea id="notes" rows="4" spellcheck="false"></textarea>`:'';
+  const hasNoteBox=Boolean((current.prompt||current.notes)&&!current.lab&&!current.edit);
+  const predictPos=steps.findIndex(s=>s.kind==='Predict'),predictStep=steps[predictPos];
+  const predicted=readPrediction(draft,predictStep?.quiz);
+  // Roadmap reviews already show the written prediction inside their review record.
+  const prediction=predictStep&&pos>predictPos&&!current.workedAnswer?predictionMarkup({quiz:predictStep.quiz,question:predictStep.quiz?.challenge||predictStep.heading,prompt:predictStep.prompt,picked:predicted,note:reviewDraft(draft+'.prediction').trim(),review:current.review,predictHref:stepHref(predictPos)}):'';
+  const isDone=completed.has(index),nextItem=path.lessons[pathIndex+1];
+  const nextLabel=nextItem?'Next lesson: '+nextItem[1]:'Back to learning plan';
+  const note=hasNoteBox?`<label class="note-title" for="notes">${escapeHtml(current.prompt||'Your implementation and observations')}</label><textarea id="notes" rows="4" spellcheck="false"></textarea>`:'';
   const focus=current.focus?current.code.split('\n').findIndex(l=>l.includes(current.focus))+1:0;
-  const output=current.kind==='Predict'?'Make a prediction, then continue to inspect the example.':current.expected||'Read the source alongside the explanation. Use the course workspace to run this example.';
+  const displayCode=current.code||(current===theory?(theory.source?.text||(typeof theory.exampleHtml==='string'?theory.exampleHtml:'')):'')||unit.code||'';
+  const resolvedOutput=typeof resolveStepExpectedOutput==='function'?resolveStepExpectedOutput(c,unit,current,displayCode):(current.expected||unit.expected||unit.workedAnswer||unit.title+' output');
+  const output=current.expected||resolvedOutput;
+  const runKind=typeof stepSnippetRunnable==='function'?stepSnippetRunnable(c,unit,current,displayCode):'';
+  const estMinutes=Math.max(4,Math.round(steps.length*1.5));
+  const useCodeIo=!current.lab&&!current.edit&&(!current.materials||Boolean(displayCode));
+  const outputHead=runKind?`<div class="terminal-head"><h3>Output</h3><button type="button" class="secondary step-run-btn" data-step-run="${escapeHtml(runKind)}">▶ Run</button></div>`:'<h3>Output</h3>';
+  // Predict shows the code alone: an output panel there would be empty or give the answer away.
+  const codePanelHtml=useCodeIo?`<div class="code-io-grid"><section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>${focus?'changed in this step':'source code'}</span></div>${sourceMarkup(displayCode,focus)}</section>${current.kind==='Predict'&&!current.run?'':`<section class="step-output${current.run?'':' output-terminal'}">${current.run?'<h3>Running example</h3><iframe id="step-preview" sandbox="allow-scripts allow-forms" title="Running example"></iframe>':`${outputHead}<pre class="terminal-out">${escapeHtml(output)}</pre><div class="step-live-host" hidden></div>`}</section>`}</div>`:'';
+  const diagramHtml=typeof lessonFlowDiagramMarkup==='function'&&current===theory?lessonFlowDiagramMarkup(c,unit,current,file):'';
   main.classList.add('player-wrap');
   main.innerHTML=`<div class="lesson-player"><div class="player-crumb"><a href="${linkTo(c)}">${c.title}</a><span>›</span>Lesson ${index+1} of ${units.length}</div>
-    <h1>${escapeHtml(unit.title)}</h1>${pos?`<p class="player-intro">${escapeHtml(unit.introduction)}</p>`:''}
-    <div class="player-meta">${unit.level||c.level} · ${c.roadmap?'Roadmap lesson':unit.workshop?'Guided lab':'Lesson'} · ${steps.length} steps</div>
-    <div class="player-utilities"><button id="share-step">Copy step link</button><a href="${planUrl(goal)}">${escapeHtml(path.title)} plan</a>${pos?`<a href="${stepHref(0)}">Theory &amp; worked example</a>`:''}<a href="${linkTo(c)}#lessons">Lesson contents</a><span id="share-result" role="status"></span></div>
+    <h1>${escapeHtml(unit.title)}</h1><p class="player-intro">${escapeHtml(unit.introduction)}</p>
+    <p class="player-meta">About ${estMinutes} minutes, ${steps.length} steps, ${escapeHtml(String(unit.level||c.level).toLowerCase())} level</p>
+    <div class="player-utilities"><button id="share-step" class="secondary share-step-btn">Share this step</button><a href="${planUrl(goal)}">${escapeHtml(path.title)} plan</a>${pos?`<a href="${stepHref(0)}">Theory &amp; worked example</a>`:''}<a href="${linkTo(c)}#lessons">Lesson contents</a><span id="share-result" role="status"></span></div>
     ${pos===0?`<p class="plan-focus"><strong>What to watch</strong> ${escapeHtml(item[2])}</p>`:''}
     <div class="step-track" role="group" aria-label="Lesson steps">${steps.map((s,n)=>`<a href="${stepHref(n)}" title="${n+1}. ${escapeHtml(s.heading)}" aria-label="Step ${n+1}: ${escapeHtml(s.heading)}" ${n===pos?'aria-current="step"':''} class="${n<=pos?'reached':''}"><span></span><small>${escapeHtml(s.kind)}</small></a>`).join('')}</div>
-    <div class="player-grid"><section class="step-card"><div class="step-caption"><strong>${current.kind}</strong><span>Step ${pos+1} of ${steps.length}</span></div>
-    <h2>${escapeHtml(current.heading)}</h2>${current===theory?`<div class="theory-copy">${roadmapParagraphs(theory.definition)}${theory.context&&theory.context!==theory.definition?`<h3>${theory.contextTitle}</h3>${roadmapParagraphs(theory.context)}`:''}</div>`:`<p>${escapeHtml(current.body)}</p>`}${question}${note}
-    ${current.workedAnswer?`<section class="review-record"><h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p><h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:''}
-    ${current.workspace?`<a class="workspace-link" href="${courseGuide[4]}">Open ${escapeHtml(courseGuide[3])} ↗</a>`:''}
+    <div class="player-grid"><div class="player-left"><section class="step-card" data-step-kind="${escapeHtml(current.kind.toLowerCase())}"><div class="step-caption"><span class="step-pill-badge">${escapeHtml(current.kind)}</span><span>Step ${pos+1} of ${steps.length}</span></div>
+    <h2>${escapeHtml(current.heading)}</h2>${current===theory?`<div class="theory-copy"><div class="explain-grid"><section class="explain-block"><h3>Core idea</h3>${roadmapParagraphs(theory.definition)}</section><section class="explain-block"><h3>${escapeHtml(theory.context&&theory.context!==theory.definition?theory.contextTitle:'Why it works')}</h3>${roadmapParagraphs(theory.context&&theory.context!==theory.definition?theory.context:'Follow the worked comparison beside this explanation, predict how the code reacts before running it, and test your solution in the browser sandbox.')}</section></div></div>`:`<p class="step-body-copy">${escapeHtml(current.body)}</p>`}${prediction}${question}${note}
+    ${current.workedAnswer?`<section class="review-record"><h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p><h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:(codeReview?`<section class="review-record">${codeReview}</section>`:'')}
+    ${current.workspace?`<a class="workspace-link" href="${courseGuide[4]}">Open ${escapeHtml(courseGuide[3])}</a>`:''}
     ${current.review?planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&s.animation)))):''}
-    ${current.review?`<button class="primary" id="finish-step">${completed.has(index)?'Lesson completed ✓':'Mark lesson complete'}</button><p id="finish-result" role="status"></p>`:''}
+    ${current.review?'<p id="finish-result" role="status"></p>':''}
     <div class="step-move">${pos?`<a class="secondary" href="${stepHref(pos-1)}">← Back</a>`:`<a class="secondary" href="${stepHref(theory.practiceIndex+1)}">Go to practice</a>`}
-    ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">${steps[pos+1].animation?'Watch the animated explanation':'Next: '+steps[pos+1].kind} →</a>`:`<a class="primary" href="${afterLesson}">${path.lessons[pathIndex+1]?'Next in plan':'Review learning plan'} →</a>`}</div></section>
-    <div class="example-stack">${current.story?workedExampleMarkup(current.story):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}${current.lab?labMarkup(current.lab):current.materials?roadmapMaterials(current.materials):`<section class="source-panel"><div class="source-header"><strong>${file}</strong><span>${current.edit?'Editable example':focus?'Highlighted line':'Source code'}</span></div>
-    ${current.edit?editor():sourceMarkup(current.code,focus)}</section>`}
-    ${current.lab||current.edit||(current.materials&&!current.run)?'':`<section class="step-output"><h3>${current.run?'Running example':current.kind==='Predict'?'Your prediction':current.expected?'Expected result':'Reading guide'}</h3>${current.run?'<iframe id="step-preview" sandbox="allow-scripts" title="Running example"></iframe>':`<p>${escapeHtml(output)}</p>`}</section>`}</div></div>
+    ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">Next: ${escapeHtml(steps[pos+1].kind)}</a>`:`<a id="next-lesson" class="${isDone?'primary':'secondary'}" href="${afterLesson}">${isDone?escapeHtml(nextLabel):'Skip for now'}</a><button type="button" class="${isDone?'secondary':'primary'}" id="finish-step">${isDone?'Lesson completed ✓':nextItem?'Complete and continue':'Complete lesson'}</button>`}</div>
+    <div class="step-key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd><span>move between steps</span></div></section>
+    ${current===theory&&typeof lessonLearnCardMarkup==='function'?lessonLearnCardMarkup(c,unit,steps):''}</div>
+    <div class="player-resizer" role="separator" aria-orientation="vertical" aria-label="Resize explanation and workspace panels" aria-valuemin="30" aria-valuemax="65" aria-valuenow="41" tabindex="0"></div>
+    <div class="example-stack">${diagramHtml}${current.story?workedExampleMarkup(current.story):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.simulator&&typeof simulatorMarkup==='function'?simulatorMarkup(current.simulator):''}${current.lab?labMarkup(current.lab)+(typeof progressiveHintMarkup==='function'?progressiveHintMarkup(current.lab):''):current.edit?`<section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>Editable example</span></div>${editor()}</section>${!current.lab&&unit.solution&&typeof progressiveHintMarkup==='function'?progressiveHintMarkup({task:current.body,solution:unit.solution,hint:unit.expected}):''}`:current.materials&&!displayCode?roadmapMaterials(current.materials):codePanelHtml}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}</div></div>
     <div class="lesson-nav">${backLink(index?'Previous lesson':'Course outline',index?linkTo(c,index-1):linkTo(c)+'#outline')}<span>${completed.size} of ${units.length} lessons completed</span></div>
-    ${checkpointIndex>=0?`<p class="resource"><a href="${linkTo(c,checkpointIndex)}">Try the support desk checkpoint: stack, queue or heap? →</a></p>`:''}
-    ${c.slug==='modern-web-development'&&index===1?'<p class="resource">Related lesson · <a href="?course=modern-css&amp;lesson=1">Respond to the width of a component →</a></p>':''}</div>`;
+    ${checkpointIndex>=0?`<p class="resource"><a href="${linkTo(c,checkpointIndex)}">Try the support desk checkpoint: stack, queue or heap?</a></p>`:''}
+    ${c.slug==='modern-web-development'&&index===1?'<p class="resource">Related lesson · <a href="?course=modern-css&amp;lesson=1">Respond to the width of a component</a></p>':''}</div>`;
   function complete(){
     completed.add(index);persist(progressKey,completed);
-    document.querySelector('#finish-step').textContent='Lesson completed ✓';
+    const finishButton=document.querySelector('#finish-step'),nextLink=document.querySelector('#next-lesson');
+    finishButton.textContent='Lesson completed ✓';finishButton.className='secondary';finishButton.disabled=true;
+    if(nextLink){nextLink.className='primary';nextLink.textContent=nextLabel;}
     document.querySelector('#finish-result').textContent='Progress saved.';
     document.querySelector('.lesson-nav > span').textContent=completed.size+' of '+units.length+' lessons completed';
   }
-  if(current.run)document.querySelector('#step-preview').srcdoc=previewDocument(current.code);
+  if(current.run&&document.querySelector('#step-preview'))document.querySelector('#step-preview').srcdoc=previewDocument(current.code);
   if(current.review){
     const box=document.querySelector('.plan-recall'),key=checkpointKeys.get(item);
     const saved=reviewDraft(key);
     function feedback(result){
-      for(const button of box.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.recall===(result==='passed'?'pass':'retry')));
-      box.querySelector('[role=status]').textContent=(result==='passed'?'Correct. ':'Try again. ')+item[6];
+      const buttons=[...box.querySelectorAll('button')],picked=buttons.find(button=>button.dataset.recall===(result==='passed'?'pass':'retry'));
+      if(picked)markAnswer(buttons,picked,result==='passed');
+      box.querySelector('[role=status]').textContent=answerFeedback(result==='passed',item[6]);
       box.querySelector('a').hidden=result==='passed';
     }
     if(saved)feedback(saved);
     for(const button of box.querySelectorAll('button'))button.onclick=()=>{
       const result=button.dataset.recall==='pass'?'passed':'retry';
       savePlanValue(key,result);feedback(result);
+      if(typeof recordCheckpointAttempt==='function'){recordCheckpointAttempt(key,result==='passed');updateReviewBadge?.();}
       if(result==='passed'){
         const finish=document.querySelector('#finish-step');
         if(!q||!finish?.disabled||completed.has(index))complete();
+        else {
+          const finishResult=document.querySelector('#finish-result');
+          if(finishResult)finishResult.textContent='Answer the check question above to mark this lesson complete.';
+        }
       }
     };
   }
   if(current.animation)bindTracePanel(current.animation,{signal});
+  if(current.simulator&&typeof bindSimulator==='function')bindSimulator(current.simulator,main.querySelector('.sim-panel'),{signal});
   if(current.story)bindWorkedExample(current.story,{signal});
+  if(typeof bindLessonFlowDiagram==='function')bindLessonFlowDiagram(main,signal);
+  const stepRunBtn=main.querySelector?.('[data-step-run]');
+  if(stepRunBtn){
+    stepRunBtn.addEventListener?.('click',async()=>{
+      if(signal?.aborted)return;
+      const outEl=main.querySelector('.output-terminal .terminal-out');
+      const liveHost=main.querySelector('.output-terminal .step-live-host');
+      const kind=stepRunBtn.getAttribute('data-step-run')||'';
+      stepRunBtn.disabled=true;
+      if(outEl)outEl.textContent='Running…';
+      try{
+        if(kind==='html'){
+          if(liveHost){
+            liveHost.hidden=false;
+            liveHost.replaceChildren();
+            const frame=document.createElement('iframe');
+            frame.className='step-inline-frame';
+            frame.setAttribute('sandbox','allow-scripts allow-forms');
+            frame.title='Live HTML preview';
+            frame.srcdoc=previewDocument(displayCode);
+            liveHost.append(frame);
+          }
+          if(outEl)outEl.textContent='Rendered live HTML/CSS preview below.';
+        }else if(kind==='sql'){
+          const reply=await runSqlCase(displayCode,typeof WORKED_SQL_SEED==='string'?WORKED_SQL_SEED:'',null,signal);
+          if(signal?.aborted)return;
+          if(reply.error&&outEl){
+            outEl.textContent='SQLite note: '+reply.error+'\n\nExpected output:\n'+output;
+          }else if(outEl){
+            const lines=[...(reply.lines||[]),...(reply.result||[]).map(r=>JSON.stringify(r))];
+            outEl.textContent=lines.length?lines.join('\n'):output;
+          }
+        }else if(kind==='ts'||kind==='tsx'){
+          const compiled=typeof compileTypedSource==='function'?await compileTypedSource(displayCode,kind==='tsx',signal):{error:'TypeScript worker unavailable.'};
+          if(signal?.aborted)return;
+          if(outEl){
+            outEl.textContent=compiled.error?`TS diagnostic line ${compiled.line||1}: ${compiled.error}`:`✓ TypeScript (${kind.toUpperCase()}) compiled with 0 errors.\n\nExpected runtime output:\n${output}`;
+          }
+        }else if(['angular','vue','svelte','solid','lit','framework'].includes(kind)&&typeof evaluateFrameworkSnippet==='function'){
+          const res=evaluateFrameworkSnippet({framework:kind,source:displayCode});
+          if(outEl)outEl.textContent=res.error?`Error: ${res.error}`:[...(res.logs||[]),res.text||output].filter(Boolean).join('\n');
+        }else{
+          const wrapped='async function solve(){ try{\n'+displayCode+'\n}catch(e){console.log("Error:",e.message);} return true; }';
+          const reply=typeof runJsCase==='function'?await runJsCase(wrapped,null,null,signal):{lines:[]};
+          if(signal?.aborted)return;
+          if(outEl){
+            if(reply.lines?.length)outEl.textContent=reply.lines.join('\n');
+            else if(reply.error)outEl.textContent='Sandbox note: '+reply.error+'\n\n'+output;
+            else outEl.textContent=output;
+          }
+        }
+      }catch(err){
+        if(!signal?.aborted&&outEl)outEl.textContent='Run note: '+(err?.message||err)+'\n\n'+output;
+      }finally{
+        if(!signal?.aborted)stepRunBtn.disabled=false;
+      }
+    },signal?{signal}:undefined);
+  }
+  const splitHandle=main.querySelector?.('.player-resizer'),splitGrid=main.querySelector?.('.player-grid');
+  if(splitHandle&&splitGrid){
+    let pct=41;
+    try{const savedSplit=Number(localStorage.getItem('orbit.ui.split'));if(Number.isFinite(savedSplit)&&savedSplit>=30&&savedSplit<=65)pct=savedSplit;}catch{}
+    const applySplit=next=>{
+      pct=Math.max(30,Math.min(65,Math.round(next)));
+      if(splitGrid.style?.setProperty)splitGrid.style.setProperty('--player-split',pct+'%');
+      else if(splitGrid.style)splitGrid.style['--player-split']=pct+'%';
+      splitHandle.setAttribute('aria-valuenow',String(pct));
+      try{localStorage.setItem('orbit.ui.split',String(pct));}catch{}
+    };
+    if(splitGrid.style?.setProperty)splitGrid.style.setProperty('--player-split',pct+'%');
+    else if(splitGrid.style)splitGrid.style['--player-split']=pct+'%';
+    splitHandle.setAttribute('aria-valuenow',String(pct));
+    splitHandle.addEventListener?.('keydown',ev=>{
+      if(ev.key==='ArrowLeft'){ev.preventDefault();applySplit(pct-2);}
+      else if(ev.key==='ArrowRight'){ev.preventDefault();applySplit(pct+2);}
+    },signal?{signal}:undefined);
+    splitHandle.addEventListener?.('pointerdown',down=>{
+      if(down.button&&down.button!==0)return;
+      down.preventDefault();
+      splitHandle.classList?.add('is-dragging');
+      const move=ev=>{
+        const rect=splitGrid.getBoundingClientRect?.();
+        if(!rect||!rect.width)return;
+        applySplit(((ev.clientX-rect.left)/rect.width)*100);
+      };
+      const up=()=>{
+        splitHandle.classList?.remove('is-dragging');
+        window.removeEventListener?.('pointermove',move);
+        window.removeEventListener?.('pointerup',up);
+      };
+      window.addEventListener?.('pointermove',move,signal?{signal}:undefined);
+      window.addEventListener?.('pointerup',up,signal?{signal,once:true}:{once:true});
+    },signal?{signal}:undefined);
+  }
   if(current.exampleLab)bindTopicLab(current.exampleLab,draft+'.worked',{signal});
   if(current.exampleHtml)bindEditor(current.exampleHtml,draft+'.worked-html',false,{signal});
   if(current===theory&&!current.exampleLab&&!current.exampleHtml&&theory.source){
@@ -231,6 +424,8 @@ function renderLesson(c,index,options={}) {
       bindTsconfigChecker(main.querySelector('.tsconfig-checker'),{signal,draftKey:draft+'.worked.tsconfig'});
     }else if(lang==='sql'){
       bindSqlPreview(theory.source.text,draft+'.worked',{signal});
+    }else if(lang==='node'&&typeof bindNodeLab==='function'){
+      bindNodeLab({language:'Node.js',title:unit.title,task:'Edit and run this worked example inside the simulated Node.js sandbox.',starter:theory.source.text,solution:theory.source.text,cases:[],httpInteractive:/express|createServer/.test(theory.source.text)},draft+'.worked',{signal});
     }else if(lang==='html'){
       bindEditor(theory.source.text,draft+'.worked-html',false,{signal});
     }else if(lang==='js'){
@@ -243,21 +438,43 @@ function renderLesson(c,index,options={}) {
     choices.onchange=show;show();
   }
   if(current.lab)bindTopicLab(current.lab,draft,{signal});
+  if(typeof bindProgressiveHints==='function')bindProgressiveHints(main);
+  if(typeof bindDiffToggle==='function')bindDiffToggle(main);
   if(current.scenarioCheck&&!current.lab)bindScenarioCheck(current.scenarioCheck,draft);
-  if(current.edit)bindEditor(current.code,editorKey,Boolean(current.checks),{signal});
-  if(current.prompt||current.notes)bindDraft(document.querySelector('#notes'),current.prompt?draft+'.prediction':practiceKey,{signal});
+  if(current.edit)bindEditor(current.code,editorKey,current.checks||false,{signal});
+  const notesField=hasNoteBox?document.querySelector('#notes'):null;
+  if(notesField)bindDraft(notesField,current.prompt?draft+'.prediction':practiceKey,{signal});
   if(current.review){
     const finish=document.querySelector('#finish-step');
-    finish.disabled=Boolean(q)&&!completed.has(index);
-    finish.onclick=complete;
+    const finishResult=document.querySelector('#finish-result');
+    finish.disabled=Boolean(q)||completed.has(index);
+    if(finish.disabled&&!completed.has(index)&&finishResult)finishResult.textContent='Answer the check question above to unlock completion.';
+    finish.onclick=()=>{
+      complete();
+      if(typeof navigateTo==='function')navigateTo(afterLesson);else location.href=afterLesson;
+    };
+  }
+  function showChoice(button){
+    const picked=Number(button.dataset.choice);
+    markAnswer([...document.querySelectorAll('[data-choice]')],button,picked===q.correct);
+    document.querySelector('#choice-result').textContent=answerFeedback(picked===q.correct,q.feedback[picked]);
+    return picked;
+  }
+  if(q&&current===predictStep&&predicted>=0){
+    const saved=[...document.querySelectorAll('[data-choice]')].find(b=>Number(b.dataset.choice)===predicted);
+    if(saved)showChoice(saved);
   }
   if(q)document.querySelectorAll('[data-choice]').forEach(button=>button.onclick=()=>{
-    const picked=Number(button.dataset.choice);
-    document.querySelectorAll('[data-choice]').forEach(b=>b.setAttribute('aria-pressed',b===button));
-    document.querySelector('#choice-result').textContent=q.feedback[picked];
+    const picked=showChoice(button);
+    if(current===predictStep&&readPrediction(draft,q)<0)savePlanValue(draft+'.answer',picked);
     if(current.review&&c.roadmap){
-      document.querySelector('#finish-step').disabled=picked!==q.correct&&!completed.has(index);
-      if(picked===q.correct)document.querySelector('#worked-answer').open=true;
+      const finish=document.querySelector('#finish-step');
+      const finishResult=document.querySelector('#finish-result');
+      finish.disabled=picked!==q.correct||completed.has(index);
+      if(picked===q.correct){
+        document.querySelector('#worked-answer').open=true;
+        if(finishResult&&!completed.has(index))finishResult.textContent='Check passed. You can complete the lesson now.';
+      }
     }else if(current.review&&picked===q.correct){document.querySelector('#finish-step').disabled=false;complete();}
   });
   document.querySelector('#share-step').onclick=async()=>{
@@ -339,7 +556,7 @@ function renderLesson(c,index,options={}) {
         const key=typedEl
           ?draft+'.worked.typed'
           :labEl
-            ?(current.exampleLab?draft+'.worked':draft)+'.lab'
+            ?(current.exampleLab||current===theory?draft+'.worked':draft)+'.lab'
             :sqlEl
               ?draft+'.worked.sql'
               :jsEl
@@ -351,7 +568,7 @@ function renderLesson(c,index,options={}) {
         const starterCode=(typedEl||sqlEl||jsEl)
           ?(theory?.source?.text??'')
           :labEl
-            ?(current.exampleLab?.starter??current.lab?.starter??'')
+            ?(current.exampleLab?.starter??current.lab?.starter??theory?.source?.text??'')
             :(current.exampleHtml??(current===theory?theory?.source?.text:current.code)??'');
 
         const savedCode=key?reviewDraft(key,''):'';

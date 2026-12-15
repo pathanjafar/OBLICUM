@@ -1,4 +1,4 @@
-const SHELL_CACHE = 'orbit-shell-v1';
+const SHELL_CACHE = 'orbit-shell-v2';
 const VENDOR_CACHE = 'orbit-vendor-v1';
 const ACTIVE_CACHES = [SHELL_CACHE, VENDOR_CACHE];
 
@@ -9,14 +9,19 @@ const SHELL_ASSETS = [
   'styles.css',
   'player.css',
   'manifest.webmanifest',
+  'icon-192.png',
+  'icon-512.png',
   'offline-cache.js',
   'catalog.js',
   'lessons.js',
   'workshops.js',
   'web-topics.js',
+  'online-courses.js',
   'editor-ui.js',
   'progress.js',
   'sync.js',
+  'review-queue.js',
+  'dashboard.js',
   'router.js',
   'app.js',
   'roadmap-content.js',
@@ -35,6 +40,12 @@ const SHELL_ASSETS = [
   'roadmap-checks.js',
   'ts-react-labs.js',
   'framework-runners.js',
+  'node-runner.js',
+  'simulators.js',
+  'diff-hints.js',
+  'capstone-lab.js',
+  'portfolio.js',
+  'interactive-curriculum.js',
   'roadmap-labs.js',
   'roadmap-plan.js',
   'roadmap.js',
@@ -45,7 +56,8 @@ const SHELL_ASSETS = [
   'python-trace.py',
   'sql-trace-worker.js',
   'ts-shims.js',
-  'typescript-worker.js'
+  'typescript-worker.js',
+  'node-worker.js'
 ];
 
 /**
@@ -92,7 +104,9 @@ async function cacheFirst(request, cacheName, cachesApi, fetchImpl) {
   const response = await fetchImpl(request);
   if (response && response.ok) {
     const copy = typeof response.clone === 'function' ? response.clone() : response;
-    await cache.put(request, copy);
+    try {
+      await cache.put(request, copy);
+    } catch {}
   }
   return response;
 }
@@ -114,7 +128,9 @@ function staleWhileRevalidate(request, cacheName, cachesApi, fetchImpl) {
       .then(async response => {
         if (response && response.ok) {
           const copy = typeof response.clone === 'function' ? response.clone() : response;
-          await cache.put(request, copy);
+          try {
+            await cache.put(request, copy);
+          } catch {}
         }
         return response;
       });
@@ -151,7 +167,9 @@ if (typeof swScope?.addEventListener === 'function' && swCaches) {
     event.waitUntil(
       swCaches.open(SHELL_CACHE)
         .then(async cache => {
-          await cache.addAll(SHELL_ASSETS);
+          // cache:'reload' skips the browser HTTP cache, so a new shell version never precaches stale files.
+          const fresh = typeof Request === 'function' ? SHELL_ASSETS.map(url => new Request(url, { cache: 'reload' })) : SHELL_ASSETS;
+          await cache.addAll(fresh);
           if (swFetch) {
             try {
               const res = await swFetch('vendor-manifest.json');

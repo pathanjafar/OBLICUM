@@ -61,11 +61,27 @@ function topicLab(track,title){
   if(track==='react'&&typeof reactExercises!=='undefined'&&reactExercises[title]){
     return reactExercises[title];
   }
+  if(track==='node'&&typeof nodeExercises!=='undefined'&&nodeExercises[title]){
+    return nodeExercises[title];
+  }
+  if(typeof extraTopicLab==='function'){
+    const extra=extraTopicLab(track,title);
+    if(extra)return extra;
+  }
 }
 
 function courseLab(courseSlug,title){
+  if(typeof onlineCourseLab==='function'){
+    const online=onlineCourseLab(courseSlug,title);
+    if(online)return online;
+  }
   if(courseSlug==='typescript'&&typeof tsExercises!=='undefined'&&tsExercises[title])return tsExercises[title];
   if((courseSlug==='react'||courseSlug==='react-advanced')&&typeof reactExercises!=='undefined'&&reactExercises[title])return reactExercises[title];
+  if(courseSlug==='nodejs'&&typeof nodeExercises!=='undefined'&&nodeExercises[title])return nodeExercises[title];
+  if(typeof extraCourseLab==='function'){
+    const extraCourse=extraCourseLab(courseSlug,title);
+    if(extraCourse)return extraCourse;
+  }
   if(typeof frameworkLab==='function'){
     const fw=frameworkLab(courseSlug,title);
     if(fw)return fw;
@@ -77,9 +93,10 @@ function labMarkup(lab){
   if(lab.language==='Python')return pythonLabMarkup(lab);
   if(lab.language==='TypeScript'&&typeof tsLabMarkup==='function')return tsLabMarkup(lab);
   if(lab.language==='React'&&typeof reactLabMarkup==='function')return reactLabMarkup(lab);
+  if(lab.language==='Node.js'&&typeof nodeLabMarkup==='function')return nodeLabMarkup(lab);
   if(lab.framework&&typeof frameworkLabMarkup==='function')return frameworkLabMarkup(lab);
   return `<section class="road-reading lab"><h3>${lab.language} playground</h3><p>${escapeHtml(lab.task)}</p>
-    ${lab.language==='SQLite'?'<details open><summary>Table definitions</summary><pre>'+escapeHtml(sqlSchema)+'</pre></details>':''}
+    ${lab.language==='SQLite'?'<details open><summary>Table definitions</summary><pre>'+escapeHtml(lab.schemaDisplay??(typeof lab.schema==='string'?lab.schema:sqlSchema))+'</pre></details>':''}
     <label for="lab-case">Example input</label><select id="lab-case">${lab.cases.map((_,i)=>`<option value="${i}">Case ${i+1}</option>`).join('')}</select>
     <pre id="lab-input"></pre><label for="lab-code">Your ${lab.language==='SQLite'?'query':'function'}</label><textarea id="lab-code" spellcheck="false" rows="8"></textarea>
     <div class="actions"><button class="primary" id="lab-run">Run case</button><button class="secondary" id="lab-test">Check all cases</button></div>
@@ -152,8 +169,9 @@ async function runJsCase(source,input,onTrace,signal){
     document.body.append(frame);
   });
 }
-function runSqlCase(source,seed,onTrace,signal){
+function runSqlCase(source,seed,onTrace,signal,customSchema){
   if(signal?.aborted)return Promise.resolve({error:'Execution stopped.'});
+  const baseSchema=typeof customSchema==='string'?customSchema:sqlSchema;
   return new Promise(resolve=>{
     const worker=new Worker(onTrace?'sql-trace-worker.js':'vendor/sql-js/worker.sql-asm.js');
     let settled=false;
@@ -178,7 +196,7 @@ function runSqlCase(source,seed,onTrace,signal){
       const last=data.results.at(-1);
       finish({result:last?.values||[],lines:last?[last.columns.join(' | ')]:[]});
     };
-    worker.postMessage(onTrace?{seed:sqlSchema+seed,source}:{action:'exec',id:'seed',sql:sqlSchema+seed});
+    worker.postMessage(onTrace?{seed:baseSchema+seed,source}:{action:'exec',id:'seed',sql:baseSchema+seed});
   });
 }
 function labValue(value){
@@ -191,6 +209,7 @@ function bindTopicLab(lab,key,options={}){
   if(lab.language==='Python')return bindPythonLab(lab,key,{signal});
   if(lab.language==='TypeScript'&&typeof bindTsLab==='function')return bindTsLab(lab,key,{signal});
   if(lab.language==='React'&&typeof bindReactLab==='function')return bindReactLab(lab,key,{signal});
+  if(lab.language==='Node.js'&&typeof bindNodeLab==='function')return bindNodeLab(lab,key,{signal});
   if(lab.framework&&typeof bindFrameworkLab==='function')return bindFrameworkLab(lab,key,{signal});
   if(signal?.aborted)return;
   const code=document.querySelector('#lab-code'),select=document.querySelector('#lab-case'),out=document.querySelector('#lab-log');
@@ -219,7 +238,7 @@ function bindTopicLab(lab,key,options={}){
           if(lastFrame?.line)lastTraceLine=Number(lastFrame.line)||lastTraceLine;
           playback.append(batch);
         }:undefined;
-        const reply=lab.language==='SQLite'?await runSqlCase(text,input,trace,signal):await runJsCase(text,input,trace,signal);
+        const reply=lab.language==='SQLite'?await runSqlCase(text,input,trace,signal,lab.schema):await runJsCase(text,input,trace,signal);
         if(signal?.aborted)return;
         const json=JSON.stringify(labValue(reply.result));
         const pass=!reply.error&&json===JSON.stringify(labValue(expected));

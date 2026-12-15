@@ -1,6 +1,6 @@
 // Project briefs, runnable starting points and worked solutions extend the course outlines.
-function workshop(slug, title, introduction, code, task, expected, solution, reasoning, live = false) {
-  const unit = { title, introduction, code, task, expected, solution, reasoning, live, workshop: true };
+function workshop(slug, title, introduction, code, task, expected, solution, reasoning, live = false, checks = null) {
+  const unit = { title, introduction, code, task, expected, solution, reasoning, live, checks, workshop: true };
   lessons[slug].push(unit);
 }
 
@@ -231,28 +231,55 @@ workshop(web,'Listen to a form without reloading the page',
   'Show the trimmed query in the status paragraph. Try “  CSS  ” with the button, then “Grid” with Enter. Submit an empty field to observe native validation.',
   'The status reads CSS and then Grid. An empty field shows the browser’s required-field prompt.',
   'document.querySelector("[role=status]").textContent = query.trim();',
-  'Handle submit on the form so keyboard and pointer users follow one path. preventDefault keeps the previous document alive. textContent displays the query as ordinary text.',true);
+  'Handle submit on the form so keyboard and pointer users follow one path. preventDefault keeps the previous document alive. textContent displays the query as ordinary text.',true,{
+    label:'Check form submit',
+    checks:[
+      {name:'Submit prevents reload and displays query',action:'submit',selector:'form',fields:{'input[name="q"]':'  CSS  '},prevented:true,target:'[role="status"]',textIncludes:'CSS'},
+      {name:'Displayed query is trimmed',selector:'[role="status"]',exactText:'CSS'},
+      {name:'Second submission updates status to Grid',action:'submit',selector:'form',fields:{'input[name="q"]':'Grid'},prevented:true,target:'[role="status"]',exactText:'Grid'}
+    ]
+  });
 workshop(web,'Make search match every word',
   'A useful filter should accept “web css” as well as “css web”. Normalize the input once, split it into words, then test each title against every word.',
   '<label>Filter <input value="css web"></label>\n<ul></ul>\n<script>\nconst titles = ["CSS for the Web", "Web APIs", "CSS Grid"];\nconst field = document.querySelector("input");\nfunction render() {\n  const words = field.value.toLowerCase().trim().split(/\\s+/).filter(Boolean);\n  const hits = titles.filter(title => true); // Replace the predicate.\n  document.querySelector("ul").replaceChildren(...hits.map(title => {\n    const li = document.createElement("li"); li.textContent = title; return li;\n  }));\n}\nfield.oninput = render; render();\n</script>',
   'Replace the always-true predicate. Test reversed terms, uppercase text, extra spaces, and an empty search.',
   '“ WEB   css ” matches only CSS for the Web. Clearing the input restores all three titles.',
   'const hits = titles.filter(title =>\n  words.every(word => title.toLowerCase().includes(word))\n);',
-  'every applies an AND across words. It also returns true for an empty list of words, which naturally restores the full catalog.',true);
+  'every applies an AND across words. It also returns true for an empty list of words, which naturally restores the full catalog.',true,{
+    label:'Check word filter',
+    checks:[
+      {name:'" WEB   css " matches 1 title',action:'input',actionSelector:'input',value:' WEB   css ',selector:'ul li',count:1},
+      {name:'Matching title is CSS for the Web',selector:'ul li',textIncludes:'CSS for the Web'},
+      {name:'Blank input restores all 3 titles',action:'input',actionSelector:'input',value:'',selector:'ul li',count:3}
+    ]
+  });
 workshop(web,'Make result changes accessible',
   'Someone using a screen reader can keep typing in a search box while the list changes below. Give the result count a persistent status region and update its contents without moving focus.',
   '<label>Search courses <input type="search"></label>\n<p id="count"></p>\n<ul id="list"></ul>\n<script>\nconst field = document.querySelector("input");\nfunction search() {\n  const hits = ["HTML", "CSS", "JavaScript"].filter(t => t.toLowerCase().includes(field.value.toLowerCase()));\n  document.querySelector("#count").textContent = hits.length + " matches";\n  document.querySelector("#list").replaceChildren(...hits.map(t => {\n    const li = document.createElement("li"); li.textContent = t; return li;\n  }));\n}\nfield.oninput = search; search();\n</script>',
   'Give the count a status role before any searches occur. Use Tab to reach the input, type “css”, then “xyz”. Inspect the count in your browser’s accessibility tree.',
   'The input keeps focus. The count changes to 1 and then 0. The accessibility tree exposes the count as a status region.',
   '<p id="count" role="status"></p>',
-  'Keeping the region in the document lets assistive technology observe its text changes. Moving focus to the results on every keystroke would interrupt typing.',true);
+  'Keeping the region in the document lets assistive technology observe its text changes. Moving focus to the results on every keystroke would interrupt typing.',true,{
+    label:'Check accessible status',
+    checks:[
+      {name:'#count exposes role="status"',selector:'#count',role:'status'},
+      {name:'Typing "css" updates count to 1',action:'input',actionSelector:'input',value:'css',selector:'#count',textIncludes:'1'},
+      {name:'Typing "xyz" updates count to 0',action:'input',actionSelector:'input',value:'xyz',selector:'#count',textIncludes:'0'}
+    ]
+  });
 workshop(web,'Diagnose a CSS cascade bug',
   'A course title refuses to adopt its accent color. Reproduce the bug and inspect the winning declaration before changing selector order.',
   '<style>\n  .card h2 { color: #555; }\n  .featured { color: #a31383; }\n</style>\n<article class="card"><h2 class="featured">CSS Grid</h2></article>',
   'Use DevTools to identify the crossed-out rule. Make only featured titles inside cards magenta without using !important. Add a second ordinary title to check your fix.',
   'The featured title is magenta. An ordinary h2 in the same card stays gray.',
   '.card .featured { color: #a31383; }',
-  'Both original selectors include one class, but the first also includes a type selector. Two classes outweigh a class plus a type within the same cascade origin and layer.',true);
+  'Both original selectors include one class, but the first also includes a type selector. Two classes outweigh a class plus a type within the same cascade origin and layer.',true,{
+    label:'Check cascade fix',
+    checks:[
+      {name:'.featured heading is magenta (#a31383)',selector:'.card h2.featured',style:'color',styleEquals:'#a31383'},
+      {name:'Ordinary h2 inside .card stays #555',selector:'.card h2:not(.featured)',style:'color',styleEquals:'#555'}
+    ]
+  });
 workshop(web,'Measure rendering work',
   'Measure a change before optimizing it. Use performance marks around DOM construction, inspect the output and repeat on the same device. This measures JavaScript work through insertion, not the final paint.',
   '<button>Build list</button><output></output><ul></ul>\n<script>\ndocument.querySelector("button").onclick = () => {\n  const list = document.querySelector("ul"); list.replaceChildren();\n  performance.mark("start");\n  for (let i = 0; i < 500; i++) {\n    const item = document.createElement("li"); item.textContent = "Course " + i;\n    list.append(item);\n  }\n  performance.mark("end");\n  const run = performance.measure("list", "start", "end");\n  document.querySelector("output").textContent = run.duration.toFixed(2) + " ms";\n};\n</script>',
@@ -262,22 +289,37 @@ workshop(web,'Measure rendering work',
   'A fragment changes the number of live-tree insertions. Use a Performance recording to investigate layout and paint separately before attributing a speedup to either.',true);
 workshop(web,'Store a reading preference',
   'A reader should be able to leave and return with the same preferred text size. Store the choice as a string and validate it when you read it back.',
-  '<label>Text size <select><option>normal</option><option>large</option></select></label>\n<p>Workshop notes</p>\n<style>html[data-size="large"] { font-size: 125%; }</style>',
-  'Save the starting HTML as a page served from localhost. Add a change handler that applies the selection to the document and saves it in localStorage. Reload to verify restoration. Clear the key and confirm the default.',
-  'Choosing large enlarges the notes and survives a reload on the same origin. A missing or unrecognized value selects normal.',
+  '<label>Text size <select><option>normal</option><option>large</option></select></label>\n<p>Workshop notes</p>\n<style>html[data-size="large"] { font-size: 125%; }</style>\n<button type="button" id="reload-preview">Reload preview</button>\n<button type="button" id="clear-storage">Clear storage</button>\n<p role="status"></p>\n<script>\nconst __store = new Map();\ntry { window.localStorage.getItem("__probe"); } catch {\n  Object.defineProperty(window, "localStorage", {\n    configurable: true, writable: true,\n    value: {\n      getItem: k => __store.has(String(k)) ? __store.get(String(k)) : null,\n      setItem: (k, v) => __store.set(String(k), String(v)),\n      removeItem: k => __store.delete(String(k)),\n      clear: () => __store.clear()\n    }\n  });\n}\nfunction bootPreference() {\n  const field = document.querySelector("select");\n  function apply(value) {\n    const size = value === "large" ? "large" : "normal";\n    document.documentElement.dataset.size = size;\n    field.value = size;\n    document.querySelector("[role=status]").textContent = "Active: " + size + " · saved: " + (localStorage.getItem("reading-size") ?? "none");\n  }\n  apply("normal"); // Replace with localStorage.getItem("reading-size").\n  field.onchange = () => {\n    apply(field.value);\n    // Save field.value under "reading-size" in localStorage.\n  };\n}\nbootPreference();\ndocument.querySelector("#reload-preview").onclick = () => {\n  delete document.documentElement.dataset.size;\n  document.querySelector("select").value = "normal";\n  bootPreference();\n};\ndocument.querySelector("#clear-storage").onclick = () => {\n  localStorage.removeItem("reading-size");\n  delete document.documentElement.dataset.size;\n  document.querySelector("select").value = "normal";\n  bootPreference();\n};\n</script>',
+  'Add the localStorage.getItem and localStorage.setItem calls in bootPreference. Choose large, click Reload preview to verify restoration, then click Clear storage to confirm the default.',
+  'Choosing large enlarges the notes and survives Reload preview. Clear storage or an unrecognized value selects normal.',
   'const field = document.querySelector("select");\nfunction apply(value) {\n  const size = value === "large" ? "large" : "normal";\n  document.documentElement.dataset.size = size;\n  field.value = size;\n}\napply(localStorage.getItem("reading-size"));\nfield.onchange = () => { apply(field.value); localStorage.setItem("reading-size", field.value); };',
-  'Put the script after the elements. Storage persists strings for an origin. Validating before applying the value also handles a preference left behind by an older version.');
+  'Put the script after the elements. Storage persists strings for an origin. Validating before applying the value also handles a preference left behind by an older version.',true,{
+    label:'Check storage reload',
+    checks:[
+      {name:'Choosing large sets html[data-size="large"]',action:'change',actionSelector:'select',value:'large',selector:'html',attr:'data-size',attrEquals:'large'},
+      {name:'Reload preview restores large preference',action:'click',actionSelector:'#reload-preview',selector:'html',attr:'data-size',attrEquals:'large'},
+      {name:'Clear storage resets preference to normal',action:'click',actionSelector:'#clear-storage',selector:'html',attr:'data-size',attrEquals:'normal'}
+    ]
+  });
 workshop(web,'Give a video a caption track',
   'Timed captions pair a media timeline with readable cues. A separate WebVTT file can be edited and translated without re-encoding the video.',
-  '<video controls preload="metadata" width="320">\n  <source src="demo.mp4" type="video/mp4">\n</video>',
-  'Place a short local clip named demo.mp4 beside the HTML. Write a captions.vtt file with two English cues. Attach it as the default caption track, then play the clip and toggle captions in the player.',
-  'During the first four seconds, the two captions appear in order. The player offers an English caption track that can be turned off.',
+  '<div style="background:#18181b;color:#fff;padding:12px;border-radius:8px;max-width:340px;margin-bottom:8px">\n  <div style="font-size:12px;opacity:0.8">Track: English (captions.vtt) · <span id="time-readout">00:00:01.000</span></div>\n  <output id="cue-output" role="status" aria-live="polite" style="display:block;min-height:24px;margin-top:8px;font-weight:600"></output>\n</div>\n<label>Playback time <input type="range" id="scrubber" min="0" max="5" step="0.5" value="1"></label>\n<label><input type="checkbox" id="captions-on" checked> Captions on</label>\n<label for="vtt">WebVTT cues</label>\n<textarea id="vtt" rows="8" style="width:100%;font-family:monospace" spellcheck="false">WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nOpen the course finder.\n\n00:00:02.000 --> 00:00:04.000\nType CSS to narrow the list.</textarea>\n<script>\nfunction parseTime(str) {\n  const parts = str.trim().split(":").map(Number);\n  if (parts.some(Number.isNaN)) return NaN;\n  if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + parts[2];\n  if (parts.length === 2) return parts[0] * 60 + parts[1];\n  return NaN;\n}\nfunction parseVtt(raw) {\n  const text = raw.replace(/\\r\\n?/g, "\\n").trim();\n  if (!/^WEBVTT\\b/.test(text)) return { error: "WebVTT must begin with WEBVTT", cues: [] };\n  const cues = [];\n  for (const block of text.split(/\\n{2,}/).slice(1)) {\n    const lines = block.split("\\n").map(l => l.trim()).filter(Boolean);\n    const idx = lines.findIndex(l => l.includes("-->"));\n    if (idx < 0) continue;\n    const [a, b] = lines[idx].split("-->");\n    const start = parseTime(a), end = parseTime(b.trim().split(/\\s+/)[0]);\n    const body = lines.slice(idx + 1).join(" ");\n    if (Number.isFinite(start) && Number.isFinite(end) && body) cues.push({ start, end, text: body });\n  }\n  return { error: "", cues };\n}\nfunction updateCue() {\n  const t = Number(document.querySelector("#scrubber").value);\n  const sec = String(Math.floor(t)).padStart(2, "0");\n  const ms = String(Math.round((t % 1) * 1000)).padStart(3, "0");\n  document.querySelector("#time-readout").textContent = "00:00:" + sec + "." + ms;\n  const out = document.querySelector("#cue-output");\n  if (!document.querySelector("#captions-on").checked) { out.textContent = "Captions off"; return; }\n  const { error, cues } = parseVtt(document.querySelector("#vtt").value);\n  if (error) { out.textContent = error; return; }\n  const active = cues.find(c => t >= c.start && t < c.end);\n  out.textContent = active ? active.text : "";\n}\ndocument.querySelector("#scrubber").oninput = updateCue;\ndocument.querySelector("#scrubber").onchange = updateCue;\ndocument.querySelector("#captions-on").onchange = updateCue;\ndocument.querySelector("#vtt").oninput = updateCue;\nupdateCue();\n</script>',
+  'Scrub the playback slider across 0–5 seconds, toggle Captions on, and edit or add cues in the WebVTT track (keep the WEBVTT header).',
+  'During the first four seconds, the two captions appear in order. Turning Captions on off hides the active cue.',
   '<!-- Inside video -->\n<track kind="captions" src="captions.vtt" srclang="en" label="English" default>\n\n<!-- In captions.vtt, begin with WEBVTT (omit this comment): -->\nWEBVTT\n\n00:00:00.000 --> 00:00:02.000\nOpen the course finder.\n\n00:00:02.000 --> 00:00:04.000\nType CSS to narrow the list.',
-  'Serve both files from the same local site. The timestamps select when each cue appears. Use captions that accurately describe the spoken words and relevant sounds in your own clip.');
+  'Serve both files from the same local site. The timestamps select when each cue appears. Use captions that accurately describe the spoken words and relevant sounds in your own clip.',true,{
+    label:'Check caption cues',
+    checks:[
+      {name:'VTT starts with WEBVTT',selector:'#vtt',fn:doc=>/^WEBVTT\b/.test(String(doc.querySelector('#vtt')?.value||'').trim())},
+      {name:'Cue 1 displays at 1.0s',action:'input',actionSelector:'#scrubber',value:'1',selector:'#cue-output',textIncludes:'Open the course finder.'},
+      {name:'Cue 2 displays at 3.0s',action:'input',actionSelector:'#scrubber',value:'3',selector:'#cue-output',textIncludes:'Type CSS'},
+      {name:'Captions toggle hides active cue',action:'change',actionSelector:'#captions-on',checked:false,selector:'#cue-output',notIncludes:'Type CSS'}
+    ]
+  });
 workshop(web,'Ship a tested course finder',
   'Bring the earlier lessons together. Build a keyboard-usable filter with a live count, an empty state and a layout that holds up on a phone. Keep the data and filtering logic separate so you can test the behavior without rendering.',
   '<label for="query">Search courses</label> <input id="query" type="search">\n<p role="status"></p><ul></ul>\n<script>\nconst titles = ["Web APIs", "CSS for the Web", "CSS Grid"];\nfunction matches(query) {\n  // Return all titles matching every word.\n  return titles;\n}\nfunction render() {\n  const found = matches(document.querySelector("input").value);\n  document.querySelector("ul").replaceChildren(...found.map(t => {\n    const li = document.createElement("li"); li.textContent = t; return li;\n  }));\n  document.querySelector("[role=status]").textContent = found.length + " courses";\n}\ndocument.querySelector("input").oninput = render; render();\n</script>',
   'Implement matches. Give zero matches a helpful message. Add a responsive grid from lesson two. Test blank input, “WEB css”, “nothing”, and a 320-pixel viewport. Check each result before changing the next piece.',
   'Blank input shows three items. “WEB css” shows CSS for the Web. “nothing” leaves an empty list with a visible message. The page fits at 320 pixels.',
   'function matches(query) {\n  const words = query.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n  return titles.filter(t => words.every(w => t.toLowerCase().includes(w)));\n}\n// Inside render, set the status after calculating found:\n// found.length ? found.length + " courses" : "No courses match your search."\n// CSS: ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr)); gap:10px; }',
-  'The pure function can be checked with fixed inputs, while keyboard and viewport checks exercise the actual interface. A passing search test alone cannot tell you whether someone can operate the page.',true);
+  'The pure function can be checked with fixed inputs, while keyboard and viewport checks exercise the actual interface. A passing search test alone cannot tell you whether someone can operate the page.',true,true);

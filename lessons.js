@@ -32,7 +32,7 @@ const lessons = {
       'On a cache hit the function can finish offline. On a miss it needs the network. A response body can be consumed only once, so clone creates a second branch before cache.put consumes one. This cache-first policy can show old data until you refresh or replace the entry.',
       'A returning visitor is offline, and the cache contains yesterday’s list. What does this function do?',
       ['Requests today’s list first.','Returns yesterday’s list.','Deletes the saved response.'],1,
-      ['Look at the return inside the cache-hit branch. Execution stops there.','Correct. The cache hit returns the saved body before execution reaches fetch.','A lookup reads the entry. Only an explicit update or deletion changes it.'])
+      ['Look at the return inside the cache-hit branch. Execution stops there.','Correct. The cache hit returns the saved body before execution reaches fetch.','A lookup reads the entry. Only an explicit update or deletion changes it.'],'html')
   ],
   typescript: [lesson('Narrow a result before using it',
     'Model a lookup as two possible outcomes. A shared property with a different literal value in each case lets TypeScript determine which other fields exist.',

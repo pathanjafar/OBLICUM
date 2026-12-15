@@ -1,6 +1,31 @@
 // Additional transfer cases, keyed by the same course and lesson titles as the catalog.
 // Each row contains the title, observation prompt, question, answers and explanation.
 const courseCheckpoints = {
+  "online-html": [
+    ["Connect a label to its field","Check which id the for attribute names.","A label says for=\"city\" and the only input has id=\"town\". How many labels does the input report?","Zero","One","for must match an existing id exactly. No element has id=\"city\"."],
+    ["Choose a button type inside a form","Look for buttons without a type attribute.","A form contains <button>Reset filters</button> with no type. What does clicking it do?","Submits the form","Nothing until a click handler is added","A button inside a form defaults to type=\"submit\"."],
+    ["Mark up page landmarks","List the elements that define page regions.","A page wraps its content in <div class=\"main\">. Does a screen reader expose a main landmark?","No","Yes, because the class is main","Class names carry no semantics. Use the main element or role=\"main\"."]
+  ],
+  "online-accessibility": [
+    ["Give an icon button an accessible name","Separate what is visible from what is announced.","An icon button contains an SVG with aria-hidden=\"true\" and no other text. What name is announced?","None","The SVG file name","Hidden content does not contribute to the accessible name."],
+    ["Check text contrast against its background","Compare the measured ratio with the 4.5:1 threshold.","Body text measures 3.9:1 against its background. Does it meet WCAG AA for normal text?","No","Yes, anything above 3:1 passes","Normal-size text needs 4.5:1. The 3:1 threshold applies to large text and UI components."],
+    ["Keep keyboard focus visible","Tab through the page and watch for an indicator.","A stylesheet sets *:focus { outline: none } and nothing else. Can keyboard users see focus?","No","Yes, the browser adds its own outline anyway","The rule removes the default indicator and nothing replaces it."]
+  ],
+  "online-react": [
+    ["Render a component from data","Follow each prop from the caller to the JSX.","App renders <CourseCard title=\"Vue\" lessons={4} />. What heading appears?","Vue","CourseCard","Props carry the values; the component name is not rendered."],
+    ["Update the screen with state","Check what survives between renders.","A click handler runs count = count + 1 on a let variable. Does the button text change?","No","Yes","Changing a local variable neither persists nor schedules a new render."],
+    ["Render a list with stable keys","Ask what stays the same when the list is sorted.","A sortable list uses key={index}. A row with typed notes moves from position 0 to 2. Where do the notes appear?","Stuck at position 0","They move with the row","Index keys tie state to the position, not to the item."]
+  ],
+  "online-typescript": [
+    ["Narrow a value before using it","Find the check that removes a member of the union.","Inside if (typeof v === \"string\") { … } else { … }, what is v in the else branch for string | number?","number","string | number","The typeof check removed string from the union."],
+    ["Model optional and literal fields","Read the declared type of each field.","status is \"new\" | \"won\". Can you assign status = \"lost\"?","No","Yes, it is a string","Only the listed literal values are assignable."],
+    ["Write a generic function","Infer the type parameter from the argument.","What does first([\"a\", \"b\"]) return if first<T>(items: T[]): T | undefined?","string | undefined","any","T is inferred from the array elements."]
+  ],
+  "online-postgresql": [
+    ["Filter rows with WHERE","Evaluate the condition for one row at a time.","WHERE status = 'won' runs on 1,000 rows and 250 match. How many rows are returned?","250","1,000","Only rows for which the condition is true are returned."],
+    ["Combine tables with a JOIN","Look for rows without a match.","Three courses exist, one has no enrollments. An inner JOIN on enrollments returns rows for how many courses?","Two","Three","Inner joins drop rows that have no partner."],
+    ["Summarise rows with GROUP BY","Count only the joined column.","LEFT JOIN plus COUNT(enrollments.id) for a course with no enrollments returns what?","0","1","COUNT(column) skips NULLs produced by the outer join."]
+  ],
   "modern-web-development": [
     ["Load course data in order","Separate the response status from its decoded body.","An endpoint replies 200 with []. How many course cards should render?","Zero","One error card","The request succeeded and the decoded list contains no entries."],
     ["Read an offline copy","Follow the cache lookup on a return visit.","While offline, a visitor opens a new URL that was never cached. Can a cache match supply that exact page?","No","Yes, because another page was saved","Cache entries correspond to requests. Another saved page can serve as a fallback only if the application chooses it."],

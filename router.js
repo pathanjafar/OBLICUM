@@ -15,6 +15,12 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'roadmap-checks.js',
   'ts-react-labs.js',
   'framework-runners.js',
+  'node-runner.js',
+  'simulators.js',
+  'diff-hints.js',
+  'capstone-lab.js',
+  'portfolio.js',
+  'interactive-curriculum.js',
   'roadmap-labs.js',
   'roadmap-plan.js',
   'roadmap.js',
@@ -40,6 +46,12 @@ const SCRIPT_LOADED_PROBES = {
   'roadmap-checks.js': () => typeof roadmapMisconceptions !== 'undefined',
   'ts-react-labs.js': () => typeof tsExercises !== 'undefined' && typeof reactExercises !== 'undefined',
   'framework-runners.js': () => typeof frameworkExercises !== 'undefined',
+  'node-runner.js': () => typeof nodeExercises !== 'undefined',
+  'simulators.js': () => typeof topicSimulator === 'function',
+  'diff-hints.js': () => typeof computeLineDiff === 'function',
+  'capstone-lab.js': () => typeof createZipArchive === 'function',
+  'portfolio.js': () => typeof buildPortfolioMarkdown === 'function',
+  'interactive-curriculum.js': () => typeof extraTopicLab === 'function',
   'roadmap-labs.js': () => typeof bindTopicLab === 'function',
   'roadmap-plan.js': () => typeof renderRoadmapPlan === 'function',
   'roadmap.js': () => typeof renderRoadmapIndex === 'function',
@@ -52,6 +64,7 @@ const scriptLoads = new Map();
 const completedScripts = new Set();
 let routeController = new AbortController();
 let lastRouteKey = '';
+let activeNavigationToken = 0;
 
 function normalizeScriptKey(path) {
   return String(path || '').trim().replace(/^\.\//, '').split(/[?#]/)[0];
@@ -237,6 +250,7 @@ function replaceQueryState(nextParams) {
  */
 async function navigateTo(urlOrQuery, options = {}) {
   const { replace = false, focus = true, scroll = true } = options || {};
+  const navToken = ++activeNavigationToken;
   const method = replace ? 'replaceState' : 'pushState';
   const baseHref = typeof location !== 'undefined' ? location.href : 'https://orbit.school/';
   let targetUrl;
@@ -274,6 +288,7 @@ async function navigateTo(urlOrQuery, options = {}) {
   if (typeof renderRoute === 'function') {
     await renderRoute();
   }
+  if (navToken !== activeNavigationToken) return;
   syncRouteKey();
 
   if (targetUrl.hash) {
@@ -320,9 +335,12 @@ if (typeof window?.addEventListener === 'function') {
   syncRouteKey();
   window.addEventListener('popstate', async () => {
     if (computeRouteKey() === lastRouteKey) return;
+    const navToken = ++activeNavigationToken;
     if (typeof renderRoute === 'function') {
       await renderRoute();
     }
+    if (navToken !== activeNavigationToken) return;
+    syncRouteKey();
     syncRouteKey();
     const mainEl = document.querySelector?.('main') || document.getElementById?.('main');
     mainEl?.focus?.({ preventScroll: true });

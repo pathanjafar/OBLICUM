@@ -2,9 +2,10 @@ importScripts('vendor/sql-js/worker.sql-asm.js');
 
 // SQLite's prepared-statement iterator handles comments, quoted semicolons and
 // triggers. Run each statement once on the same connection, including rollbacks.
-self.onmessage=async ({data:{seed,source}})=>{
-  let db,statements,line=1,endLine=1,count=0,previous={};
+self.onmessage=async ({data:{seed,source,explain=false,quiet=false}})=>{
+  let db,statements,line=1,endLine=1,count=0,previous={},lastSelect='';
   function record(caption,values){
+    if(quiet)return;
     if(count>=300){if(count++===300)postMessage({trace:{frames:[],truncated:true}});return;}
     count++;
     const before=Object.fromEntries(Object.entries(previous).filter(([k,v])=>values[k]!==v));
@@ -37,6 +38,7 @@ self.onmessage=async ({data:{seed,source}})=>{
       endLine=line+sql.trim().split(/\r\n|\r|\n/).length-1;
       offset=prefix+sql.length;
       const names=stmt.getColumnNames(),rows=[];
+      if(/^\s*(WITH|SELECT)\b/i.test(sql))lastSelect=sql.trim().replace(/;\s*$/,'');
       while(stmt.step()){
         const row=stmt.get();rows.push(row);
         if(count<=300)record('Produced row '+rows.length,{...state,'Result columns':JSON.stringify(names),'Current row':JSON.stringify(row).slice(0,360)});
@@ -48,9 +50,18 @@ self.onmessage=async ({data:{seed,source}})=>{
         record(names.length?'Statement finished · '+rows.length+' rows returned':'Statement executed',state);
       }
     }
-    postMessage({result,lines:columns.length?[columns.join(' | ')]:[]});
+    const reply={result,lines:columns.length?[columns.join(' | ')]:[]};
+    // EXPLAIN QUERY PLAN for the last SELECT, plus an estimate of rows SQLite examined.
+    if(explain&&lastSelect){
+      const plan=(db.exec('EXPLAIN QUERY PLAN '+lastSelect)[0]?.values||[]).map(row=>String(row[row.length-1]));
+      const table=(plan.join(' ').match(/\b(?:SCAN|SEARCH)\s+(\w+)/)||[])[1];
+      const total=table?Number(db.exec('SELECT count(*) FROM "'+table.replaceAll('"','""')+'"')[0]?.values?.[0]?.[0]??0):0;
+      reply.plan=plan;
+      reply.rowsExamined=plan.some(p=>/^SCAN\b/.test(p))?total:result.length;
+    }
+    postMessage(reply);
   }catch(error){
     record('SQLite error: '+error.message,previous);
     postMessage({error:error.message});
-  }finally{statements?.free();db?.close();}
+  }finally{statements?.free?.();db?.close();}
 };

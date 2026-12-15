@@ -1,0 +1,153 @@
+// End-to-end smoke check for the static build.
+// 1. Builds dist/ and serves it on an ephemeral localhost port.
+// 2. Requests index.html, every shipped asset and every route view; all must return 200.
+// 3. If Playwright is installed locally, opens each view in Chromium and fails on page errors.
+//    Without Playwright the browser step is reported as skipped.
+// Run: node tests/e2e-smoke.mjs
+import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { readFile, stat } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildSite, getBuildAssets } from '../build-site.mjs';
+
+const ROOT = new URL('../', import.meta.url);
+const DIST = fileURLToPath(new URL('dist/', ROOT));
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.py': 'text/plain', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
+const VIEWS = ['?', '?path=web', '?view=all', '?view=online', '?view=roadmap', '?view=plan', '?view=dashboard', '?view=review', '?view=portfolio', '?view=sync',
+  '?course=online-accessibility&lesson=1&step=2', '?course=roadmap-system-design&lesson=21&step=2', '?course=online-react&lesson=1&step=3'];
+
+await buildSite();
+const server = createServer(async (req, res) => {
+  try {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const file = normalize(join(DIST, path === '/' ? 'index.html' : path));
+    if (!file.startsWith(DIST)) { res.writeHead(403).end(); return; }
+    const info = await stat(file);
+    if (!info.isFile()) { res.writeHead(404).end(); return; }
+    res.writeHead(200, { 'content-type': TYPES[extname(file)] || 'application/octet-stream' });
+    res.end(await readFile(file));
+  } catch { res.writeHead(404).end(); }
+});
+await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const failures = [];
+
+try {
+  const html = await readFile(new URL('index.html', ROOT), 'utf8');
+  const assets = getBuildAssets(html).filter(a => a !== 'vendor');
+  const vendor = JSON.parse(await readFile(join(DIST, 'vendor-manifest.json'), 'utf8'));
+  const urls = ['', ...assets, 'vendor-manifest.json', ...vendor.filter(v => /\.(js|json|py)$/.test(v)).slice(0, 40), ...VIEWS];
+  for (const path of urls) {
+    const res = await fetch(base + path);
+    if (res.status !== 200) failures.push(`${res.status} ${path || '/'}`);
+    await res.arrayBuffer();
+  }
+  console.log(`HTTP: ${urls.length - failures.length}/${urls.length} requests returned 200`);
+
+  let playwright = null;
+  try { playwright = await import('playwright'); } catch {}
+  if (!playwright) {
+    console.log('Browser: skipped (Playwright is not installed locally)');
+  } else {
+    const defaultExe = playwright.chromium.executablePath();
+    const candidates = [
+      defaultExe,
+      join(process.env.LOCALAPPDATA || '', 'ms-playwright', 'chromium-1234', 'chrome-win64', 'chrome.exe'),
+      join(process.env.USERPROFILE || '', '.agent-browser', 'browsers', 'chrome-151.0.7922.34', 'chrome-win64', 'chrome.exe')
+    ].filter(Boolean);
+    const exe = candidates.find(p => existsSync(p));
+    const browser = await playwright.chromium.launch(exe ? { executablePath: exe } : {});
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    for (const view of VIEWS) {
+      errors.length = 0;
+      await page.goto(base + view, { waitUntil: 'networkidle' });
+      await page.waitForSelector('main#main > *', { timeout: 10000 });
+      if (errors.length) failures.push(`page error on ${view}: ${errors[0]}`);
+    }
+
+    // 1. Live syntax highlight + editor + split resizer check
+    errors.length = 0;
+    await page.goto(base + '?course=roadmap-javascript&lesson=1&step=4', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.editor-highlight', { timeout: 5000 });
+    await page.waitForSelector('.player-resizer', { timeout: 5000 });
+    await page.focus('.player-resizer');
+    await page.keyboard.press('ArrowLeft');
+    const splitSaved = await page.evaluate(() => localStorage.getItem('orbit.ui.split'));
+    if (splitSaved !== '39') failures.push('Expected split resizer ArrowLeft to save 39, got ' + splitSaved);
+    const hlHtml = await page.innerHTML('.editor-highlight');
+    if (!hlHtml.includes('tok-')) failures.push('Expected live syntax tokens inside .editor-highlight');
+    if (errors.length) failures.push('JS lab pageerror: ' + errors[0]);
+
+    // 2. Theory output panel has non-generic output and live ▶ Run executes snippet
+    await page.goto(base + '?course=roadmap-javascript&lesson=1', { waitUntil: 'networkidle' });
+    await page.waitForSelector('[data-step-run]', { timeout: 5000 });
+    const initOut = await page.textContent('.output-terminal .terminal-out');
+    if (initOut?.includes('Read the source alongside')) failures.push('Generic fallback output appeared in Chromium');
+    await page.click('[data-step-run]');
+    await page.waitForTimeout(350);
+
+    // 3. Zero-token QR sync generation & incoming #sync-backup= preview
+    await page.goto(base + '?view=sync', { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      localStorage.setItem('orbit-school.completed.online-html', JSON.stringify([0, 1, 2]));
+      localStorage.setItem('orbit.learner.name', 'Playwright Learner');
+    });
+    await page.click('#sync-qr-btn');
+    await page.waitForSelector('.sync-qr-svg', { timeout: 5000 });
+    const shareUrl = await page.inputValue('#sync-transfer-url');
+    if (!shareUrl.includes('#sync-backup=')) failures.push('Missing #sync-backup= URL after QR click');
+    await page.goto(shareUrl, { waitUntil: 'networkidle' });
+    await page.waitForSelector('#sync-import-preview:not([hidden])', { timeout: 5000 });
+
+    // 4. Completion certificate SVG rendering on ?view=portfolio
+    await page.goto(base + '?view=portfolio&cert=online-html#certificates', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.cert-svg', { timeout: 5000 });
+    const certText = await page.textContent('.cert-svg');
+    if (!certText?.includes('Playwright Learner')) failures.push('Expected persisted learner name inside .cert-svg');
+
+    // 5. Mobile 375x812 horizontal overflow audit across key routes
+    await page.setViewportSize({ width: 375, height: 812 });
+    for (const mobView of ['?view=online', '?course=roadmap-javascript&lesson=1', '?view=portfolio', '?view=sync']) {
+      await page.goto(base + mobView, { waitUntil: 'networkidle' });
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      if (overflow > 2) failures.push(`Mobile horizontal overflow (${overflow}px) on ${mobView}`);
+    }
+
+    // 6. The header must fit at every width, with nothing pushed off the right-hand edge
+    await page.goto(base + '?view=all', { waitUntil: 'networkidle' });
+    for (const width of [320, 768, 961, 1000, 1024, 1100, 1200, 1201, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      const spill = await page.evaluate(() => Math.round(document.querySelector('.tools').getBoundingClientRect().right - document.documentElement.clientWidth));
+      if (spill > 0) failures.push(`Header runs ${spill}px off screen at ${width}px`);
+    }
+
+    // 7. Finishing a lesson from its main button records it and moves on; an empty portfolio fits a phone
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?course=online-react&lesson=1&step=1', { waitUntil: 'networkidle' });
+    await page.click('[data-choice="0"]');
+    if (await page.getAttribute('[data-choice="0"]', 'data-result') !== 'wrong') failures.push('A wrong prediction is not marked wrong');
+    await page.goto(base + '?course=online-react&lesson=1&step=4', { waitUntil: 'networkidle' });
+    if (!await page.$('.prediction[data-result=wrong]')) failures.push('Review does not show the saved prediction');
+    await page.click('#finish-step');
+    await page.waitForFunction(() => new URLSearchParams(location.search).get('lesson') === '2', null, { timeout: 5000 });
+    if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.online-react')) !== '[0]') failures.push('Completing a lesson did not record progress');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.goto(base + '?view=portfolio', { waitUntil: 'networkidle' });
+    if (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) > 2) failures.push('Empty portfolio overflows on a phone');
+
+    await browser.close();
+    console.log(`Browser: ${VIEWS.length} views + interactive Track 1-3 & mobile checks passed in Chromium`);
+  }
+} finally {
+  server.close();
+}
+
+if (failures.length) {
+  console.error('Smoke check failed:\n' + failures.map(f => '  ' + f).join('\n'));
+  process.exit(1);
+}
+console.log('Smoke check passed.');

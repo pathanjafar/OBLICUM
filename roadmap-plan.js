@@ -44,7 +44,9 @@ const leadTrackerPhases = [
   }
 ];
 
-function renderRoadmapPlan(){
+function renderRoadmapPlan(options={}){
+  const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
+  if(signal?.aborted)return;
   document.title='Your learning plan · Orbit School';
   const selected=params.get('goal')||reviewDraft('orbit.plan.goal');
   const goal=activePlan(selected)?selected:'web';
@@ -52,8 +54,8 @@ function renderRoadmapPlan(){
   const key='orbit.roadmap.project.v1';
   const finished=readSet(key);
   main.innerHTML=`<div class="catalog roadmap-home"><div class="trail">${backLink('Full-stack roadmap','?view=roadmap')}</div>
-    ${learningPlanMarkup(goal)}
-    <h2 id="project">Build a lead tracker</h2><p class="lead">Each milestone adds a working feature to the same application. Keep the project and your evidence as you work through the roadmap.</p>
+    ${typeof resumeBannerMarkup==='function'?resumeBannerMarkup():''}${learningPlanMarkup(goal)}
+    <h2 id="project">Build a lead tracker</h2><p class="lead">Each milestone adds a working feature to the same application. Keep the project and your evidence as you work through the roadmap.</p><p class="actions"><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=dashboard">Dashboard</a></p>
     <details class="road-track"><summary><strong>Study routine and tools</strong></summary><div class="plan-body">
     <p>Read the lesson, type the example, predict one change, then run it. Compare the result with your prediction. Move on when you can explain the result without the notes.</p>
     <ul><li>Open HTML and CSS examples in a browser. Use the lesson console for JavaScript exercises.</li>
@@ -65,14 +67,22 @@ function renderRoadmapPlan(){
       const c=roadmapTracks.find(item=>item.roadmap.slug===track);
       const n=c.roadmap.topics.findIndex(t=>t.title===title);
       return `<li><a href="?view=roadmap&amp;course=${c.slug}&amp;lesson=${n+1}">${escapeHtml(title)}</a></li>`;
-    }).join('')}</ul><h3>Build</h3><p>${p.build}</p><h3>Acceptance check</h3><p>${p.check}</p><h3>Deliverable</h3><p>${p.artifact}</p>
+    }).join('')}</ul><h3>Build</h3><p>${p.build}</p><h3>Acceptance check</h3><p>${p.check}</p>${typeof renderCapstoneWorkspace==='function'?renderCapstoneWorkspace(i):''}<h3>Deliverable</h3><p>${p.artifact}</p>
     <label class="note-title" for="phase-${i}">Evidence or project link</label><textarea id="phase-${i}" rows="2"></textarea>
     <label><input type="checkbox" data-phase="${i}" ${finished.has(i)?'checked':''}> I verified this milestone</label></section></details>`).join('')}</div>`;
-  function count(){document.querySelector('#phase-count').textContent=finished.size+' of '+leadTrackerPhases.length+' milestones verified';}
+  function count(){const el=document.querySelector('#phase-count');if(el)el.textContent=finished.size+' of '+leadTrackerPhases.length+' milestones verified';}
   count();
   main.querySelectorAll('[data-phase]').forEach(box=>{
     const n=Number(box.dataset.phase);
-    bindDraft(document.querySelector('#phase-'+n),key+'.evidence.'+n);
-    box.onchange=()=>{if(box.checked)finished.add(n);else finished.delete(n);persist(key,finished);count();};
+    bindDraft(document.querySelector('#phase-'+n),key+'.evidence.'+n,{signal});
+    box.onchange=()=>{if(signal?.aborted)return;if(box.checked)finished.add(n);else finished.delete(n);persist(key,finished);count();};
+    // Passing every automated check verifies the milestone and records the evidence.
+    const workspace=main.querySelector('[data-capstone="'+n+'"]');
+    if(workspace&&typeof bindCapstoneWorkspace==='function')bindCapstoneWorkspace(workspace,n,{signal,onResult:passed=>{
+      if(signal?.aborted||!passed)return;
+      const evidence=document.querySelector('#phase-'+n);
+      if(evidence&&!evidence.value.trim()){evidence.value='Automated acceptance checks passed on '+new Date().toISOString().slice(0,10)+'.';evidence.dispatchEvent(new Event('input',{bubbles:true}));}
+      if(!box.checked){box.checked=true;box.onchange();}
+    }});
   });
 }

@@ -46,7 +46,7 @@ workedStory(['Caching'], {
   notes:['The database and cache both say Ana. A cache hit lets the reader skip a database query.',
     'Both writes update the database to Mia. Only the first path removes the older copy from the cache.',
     'The first reader misses the cache and reloads Mia. The second reader hits the old copy and sees Ana until it expires or is replaced.'],
-  lanes:[['Database: Ana · Cache: Ana','Database: Mia · Cache: empty','Reader sees Mia'],['Database: Ana · Cache: Ana','Database: Mia · Cache: Ana','Reader sees Ana']]
+  lanes:[['Database: Ana, cache: Ana','Database: Mia, cache: empty','Reader sees Mia'],['Database: Ana, cache: Ana','Database: Mia, cache: Ana','Reader sees Ana']]
 });
 workedStory(['How the web works'], {
   title:'Follow a browser request',labels:['Known host, missing page','Unknown host'],phases:['Look up the name','Attempt the request','Read the outcome'],
@@ -60,7 +60,7 @@ workedStory(['Lists and keys','Preserve identity when sorting a list'],{
   notes:['Type “revise” in the Vue row while it is first. Both lists store that draft in the first row component.',
     'Sorting puts React first. React now matches each new row to an existing component using its key.',
     'With the course ID, the edited component moves with Vue. With position keys, the component at position zero keeps the draft and now displays React.'],
-  lanes:[['Vue: revise · React: empty','Vue key moves to row 2','Vue: revise'],['Vue: revise · React: empty','Key 0 stays in row 1','React: revise']]
+  lanes:[['Vue: revise, React: empty','Vue key moves to row 2','Vue: revise'],['Vue: revise, React: empty','Key 0 stays in row 1','React: revise']]
 });
 workedStory(['Rate limiting'],{
   title:'Spend a three-request allowance',labels:['Third request','Fourth request'],phases:['Available tokens','Apply the rule','Send the response'],
@@ -69,12 +69,76 @@ workedStory(['Rate limiting'],{
     'The third request proceeds. The fourth finds no token and must wait for a refill or receive a rate-limit response.'],
   lanes:[['Before request 3: one token','Take the last token','Request 3 admitted'],['Before request 4: zero tokens','No token available','Request 4 limited']]
 });
+// Small tables for the SQL walkthroughs. Every walkthrough uses the same rows: HTML has two enrollments, CSS has none.
+const storyTable=(name,columns,...rows)=>({name,columns,rows});
+const coursesTable=storyTable('courses',['id','name'],[1,'HTML'],[2,'CSS']);
+const enrollmentsTable=storyTable('enrollments',['id','course_id'],[1,1],[2,1]);
+const leftJoinedRows=storyTable('joined rows',['name','e.id'],['HTML',1],['HTML',2],['CSS',null]);
 workedStory(['JOINs','Keep empty groups in a report'],{
-  title:'Report enrollments for an empty course',labels:['Inner join','Left join'],phases:['Read the same tables','Match course IDs','Inspect the report'],
+  title:'Report enrollments for an empty course',labels:['Inner join','Left join'],phases:['Read the same tables','Match course IDs','Count per course'],
   notes:['The courses table contains CSS. The enrollments table has no row for CSS.',
     'Both joins look for a matching enrollment. The left join preserves the course by producing a row with NULL on the right.',
-    'The inner join has no CSS group to report. In the left join group, COUNT(enrollment_id) is zero because the ID is NULL. COUNT(*) would count the placeholder row.'],
-  lanes:[['Course: CSS · Enrollments: none','No matching pair','CSS absent'],['Course: CSS · Enrollments: none','CSS pairs with NULL','CSS: 0 learners']]
+    'The inner join has no CSS group to report. In the left join group, COUNT(e.id) is zero because the ID is NULL. COUNT(*) would count the placeholder row.'],
+  lanes:[['CSS has no enrollments','No matching pair for CSS','CSS is missing'],['CSS has no enrollments','CSS pairs with NULL','CSS has 0 learners']],
+  tables:[
+    [[coursesTable,enrollmentsTable],[storyTable('joined rows',['name','e.id'],['HTML',1],['HTML',2])],[storyTable('result',['name','learners'],['HTML',2])]],
+    [[coursesTable,enrollmentsTable],[leftJoinedRows],[storyTable('result',['name','learners'],['HTML',2],['CSS',0])]]
+  ]
+});
+workedStory(['Combine tables with a JOIN'],{
+  title:'What happens to a course with no match?',labels:['Inner join','Left join'],phases:['Read the same tables','Match course IDs','Return the rows'],
+  notes:['Each enrollment points to a course through course_id. No enrollment points to CSS.',
+    'HTML matches two enrollments, so it appears twice. CSS matches nothing.',
+    'An inner join returns only matched pairs. A left join also keeps CSS and fills the missing enrollment with NULL.'],
+  lanes:[['CSS has no enrollments','Keep matched pairs only','CSS is missing'],['CSS has no enrollments','Keep every course','CSS stays, with NULL']],
+  tables:[
+    [[coursesTable,enrollmentsTable],,[storyTable('result',['name','e.id'],['HTML',1],['HTML',2])]],
+    [[coursesTable,enrollmentsTable],,[{...leftJoinedRows,name:'result'}]]
+  ]
+});
+workedStory(['Summarise rows with GROUP BY'],{
+  title:'Count a course nobody has joined',labels:['COUNT(e.id)','COUNT(*)'],phases:['Start from joined rows','Count each group','Read the report'],
+  notes:['A left join has already kept CSS by giving it one row with a NULL enrollment.',
+    'Both queries make one group per course. COUNT(e.id) skips NULL values. COUNT(*) counts rows, whatever they contain.',
+    'Only COUNT(e.id) reports zero learners for CSS.'],
+  lanes:[['CSS has one row, with NULL','Skip the NULL','CSS has 0 learners'],['CSS has one row, with NULL','Count the row itself','CSS wrongly shows 1']],
+  tables:[
+    [[leftJoinedRows],,[storyTable('result',['name','learners'],['HTML',2],['CSS',0])]],
+    [[leftJoinedRows],,[storyTable('result',['name','learners'],['HTML',2],['CSS',1])]]
+  ]
+});
+workedStory(['Filter rows with WHERE'],{
+  title:'Keep only names that contain S',labels:['With WHERE','Without WHERE'],phases:['Read the same table','Test each row','Return the rows'],
+  notes:['Both queries read the same three courses.',
+    "WHERE name LIKE '%S%' runs once for each row. Without WHERE there is no test, so every row passes.",
+    'A row that fails the test never reaches the result. The table itself does not change.'],
+  lanes:[['Three courses','HTML fails the test','Two rows'],['Three courses','Nothing is tested','Three rows']],
+  tables:[
+    [[storyTable('courses',['id','name'],[1,'HTML'],[2,'CSS'],[3,'SQL'])],,[storyTable('result',['id','name'],[2,'CSS'],[3,'SQL'])]],
+    [[storyTable('courses',['id','name'],[1,'HTML'],[2,'CSS'],[3,'SQL'])],,[storyTable('result',['id','name'],[1,'HTML'],[2,'CSS'],[3,'SQL'])]]
+  ]
+});
+workedStory(['INSERT, UPDATE and DELETE'],{
+  title:'Forget WHERE in an UPDATE',labels:['With WHERE id = 2','Without WHERE'],phases:['Start with the same table','Choose the rows','Write the new name'],
+  notes:["Both statements run UPDATE courses SET name = 'Studio'.",
+    'WHERE limits the update to matching rows. Without it, every row qualifies.',
+    'The database reports success both times. Only the row count tells you that one statement changed too much.'],
+  lanes:[['Two courses','Only row 2 matches','One row changed'],['Two courses','Every row matches','Both names overwritten']],
+  tables:[
+    [[coursesTable],,[storyTable('courses',['id','name'],[1,'HTML'],[2,'Studio'])]],
+    [[coursesTable],,[storyTable('courses',['id','name'],[1,'Studio'],[2,'Studio'])]]
+  ]
+});
+workedStory(['GROUP BY and aggregates'],{
+  title:'Filter before or after grouping',labels:['HAVING COUNT(*) >= 2','WHERE active'],phases:['Start with the same rows','Filter and group','Read the counts'],
+  notes:['Course 1 has two enrollments, one of them inactive. Course 2 has one.',
+    'HAVING runs after the groups exist, so it can test their size. WHERE runs first, so inactive rows never join a group.',
+    'The first query drops a whole group. The second keeps both groups, with a smaller count for course 1.'],
+  lanes:[['Three enrollments','Group, then drop small groups','Only course 1'],['Three enrollments','Drop inactive rows, then group','Both courses, one each']],
+  tables:[
+    [[storyTable('enrollments',['course_id','active'],[1,'yes'],[1,'no'],[2,'yes'])],,[storyTable('result',['course','count'],[1,2])]],
+    [[storyTable('enrollments',['course_id','active'],[1,'yes'],[1,'no'],[2,'yes'])],,[storyTable('result',['course','count'],[1,1],[2,1])]]
+  ]
 });
 
 workedStory(['Variables: let and const'],{
@@ -124,14 +188,14 @@ workedStory(['Document structure'],{
   notes:['The root element declares the document’s language. The browser can pass that metadata to assistive technology.',
     'A heading inside the body supplies both heading semantics and the visible words. The language attribute itself does not translate those words.',
     'Both pages have a heading. A screen reader with appropriate voices can use the declared language when pronouncing each one.'],
-  lanes:[['<html lang="en">','<body><h1>Hello</h1></body>','Heading: Hello · language: English'],['<html lang="hi">','<body><h1>नमस्ते</h1></body>','Heading: नमस्ते · language: Hindi']]
+  lanes:[['<html lang="en">','<body><h1>Hello</h1></body>','Heading: Hello, language: English'],['<html lang="hi">','<body><h1>नमस्ते</h1></body>','Heading: नमस्ते, language: Hindi']]
 });
 workedStory(['Client–server and the request path'],{
   title:'Get the same course twice',labels:['Cold cache','Warm cache'],phases:['Send the request','Find the record','Reply to the client'],
   notes:['Both clients ask for course 7. The handler has to supply the same representation whichever path it follows.',
     'On a miss the handler reads the database and can save a copy. On a valid hit it can read the saved representation directly.',
     'The response body can be identical even though the first request visited the database and the second skipped that work.'],
-  lanes:[['GET /courses/7','Cache → miss → database','200 · title: CSS'],['GET /courses/7','Cache → hit','200 · title: CSS']]
+  lanes:[['GET /courses/7','Cache → miss → database','200, title: CSS'],['GET /courses/7','Cache → hit','200, title: CSS']]
 });
 workedStory(['Clean code'],{
   title:'Review an invoice calculation',labels:['Unclear names','Names tied to the task'],phases:['Read the call','Inspect the calculation','Check the invoice'],
@@ -156,7 +220,7 @@ function inferCourseSourceFile(course, unit) {
   if (typeof sourceFile === 'function') return sourceFile(course, unit);
   if (unit?.live || unit?.lab || course?.slug === 'modern-web-development') return 'example.html';
   if (course?.slug?.includes('postgresql')) return 'workshop.sql';
-  if (course?.slug?.includes('angular') || course?.slug === 'typescript') return 'example.ts';
+  if (course?.slug?.includes('angular') || course?.slug?.includes('typescript')) return 'example.ts';
   if (course?.slug === 'vue') return 'CourseView.vue';
   if (course?.slug === 'svelte') return 'CourseView.svelte';
   if (course?.slug?.includes('react') || course?.slug === 'solidjs') return 'CourseView.jsx';
@@ -527,8 +591,7 @@ function teachingStep(course, unit, index, steps) {
   return {
     kind:'Theory',heading:'The idea',body:'',definition,context,
     contextTitle:context===part('why')?'Why it matters':'How it works',
-    story:story || (cases && {title:'Compare two worked examples',labels:['First example','Changed condition'],
-      phases:['Starting condition','What happens','Observable result'],lanes:cases}),
+    story:story || (cases && {title:'What changes the result',phases:['Start','What happens','Result'],lanes:cases}),
     animation:!cases&&!story?steps[1].animation:undefined,
     materials:[],
     exampleLab:lab?{...lab,starter:lab.solution}:null,
@@ -551,6 +614,7 @@ function workedSource(theory) {
   else if(['angular','vue','svelte','solid','lit','framework'].includes(lang)&&source&&typeof frameworkLabMarkup==='function') example=`<details class="worked-source"><summary>Run the worked ${escapeHtml(lang)} example</summary>${frameworkLabMarkup({framework:lang,language:lang,starter:source.text,task:'Edit and run this worked example inside the simulated micro-runtime.'})}</details>`;
   else if(lang==='json'&&source&&isTsconfigJson(source.text)) example=`<details class="worked-source"><summary>Inspect tsconfig.json compiler flags</summary>${tsconfigCheckerMarkup(source.text)}</details>`;
   else if(lang==='sql'&&source) example=`<details class="worked-source"><summary>Run the worked SQLite example</summary>${sqlPlaygroundMarkup(source.text)}</details>`;
+  else if(lang==='node'&&source&&typeof nodeLabMarkup==='function') example=`<details class="worked-source"><summary>Run the worked Node.js example</summary>${nodeLabMarkup({language:'Node.js',title:'Worked Node.js example',task:'Edit and run this worked example inside the simulated Node.js sandbox.',starter:source.text,solution:source.text,cases:[],httpInteractive:/express|createServer/.test(source.text)})}</details>`;
   else if(lang==='html'&&source) example=`<details class="worked-source"><summary>Edit and run the browser example</summary>${editor()}</details>`;
   else if(lang==='js'&&source) example=`<details class="worked-source"><summary>Edit and run the JavaScript example</summary>${jsPlaygroundMarkup(source.text)}</details>`;
   else if(source) example=`<details class="worked-source"><summary>Read the worked code</summary>${roadmapMaterials([source])}</details>`;
@@ -558,54 +622,72 @@ function workedSource(theory) {
   return example;
 }
 
+function storyTableMarkup(table, other) {
+  const seen=new Set((other?.rows||[]).map(row=>JSON.stringify(row)));
+  const cell=value=>value===null?'<td class="is-null">NULL</td>':`<td>${escapeHtml(String(value))}</td>`;
+  return `<table class="flow-table"><caption>${escapeHtml(table.name)}</caption><thead><tr>${table.columns.map(name=>`<th scope="col">${escapeHtml(name)}</th>`).join('')}</tr></thead>
+    <tbody>${table.rows.map(row=>`<tr${other&&!seen.has(JSON.stringify(row))?' class="differs"':''}>${row.map(cell).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function storyFigureMarkup(story, lane, phase) {
+  const value=story.values?.[lane]?.[phase]?.[0];
+  if(!story.figure||value===undefined)return '';
+  if(story.figure==='grid')return `<div class="flow-cards" style="--columns:${lane===0?3:2}">${Array.from({length:value},(_,n)=>`<span>Card ${n+1}</span>`).join('')}</div>`;
+  return `<b class="flow-value">${story.figure==='seats'?'On screen':'Pending count'}: ${value}</b>`;
+}
+
+// The walkthrough is a diagram: one column per stage, one row per case.
+// While both cases are still identical they share one box, so the fork marks where they part.
 function workedExampleMarkup(story) {
-  return `<section class="worked-demo" aria-labelledby="worked-title"><header><span>Practical walkthrough</span><h3 id="worked-title">${escapeHtml(story.title)}</h3></header>
-    <div class="worked-phases" aria-label="Walkthrough stages">${story.phases.map((p,i)=>`<button type="button" data-phase-index="${i}">${escapeHtml(p)}</button>`).join('')}</div>
-    <div class="worked-lanes">${story.labels.map((label,i)=>`<section class="worked-lane"><h4>${escapeHtml(label)}</h4><div class="worked-figure"></div><ol>${story.lanes[i].map((line,n)=>`<li><small>${escapeHtml(story.phases[n])}</small><span>${escapeHtml(line)}</span></li>`).join('')}</ol></section>`).join('')}</div>
-    <p class="worked-caption" aria-live="polite"></p><div class="worked-controls"><button class="primary" data-work-play>Play walkthrough</button><button data-work-back>Previous</button><button data-work-next>Next</button></div></section>`;
+  const count=story.phases.length,last=count-1;
+  const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const cellMarkup=(lane,phase,shared)=>{
+    const tables=story.tables?.[lane]?.[phase]||[],others=shared?[]:story.tables?.[1-lane]?.[phase]||[];
+    const name=shared?'Both cases':story.labels?.[lane]||(lane?'Second case':'First case');
+    return `<div class="flow-cell${shared?' is-shared':''}${phase===last?' is-result':''}" data-cell-phase="${phase}" style="--p:${phase+1};--l:${lane+1}"><p><span class="visually-hidden">${escapeHtml(name)}: </span>${escapeHtml(story.lanes[lane][phase])}</p>${
+      tables.length?`<div class="flow-tables">${tables.map((table,i)=>storyTableMarkup(table,others[i])).join('')}</div>`:''}${storyFigureMarkup(story,lane,phase)}</div>`;
+  };
+  return `<section class="worked-demo" aria-labelledby="worked-title"><header><h3 id="worked-title">${escapeHtml(story.title)}</h3><button type="button" class="secondary" data-work-play>Play walkthrough</button></header>
+    <div class="worked-flow${story.labels?' has-labels':''}" style="--count:${count}">${(story.labels||[]).map((label,i)=>`<strong class="flow-label" aria-hidden="true" style="--l:${i+1}">${escapeHtml(label)}</strong>`).join('')}${
+      story.phases.map((phase,p)=>{
+        const shared=story.lanes[0][p]===story.lanes[1][p]&&same(story.tables?.[0]?.[p],story.tables?.[1]?.[p])&&storyFigureMarkup(story,0,p)===storyFigureMarkup(story,1,p);
+        return `<button type="button" class="flow-phase" data-phase-index="${p}" style="--p:${p+1}">${p+1}. ${escapeHtml(phase)}</button>${shared?cellMarkup(0,p,true):cellMarkup(0,p)+cellMarkup(1,p)}`;
+      }).join('')}</div>
+    <p class="worked-caption" aria-live="polite"></p></section>`;
 }
 
 function bindWorkedExample(story, options={}) {
   const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
   if(signal?.aborted)return;
   const panel=document.querySelector('.worked-demo');
-  const phases=[...panel.querySelectorAll('[data-phase-index]')],lanes=[...panel.querySelectorAll('.worked-lane')];
+  const phases=[...panel.querySelectorAll('[data-phase-index]')],cells=[...panel.querySelectorAll('[data-cell-phase]')];
   const caption=panel.querySelector('.worked-caption'),play=panel.querySelector('[data-work-play]');
-  const back=panel.querySelector('[data-work-back]'),next=panel.querySelector('[data-work-next]');
+  const last=phases.length-1;
   let phase=0,timer=null;
   function stop(){clearTimeout(timer);timer=null;}
   function draw(){
+    const playing=timer!==null;
     phases.forEach((node,i)=>node.setAttribute('aria-current',i===phase?'step':'false'));
-    lanes.forEach((lane,i)=>{
-      lane.querySelectorAll('li').forEach((node,n)=>{node.hidden=n>phase;node.classList.toggle('current',n===phase);});
-      const figure=lane.querySelector('.worked-figure');
-      if(story.figure==='grid'){
-        const columns=i===0?3:2;
-        figure.style.setProperty('--columns',columns);
-        figure.className='worked-figure worked-grid';
-        figure.innerHTML=Array.from({length:story.values[i][phase][0]},(_,n)=>`<span>Card ${n+1}</span>`).join('');
-      }else if(story.figure){
-        figure.className='worked-figure worked-counter';
-        figure.textContent=(story.figure==='seats'?'Seats on screen: ':'Pending count: ')+story.values[i][phase][0];
-      }else figure.hidden=true;
+    cells.forEach(cell=>{
+      const own=Number(cell.dataset.cellPhase);
+      cell.classList.toggle('is-current',own===phase);
+      cell.classList.toggle('is-ahead',playing&&own>phase);
     });
     caption.textContent=story.notes?.[phase] || '';
-    back.disabled=phase===0;next.disabled=phase===phases.length-1;
-    play.textContent=timer!==null?'Pause':next.disabled?'Replay':'Play walkthrough';
+    play.textContent=playing?'Pause':phase===last?'Play again':'Play walkthrough';
   }
-  function go(n){stop();phase=n;draw();}
   function advance(){
     if(signal?.aborted){stop();return;}
+    const note=story.notes?.[phase];
     timer=setTimeout(()=>{
       if(signal?.aborted){stop();return;}
       phase++;
-      if(phase<phases.length-1)advance();else stop();
+      if(phase<last)advance();else stop();
       draw();
-    },Math.max(3500,(story.notes?.[phase]||story.lanes.map(lane=>lane[phase]).join(' ')).split(/\s+/).length*290));
+    },note?Math.max(3500,note.split(/\s+/).length*290):1600);
   }
-  phases.forEach((button,i)=>button.onclick=()=>go(i));
-  back.onclick=()=>go(phase-1);next.onclick=()=>go(phase+1);
-  play.onclick=()=>{if(timer!==null)stop();else{if(phase===phases.length-1)phase=0;advance();}draw();};
+  phases.forEach((button,i)=>button.onclick=()=>{stop();phase=i;draw();});
+  play.onclick=()=>{if(timer!==null)stop();else{if(phase===last)phase=0;advance();}draw();};
   document.addEventListener('visibilitychange',()=>{if(!signal?.aborted&&document.hidden){stop();draw();}},signal?{signal}:undefined);
   window.addEventListener('pagehide',stop,signal?{once:true,signal}:{once:true});
   signal?.addEventListener('abort',stop,{once:true});

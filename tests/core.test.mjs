@@ -302,7 +302,7 @@ test('loadReactScriptSources fetches vendor/react texts into cached Promise and 
   assert.equal(retryFetches.length, 4, 'cache must clear after rejection so retries fetch again');
 });
 
-test('bindTypedPlayground sets sandbox="allow-scripts", embeds reactSources for JSX, and aborts message listener via AbortSignal', async () => {
+test('bindTypedPlayground sets sandbox="allow-scripts allow-forms", embeds reactSources for JSX, and aborts message listener via AbortSignal', async () => {
   const fetched = [];
   let parentCreateObjectUrlCalls = 0;
   class FakeWorker {
@@ -347,7 +347,7 @@ test('bindTypedPlayground sets sandbox="allow-scripts", embeds reactSources for 
 
   assert.equal(createdFrames.length, 1, 'running playground must create an iframe');
   const frame = createdFrames[0];
-  assert.equal(frame.getAttribute('sandbox'), 'allow-scripts', 'iframe must enforce sandbox="allow-scripts"');
+  assert.equal(frame.getAttribute('sandbox'), 'allow-scripts allow-forms', 'iframe must enforce sandbox="allow-scripts allow-forms"');
   assert.ok(frame.srcdoc.includes(EXPECTED_CSP), 'iframe srcdoc must include exact CSP');
   assert.ok(frame.srcdoc.includes('/* react-bundle:vendor/react/react.production.min.js */'));
   assert.ok(frame.srcdoc.includes('/* react-bundle:vendor/react/react-dom.production.min.js */'));
@@ -405,7 +405,7 @@ test('bindTypedPlayground sets sandbox="allow-scripts", embeds reactSources for 
   await tsRunBtn.onclick();
 
   assert.equal(tsCtx.createdFrames.length, 1);
-  assert.equal(tsCtx.createdFrames[0].getAttribute('sandbox'), 'allow-scripts');
+  assert.equal(tsCtx.createdFrames[0].getAttribute('sandbox'), 'allow-scripts allow-forms');
   assert.ok(tsCtx.createdFrames[0].srcdoc.includes(EXPECTED_CSP));
   assert.ok(!tsCtx.createdFrames[0].srcdoc.includes('vendor/react/'));
 });
@@ -1363,7 +1363,7 @@ test('router.js ensureScripts deduplicates script tags in sequential order and r
   const LAZY_CURRICULUM_SCRIPTS = run('LAZY_CURRICULUM_SCRIPTS');
 
   assert.equal(Array.isArray(LAZY_CURRICULUM_SCRIPTS), true);
-  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 22);
+  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 28);
   assert.equal(LAZY_CURRICULUM_SCRIPTS[0], 'roadmap-content.js');
   assert.equal(LAZY_CURRICULUM_SCRIPTS[LAZY_CURRICULUM_SCRIPTS.length - 1], 'player.js');
 
@@ -1469,7 +1469,7 @@ test('router.js nextRouteSignal and navigateTo abort previous route signals so k
   assert.equal(lessonSig1.aborted, false);
   assert.equal(mainEl.classList.contains('player-wrap'), true);
   assert.deepEqual({ ...focusCalls.at(-1) }, { preventScroll: true });
-  assert.equal(nav.querySelector('#online-link').getAttribute('aria-current'), 'page');
+  assert.equal(nav.querySelector('#catalog-link').getAttribute('aria-current'), 'page', 'a lesson stays under Courses');
   assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), null);
 
   await navigateTo('?course=modern-web-development&lesson=1&step=2');
@@ -1484,10 +1484,10 @@ test('router.js nextRouteSignal and navigateTo abort previous route signals so k
   await new Promise(resolve => setTimeout(resolve, 10));
   assert.match(stubs.location.search, /\bstep=3\b/);
 
-  // Transition back to ?path=web: player-wrap class and #online-link aria-current must clear
+  // Transition back to ?path=web: player-wrap class and #catalog-link aria-current must clear
   await navigateTo('?path=web');
   assert.equal(mainEl.classList.contains('player-wrap'), false);
-  assert.equal(nav.querySelector('#online-link').getAttribute('aria-current'), null);
+  assert.equal(nav.querySelector('#catalog-link').getAttribute('aria-current'), null);
   assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
   // Click interception: internal SPA link prevents default & navigates; #outline and external links do not
@@ -1620,21 +1620,21 @@ test('eager-only boot on ?path=web renders without lazy scripts and lazy-loads o
     }
   };
 
-  for (const file of ['catalog.js', 'lessons.js', 'workshops.js', 'web-topics.js', 'editor-ui.js', 'router.js', 'app.js']) {
+  for (const file of ['catalog.js', 'lessons.js', 'workshops.js', 'web-topics.js', 'online-courses.js', 'editor-ui.js', 'router.js', 'app.js']) {
     const code = readFileSync(new URL('../' + file, import.meta.url), 'utf8');
     vm.runInContext(code, ctx, { filename: file });
   }
 
   // Initial ?path=web boot must NOT append any lazy scripts
   assert.equal(appended.length, 0);
-  assert.equal(vm.runInContext('courses.length', ctx), 16);
-  assert.ok(mainEl.innerHTML.includes('I build for the web'));
+  assert.equal(vm.runInContext('courses.length', ctx), 21);
+  assert.ok(mainEl.innerHTML.includes('<h1>Web path</h1>'));
   assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
-  // Opening Search awaits ensureScripts(LAZY_CURRICULUM_SCRIPTS) and finds all 27 courses
+  // Opening Search awaits ensureScripts(LAZY_CURRICULUM_SCRIPTS) and finds all 32 courses
   await vm.runInContext('openFinder()', ctx);
   assert.deepEqual(appended, [...vm.runInContext('LAZY_CURRICULUM_SCRIPTS', ctx)]);
-  assert.equal(vm.runInContext('courses.length', ctx), 27);
+  assert.equal(vm.runInContext('courses.length', ctx), 32);
   findQuery.value = 'stacks';
   findQuery.oninput();
   assert.ok(findList.innerHTML.includes('Stacks'));
@@ -1661,13 +1661,7 @@ test('openFinder awaits ensureScripts and searches all 27 courses; worked exampl
   phases.append(btnP0, btnP1);
   const caption = dom.makeEl('p'); caption.className = 'worked-caption';
   const playBtn = dom.makeEl('button'); playBtn.setAttribute('data-work-play', '');
-  const backBtn = dom.makeEl('button'); backBtn.setAttribute('data-work-back', '');
-  const nextBtn = dom.makeEl('button'); nextBtn.setAttribute('data-work-next', '');
-  const lane = dom.makeEl('section'); lane.className = 'worked-lane';
-  const fig = dom.makeEl('div'); fig.className = 'worked-figure';
-  const ol = dom.makeEl('ol'); ol.append(dom.makeEl('li'), dom.makeEl('li'));
-  lane.append(fig, ol);
-  workedHost.append(phases, lane, caption, playBtn, backBtn, nextBtn);
+  workedHost.append(phases, caption, playBtn);
   dom.body.append(workedHost);
 
   const beforeVisCalls = env.docListenerCalls.filter(c => c.type === 'visibilitychange').length;
@@ -2008,7 +2002,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v1 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v2 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2016,13 +2010,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v1');
-  assert.ok(shellStore, 'install must create orbit-shell-v1');
+  const shellStore = stores.get('orbit-shell-v2');
+  assert.ok(shellStore, 'install must create orbit-shell-v2');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v1 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v2 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2035,7 +2029,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), false, 'outdated cache stale-temp-cache must be deleted');
-  assert.equal(stores.has('orbit-shell-v1'), true, 'orbit-shell-v1 must be kept');
+  assert.equal(stores.has('orbit-shell-v2'), true, 'orbit-shell-v2 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
 
@@ -3331,4 +3325,761 @@ test('renderSyncView() renders GitHub Gist sync controls, pushes/pulls with UI r
   assert.match(gistStatus.textContent, /disconnected|forgot|cleared/i);
 
   if (origInnerHtmlDesc) Object.defineProperty(mainEl, 'innerHTML', origInnerHtmlDesc);
+});
+
+// ---------------------------------------------------------------------------
+// Phase 4 Tasks 1–2: dashboard, card progress and SM-2-lite review queue
+// ---------------------------------------------------------------------------
+
+function memoryStorage(entries = {}) {
+  const store = new Map(Object.entries(entries));
+  return {
+    getItem: k => (store.has(String(k)) ? store.get(String(k)) : null),
+    setItem: (k, v) => { store.set(String(k), String(v)); },
+    removeItem: k => { store.delete(String(k)); },
+    key: i => [...store.keys()][i] ?? null,
+    get length() { return store.size; },
+    _dump: () => Object.fromEntries(store)
+  };
+}
+
+test('cardProgressMarkup renders exact counts and an accessible progress element', () => {
+  const { run, ctx } = loadCurriculumContext();
+  const slug = 'roadmap-foundations';
+  const total = run(`lessons[${JSON.stringify(slug)}].length`);
+  ctx.__store = memoryStorage({ ['orbit-school.completed.' + slug]: JSON.stringify([0, 1]) });
+  const html = run(`cardProgressMarkup(${JSON.stringify(slug)}, __store)`);
+  assert.ok(html.includes(`2 of ${total} completed`), html);
+  assert.ok(html.includes(`<progress value="2" max="${total}"`), html);
+  assert.match(html, /aria-label="2 of \d+ completed"/);
+  ctx.__empty = memoryStorage();
+  assert.ok(run(`cardProgressMarkup(${JSON.stringify(slug)}, __empty)`).includes('Not started'));
+  assert.equal(run('cardProgressMarkup("no-such-course", __empty)'), '');
+});
+
+test('dashboardSummaryData reports web, online, roadmap and lead tracker categories', () => {
+  const { run, ctx } = loadCurriculumContext();
+  ctx.__store = memoryStorage({
+    'orbit-school.completed.online-html': JSON.stringify([0, 1, 2]),
+    'orbit-school.completed.roadmap-databases': JSON.stringify([0]),
+    'orbit.roadmap.project.v1': JSON.stringify([0, 3])
+  });
+  const data = JSON.parse(run('JSON.stringify(dashboardSummaryData(__store))'));
+  const by = Object.fromEntries(data.categories.map(c => [c.id, c]));
+  assert.deepEqual(Object.keys(by), ['web', 'online', 'roadmap', 'milestones']);
+  assert.equal(by.online.done, 3);
+  assert.equal(by.roadmap.done, 1);
+  assert.equal(by.roadmap.total, 237);
+  assert.equal(by.milestones.done, 2);
+  assert.equal(by.milestones.total, 7);
+  const onlineTotal = run('courses.filter(c => c.online).reduce((s, c) => s + lessons[c.slug].length, 0)');
+  assert.equal(by.online.total, onlineTotal);
+  assert.equal(by.online.percent, Math.round(300 / onlineTotal));
+  assert.equal(data.dueReviews, 0);
+});
+
+test('recordCheckpointAttempt schedules 1 → 3 → 7 → 14 → 30 days and a miss resets to due now', () => {
+  const { run, ctx } = loadCurriculumContext();
+  const DAY = 86400000;
+  ctx.__store = memoryStorage();
+  const key = 'orbit.plan.web.modern-web-development.Give a form field a name.check';
+  ctx.__key = key;
+  let t = 1_000_000;
+  const pass = () => JSON.parse(run(`JSON.stringify(recordCheckpointAttempt(__key, true, ${t}, __store))`));
+  let e = pass();
+  assert.equal(e.stepIndex, 0); assert.equal(e.nextDueAt, t + DAY);
+  // Passing early does not advance the schedule.
+  t += DAY / 2; e = pass();
+  assert.equal(e.stepIndex, 0); assert.equal(e.intervalDays, 1);
+  for (const [step, days] of [[1, 3], [2, 7], [3, 14], [4, 30], [4, 30]]) {
+    t = e.nextDueAt; e = pass();
+    assert.equal(e.stepIndex, step); assert.equal(e.intervalDays, days); assert.equal(e.nextDueAt, t + days * DAY);
+  }
+  t += 31 * DAY;
+  const miss = JSON.parse(run(`JSON.stringify(recordCheckpointAttempt(__key, false, ${t}, __store))`));
+  assert.equal(miss.stepIndex, 0); assert.equal(miss.intervalDays, 0); assert.equal(miss.misses, 1);
+  assert.ok(miss.nextDueAt <= t);
+  assert.equal(run(`getDueReviewCount(__store, ${t})`), 1);
+  t += 1; e = pass();
+  assert.equal(e.intervalDays, 1, 'a pass after a miss restarts at one day');
+  const saved = JSON.parse(ctx.__store.getItem('orbit.srs.v1'));
+  assert.equal(saved.version, 1);
+  assert.ok(saved.items[key]);
+});
+
+test('getDueCheckpoints hydrates legacy answers and filters weak and per-course items', () => {
+  const { run, ctx } = loadCurriculumContext();
+  const now = 5_000_000;
+  ctx.__store = memoryStorage({
+    'orbit.plan.web.modern-web-development.Give a form field a name.check': 'retry',
+    'orbit.plan.course-roadmap-python.roadmap-python.Strings and f-strings.check': 'retry',
+    'orbit.plan.web.roadmap-javascript.Functions.check': 'passed',
+    'orbit.plan.web.roadmap-javascript.Functions': 'some note'
+  });
+  const all = JSON.parse(run(`JSON.stringify(getDueCheckpoints({ storage: __store, nowMs: ${now} }).map(r => r.slug))`));
+  assert.deepEqual(all.sort(), ['modern-web-development', 'roadmap-python']);
+  const later = JSON.parse(run(`JSON.stringify(getDueCheckpoints({ storage: __store, nowMs: ${now + 86400000} }).map(r => r.slug))`));
+  assert.deepEqual(later.sort(), ['modern-web-development', 'roadmap-javascript', 'roadmap-python'], 'legacy passed items fall due after one day');
+  const py = JSON.parse(run(`JSON.stringify(getDueCheckpoints({ storage: __store, nowMs: ${now}, filter: 'roadmap-python' }).map(r => r.title))`));
+  assert.deepEqual(py, ['Strings and f-strings']);
+  run(`recordCheckpointAttempt('orbit.plan.web.modern-web-development.Give a form field a name.check', false, ${now}, __store)`);
+  const weak = JSON.parse(run(`JSON.stringify(getDueCheckpoints({ storage: __store, nowMs: ${now}, filter: 'weak' }).map(r => [r.slug, r.entry.misses]))`));
+  assert.deepEqual(weak[0], ['modern-web-development', 2], 'most-missed first');
+  assert.equal(JSON.parse(run('JSON.stringify(parseCheckpointKey("orbit.plan.course-online-react.online-react.Render a component from data.check"))')).title, 'Render a component from data');
+});
+
+test('dashboard, review and portfolio views are routed and the nav carries a review badge', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.match(html, /id="dashboard-link" href="\?view=dashboard"/);
+  assert.match(html, /id="review-link" href="\?view=review">Review <span id="review-count" class="nav-badge" hidden>/);
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  for (const view of ['dashboard', 'review', 'portfolio']) assert.ok(app.includes(`view==='${view}'`), view);
+  const player = readFileSync(new URL('../player.js', import.meta.url), 'utf8');
+  assert.ok(player.includes("recordCheckpointAttempt(key,result==='passed')"));
+});
+
+// ---------------------------------------------------------------------------
+// Phase 4 Task 3: line diff + 3-tier hints
+// ---------------------------------------------------------------------------
+
+test('computeLineDiff: identical, middle edits, empty input and large inputs', () => {
+  const { run } = loadCurriculumContext();
+  const diff = (a, b) => JSON.parse(run(`JSON.stringify(computeLineDiff(${JSON.stringify(a)}, ${JSON.stringify(b)}))`));
+  assert.ok(diff('a\nb\nc', 'a\nb\nc').every(r => r.type === 'same'));
+  const edited = diff('a\nb\nc\nd', 'a\nB\nc\nd\ne');
+  assert.deepEqual(edited.map(r => r.type + ':' + r.text), ['same:a', 'del:b', 'add:B', 'same:c', 'same:d', 'add:e']);
+  assert.deepEqual(diff('a\nb\nc', 'a\nc').map(r => r.type), ['same', 'del', 'same']);
+  assert.deepEqual(diff('', 'x\ny').map(r => r.type), ['add', 'add']);
+  assert.deepEqual(diff('x\ny', '').map(r => r.type), ['del', 'del']);
+  assert.deepEqual(diff('', ''), []);
+  assert.deepEqual(diff('a\r\nb\n', 'a\nb').map(r => r.type), ['same', 'same']);
+  const big = Array.from({ length: 900 }, (_, i) => 'line ' + i).join('\n');
+  const other = Array.from({ length: 900 }, (_, i) => 'row ' + i).join('\n');
+  const started = Date.now();
+  const rows = diff(big, other);
+  assert.ok(Date.now() - started < 2000, 'large diff stays fast');
+  assert.equal(rows.length, 1800);
+  const mid = diff(big, big.replace('line 450', 'changed'));
+  assert.equal(mid.filter(r => r.type !== 'same').length, 2);
+});
+
+test('renderDiffMarkup uses ins/del with +/- text markers and escapes code', () => {
+  const { run } = loadCurriculumContext();
+  const html = run(`renderDiffMarkup("let x = 1;\\n<b>", "let x = 2;\\n<b>")`);
+  assert.match(html, /<del><span class="diff-sign" aria-hidden="true">-<\/span><code>let x = 1;<\/code><\/del>/);
+  assert.match(html, /<ins><span class="diff-sign" aria-hidden="true">\+<\/span><code>let x = 2;<\/code><\/ins>/);
+  assert.ok(!/<li class="diff-same">(?:<span class="diff-num">[^<]*<\/span>){2}<span class="diff-sign"/.test(html), 'unchanged rows keep sign and code in one grid cell');
+  assert.ok(html.includes('&lt;b&gt;') && !html.includes('<code><b>'));
+  assert.match(html, /data-diff-layout="split" aria-pressed="false"/);
+  assert.ok(run('renderDiffMarkup("a", "a")').includes('matches the solution'));
+});
+
+test('deriveThreeTierHints gives three progressive hints without leaking the full solution early', () => {
+  const { run } = loadCurriculumContext();
+  const explicit = JSON.parse(run('JSON.stringify(deriveThreeTierHints({ hints: ["one", "two", "three", "four"] }))'));
+  assert.deepEqual(explicit, ['one', 'two', 'three']);
+  const lab = {
+    language: 'Python', task: 'Return the names of won leads in order. Ignore blank names.',
+    solution: 'def won_names(leads):\n    names = []\n    for lead in leads:\n        if lead["status"] == "won" and lead["name"].strip():\n            names.append(lead["name"])\n    return names',
+    tests: 'assert won_names([]) == []\nassert won_names([{"name": "Ada", "status": "won"}]) == ["Ada"]'
+  };
+  const hints = JSON.parse(run(`JSON.stringify(deriveThreeTierHints(${JSON.stringify(lab)}))`));
+  assert.equal(hints.length, 3);
+  assert.equal(new Set(hints).size, 3);
+  assert.ok(hints[0].includes('Return the names of won leads in order.'));
+  assert.ok(hints[1].includes('a loop over the input'));
+  assert.ok(hints[1].includes('assert won_names([]) == []'));
+  for (const h of hints.slice(0, 2)) assert.ok(!h.includes('names.append(lead["name"])'), 'tiers 1–2 do not leak solution lines');
+  assert.ok(hints[2].includes('def won_names(leads):') && !hints[2].includes('names.append'), 'tier 3 shows structure only');
+  const sqlLab = JSON.parse(run(`JSON.stringify(deriveThreeTierHints(topicLab('databases', 'JOINs')))`));
+  assert.ok(sqlLab[1].includes('JOIN'));
+  const markup = run(`progressiveHintMarkup(${JSON.stringify(lab)})`);
+  assert.match(markup, /Show hint \(1\/3\)/);
+  assert.equal((markup.match(/<li hidden data-hint=/g) || []).length, 3);
+});
+
+// ---------------------------------------------------------------------------
+// Phase 4 Task 4: capstone ZIP writer and static milestone checks
+// ---------------------------------------------------------------------------
+
+test('createZipArchive output passes Python zipfile.testzip with UTF-8 names and contents', async () => {
+  const { execFileSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { run, ctx } = loadCurriculumContext();
+  const bytes = run(`createZipArchive([
+    { name: 'index.html', content: '<h1>Leads</h1>' },
+    { name: 'src/app.js', content: 'console.log("ok");' },
+    { name: 'notes/café-ü.md', content: 'Ünïcode ✓ 名前' },
+    { name: 'empty.txt', content: '' }
+  ], { date: new Date(2026, 11, 14, 10, 30, 0) })`);
+  assert.equal(run('crc32(new TextEncoder().encode("123456789"))'), 0xcbf43926, 'CRC32 check value');
+  const dir = mkdtempSync(join(tmpdir(), 'orbit-zip-'));
+  try {
+    const file = join(dir, 'starter.zip');
+    writeFileSync(file, Buffer.from(bytes));
+    const script = [
+      'import json, sys, zipfile',
+      'z = zipfile.ZipFile(sys.argv[1])',
+      'print(json.dumps({"bad": z.testzip(), "names": z.namelist(), "note": z.read("notes/café-ü.md").decode("utf-8"), "html": z.read("index.html").decode(), "date": list(z.getinfo("index.html").date_time)}))'
+    ].join('\n');
+    const out = JSON.parse(execFileSync('python', ['-c', script, file], { encoding: 'utf8' }));
+    assert.equal(out.bad, null);
+    assert.deepEqual(out.names, ['index.html', 'src/app.js', 'notes/café-ü.md', 'empty.txt']);
+    assert.equal(out.note, 'Ünïcode ✓ 名前');
+    assert.equal(out.html, '<h1>Leads</h1>');
+    assert.deepEqual(out.date, [2026, 12, 14, 10, 30, 0]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  void ctx;
+});
+
+test('capstone kits: 7 phases, starters fail and references pass the static checks', () => {
+  const { run } = loadCurriculumContext();
+  assert.equal(run('CAPSTONE_PHASE_KITS.length'), run('leadTrackerPhases.length'));
+  assert.equal(run('CAPSTONE_PHASE_KITS.length'), 7);
+  const react = which => JSON.parse(run(`JSON.stringify(reactStructureChecks(CAPSTONE_PHASE_KITS[2].${which}['App.jsx']))`));
+  assert.ok(react('reference').every(r => r.pass), JSON.stringify(react('reference')));
+  assert.ok(react('files').filter(r => !r.pass).length >= 3);
+  assert.equal(react('files').find(r => /stable key/.test(r.name)).pass, false);
+  const release = which => JSON.parse(run(`JSON.stringify(releaseChecks({ ...CAPSTONE_PHASE_KITS[5].files, ...CAPSTONE_PHASE_KITS[5].${which === 'reference' ? 'reference' : 'files'} }))`));
+  assert.ok(release('reference').every(r => r.pass), JSON.stringify(release('reference')));
+  assert.ok(release('files').every(r => !r.pass), JSON.stringify(release('files')));
+  assert.equal(run('runbookCheck(CAPSTONE_PHASE_KITS[6].reference["runbook.md"]).pass'), true);
+  assert.equal(run('runbookCheck(CAPSTONE_PHASE_KITS[6].files["runbook.md"]).pass'), false);
+  assert.equal(run('leadsTypeCheck(CAPSTONE_PHASE_KITS[1].reference["leads.ts"]).pass'), true);
+  assert.equal(run('leadsTypeCheck(CAPSTONE_PHASE_KITS[1].files["leads.ts"]).pass'), false);
+  const api = JSON.parse(run(`JSON.stringify(gradeApiResponses([
+    { status: 201, json: { id: 1, name: 'Ada' } }, { status: 200, json: [{ id: 1, name: 'Ada' }] },
+    { status: 400, json: { error: 'name' } }, { status: 200, body: '[{"id":1,"name":"Ada"}]' }]))`));
+  assert.ok(api.every(r => r.pass));
+  const doc = run(`capstoneSrcdoc(0, CAPSTONE_PHASE_KITS[0].files, 'run-1')`);
+  assert.ok(doc.startsWith('<meta http-equiv="Content-Security-Policy"'));
+  assert.ok(!/<script src=/.test(doc), 'scripts are inlined so the CSP never loads files');
+  assert.ok(doc.includes("capstoneRun:\"run-1\""));
+  const plan = run('renderCapstoneWorkspace(0)');
+  assert.match(plan, /role="tablist"/);
+  assert.match(plan, /sandbox="allow-scripts allow-forms"/);
+  assert.match(plan, /Download phase starter \(\.zip\)/);
+});
+
+// ---------------------------------------------------------------------------
+// Phase 4 Task 5: portfolio export
+// ---------------------------------------------------------------------------
+
+test('buildPortfolioMarkdown and portfolioHtmlMarkup summarise progress and escape learner evidence', () => {
+  const { run, ctx } = loadCurriculumContext();
+  const slug = 'online-html';
+  ctx.__store = memoryStorage({
+    ['orbit-school.completed.' + slug]: JSON.stringify([0, 1, 2]),
+    'orbit-school.completed.roadmap-databases': JSON.stringify([0]),
+    'orbit.roadmap.project.v1': JSON.stringify([0]),
+    'orbit.roadmap.project.v1.evidence.0': '<script>alert(1)</script> see [link](javascript:alert(1)) # heading',
+    'orbit.plan.web.modern-css.Respond to the width of a component.check': 'passed',
+    'orbit.plan.web.typescript.Narrow a result before using it.check': 'retry'
+  });
+  const md = run('buildPortfolioMarkdown(__store)');
+  assert.match(md, /^# Orbit School completion portfolio/m);
+  assert.match(md, /\| Online course lessons \| 3 \| \d+ \|/);
+  assert.match(md, /\| Lead tracker milestones \| 1 \| 7 \|/);
+  assert.match(md, /\| Checkpoints passed \| 1 \| 2 \|/);
+  assert.ok(md.includes('- HTML Foundations (3 lessons)'));
+  assert.match(md, /### 1\. Build the lead list \(verified\)/);
+  assert.ok(!md.includes('<script>'), 'raw HTML is neutralised in Markdown');
+  assert.ok(md.includes('&lt;script\\>alert\\(1\\)&lt;/script\\>'));
+  assert.ok(md.includes('\\[link\\]\\(javascript:alert\\(1\\)\\)'), 'links in evidence cannot become live Markdown links');
+  assert.ok(md.includes('> &lt;script\\>'), 'evidence is quoted');
+  const html = run('portfolioHtmlMarkup(__store)');
+  assert.ok(!html.includes('<script>alert(1)</script>'));
+  assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+  assert.match(html, /<dt>Checkpoints passed<\/dt><dd><strong>1<\/strong> \/ 2<\/dd>/);
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /@media print\{[\s\S]*header,footer,\.skip,\.no-print/);
+});
+
+test('HTML previews allow form submit events while CSP form-action blocks navigation', () => {
+  const app = readFileSync(new URL('../app.js', import.meta.url), 'utf8');
+  const player = readFileSync(new URL('../player.js', import.meta.url), 'utf8');
+  const recorder = readFileSync(new URL('../code-recorder.js', import.meta.url), 'utf8');
+  const tsReact = readFileSync(new URL('../ts-react-labs.js', import.meta.url), 'utf8');
+  const fwRunners = readFileSync(new URL('../framework-runners.js', import.meta.url), 'utf8');
+  // Without allow-forms, Chromium never dispatches "submit" inside the sandbox, so form lessons cannot work.
+  assert.match(app, /sandbox="allow-scripts allow-forms" title="Live exercise preview"/);
+  assert.match(player, /sandbox="allow-scripts allow-forms" title="Running example"/);
+  assert.match(recorder, /setAttribute\('sandbox','allow-scripts allow-forms'\)/);
+  assert.match(tsReact, /setAttribute\('sandbox', 'allow-scripts allow-forms'\)/);
+  assert.match(fwRunners, /setAttribute\('sandbox', 'allow-scripts allow-forms'\)/);
+  for (const source of [app, recorder, fwRunners]) assert.match(source, /form-action \\?'none\\?'/);
+  assert.ok(!/allow-same-origin/.test(app + player + recorder + tsReact + fwRunners), 'previews stay cross-origin');
+});
+
+test('review queue ignores checkpoint keys left behind by renamed lessons', () => {
+  const { run, ctx } = loadCurriculumContext();
+  ctx.__store = memoryStorage({});
+  const now = Date.UTC(2026, 0, 10);
+  run(`recordCheckpointAttempt('orbit.plan.web.roadmap-javascript.Functions.check', false, ${now}, __store)`);
+  run(`recordCheckpointAttempt('orbit.plan.web.roadmap-javascript.A lesson that was renamed.check', false, ${now}, __store)`);
+  assert.equal(run(`getDueCheckpoints({ storage: __store, nowMs: ${now} }).length`), 1);
+  assert.equal(run(`getDueReviewCount(__store, ${now})`), 1);
+});
+
+// ---------------------------------------------------------------------------
+// Final Review Fix Wave (RED -> GREEN)
+// ---------------------------------------------------------------------------
+
+test('capstone-lab.js updates editor gutter on init/tab switch/reset, clears compare box, resolves ./ scripts, and supports TS/props LeadList', () => {
+  const dom = createDomStubsForEditor();
+  const { run, ctx } = loadCurriculumContext([], dom.stubs);
+
+  // 1. inlineCapstoneDocument strips leading ./ from script src
+  const inlined = JSON.parse(run(`JSON.stringify(inlineCapstoneDocument({
+    'index.html': '<main></main><script src="./app.js"></script>',
+    'app.js': 'window.capLoaded = true;'
+  }))`));
+  assert.deepEqual(inlined.scripts, ['window.capLoaded = true;']);
+
+  // 2. reactStructureChecks accepts TypeScript parameter props and (props) while enforcing leads + no useState
+  const tsPropsApp = [
+    'function LeadForm() { return <form />; }',
+    'function LeadFilters() { return <select />; }',
+    'function LeadList({ leads }: { leads: { id: number; name: string }[] }) {',
+    '  if (!leads.length) return <p>No leads</p>;',
+    '  return <ul>{leads.map(l => <li key={l.id}>{l.name}</li>)}</ul>;',
+    '}',
+    'export default function App() { const visible = [].filter(Boolean); return <LeadList leads={visible} />; }'
+  ].join('\n');
+  const tsCheck = JSON.parse(run(`JSON.stringify(reactStructureChecks(${JSON.stringify(tsPropsApp)}))`));
+  assert.equal(tsCheck.find(r => /LeadList receives leads/.test(r.name)).pass, true, JSON.stringify(tsCheck));
+
+  const plainPropsApp = tsPropsApp
+    .replace('function LeadList({ leads }: { leads: { id: number; name: string }[] })', 'function LeadList(props)')
+    .replace('!leads.length', '!props.leads.length')
+    .replace('leads.map', 'props.leads.map');
+  const propsCheck = JSON.parse(run(`JSON.stringify(reactStructureChecks(${JSON.stringify(plainPropsApp)}))`));
+  assert.equal(propsCheck.find(r => /LeadList receives leads/.test(r.name)).pass, true, JSON.stringify(propsCheck));
+
+  const statefulPropsApp = plainPropsApp.replace('if (!props.leads.length)', 'const [x] = useState(0); if (!props.leads.length)');
+  const statefulCheck = JSON.parse(run(`JSON.stringify(reactStructureChecks(${JSON.stringify(statefulPropsApp)}))`));
+  assert.equal(statefulCheck.find(r => /LeadList receives leads/.test(r.name)).pass, false);
+
+  // 3. bindCapstoneWorkspace updates gutter on initial render, tab switch, reset, and clears .capstone-compare
+  const root = dom.makeEl('section');
+  root.className = 'capstone';
+  const tablist = dom.makeEl('div');
+  tablist.className = 'capstone-tabs';
+  const kit = JSON.parse(run('JSON.stringify(CAPSTONE_PHASE_KITS[0])'));
+  const fileNames = Object.keys(kit.files);
+  const tabEls = {};
+  for (let i = 0; i < fileNames.length; i++) {
+    const name = fileNames[i];
+    const btn = dom.makeEl('button');
+    btn.id = 'cap-0-tab-' + i;
+    btn.setAttribute('data-cap-file', name);
+    tabEls[name] = btn;
+    tablist.append(btn);
+  }
+  const panel = dom.makeEl('div');
+  panel.setAttribute('role', 'tabpanel');
+  const editor = dom.makeEl('textarea');
+  editor.id = 'cap-0-editor';
+  editor.className = 'capstone-editor';
+  panel.append(editor);
+  const actions = dom.makeEl('div');
+  actions.className = 'actions capstone-actions';
+  const runBtn = dom.makeEl('button'); runBtn.setAttribute('data-cap-run', '');
+  const zipBtn = dom.makeEl('button'); zipBtn.setAttribute('data-cap-zip', '');
+  const compareBtn = dom.makeEl('button'); compareBtn.setAttribute('data-cap-compare', '');
+  const resetBtn = dom.makeEl('button'); resetBtn.setAttribute('data-cap-reset', '');
+  actions.append(runBtn, zipBtn, compareBtn, resetBtn);
+  const results = dom.makeEl('ol'); results.className = 'capstone-results';
+  const status = dom.makeEl('p'); status.className = 'capstone-status';
+  const compareBox = dom.makeEl('div'); compareBox.className = 'capstone-compare';
+  root.append(tablist, panel, actions, results, status, compareBox);
+  dom.body.append(root);
+
+  ctx.__capRoot = root;
+  run('bindCapstoneWorkspace(__capRoot, 0)');
+
+  const indexLines = kit.files['index.html'].split('\n').length;
+  assert.equal(
+    root.querySelectorAll('.editor-gutter-line').length,
+    indexLines,
+    'initial gutter line count must match initial file (index.html)'
+  );
+
+  // Switch to app.js tab, verify gutter updates, open compare diff, then switch to styles.css and verify compare clears
+  tabEls['app.js'].click();
+  assert.equal(
+    root.querySelectorAll('.editor-gutter-line').length,
+    kit.files['app.js'].split('\n').length,
+    'tab switch must update editor gutter line count to app.js'
+  );
+  compareBtn.click();
+  assert.ok(compareBox.innerHTML.includes('diff-view'), 'compare button should render diff in .capstone-compare');
+
+  // Highlight an error line on gutter, then switch tab -> error must clear and compare box must clear
+  root.querySelector('.editor-gutter').children[0].classList.add('editor-error-line');
+  tabEls['styles.css'].click();
+  assert.equal(compareBox.innerHTML, '', 'switching tabs must clear stale .capstone-compare diff');
+  assert.equal(
+    root.querySelectorAll('.editor-gutter-line').length,
+    kit.files['styles.css'].split('\n').length,
+    'switching to styles.css must update gutter line count'
+  );
+
+  // Edit styles.css to single line, click reset -> value and gutter line count restore
+  editor.value = 'body{}';
+  editor.dispatchEvent(new Event('input', { bubbles: true }));
+  assert.equal(root.querySelectorAll('.editor-gutter-line').length, 1);
+  resetBtn.click();
+  assert.equal(editor.value, kit.files['styles.css']);
+  assert.equal(root.querySelectorAll('.editor-gutter-line').length, kit.files['styles.css'].split('\n').length);
+});
+
+test('capstone-lab.js and roadmap-plan.js abort runCapstoneFrame and guard onResult via AbortSignal', async () => {
+  const dom = createDomStubsForEditor();
+  const winListeners = [];
+  const origAdd = dom.stubs.window.addEventListener;
+  const origRemove = dom.stubs.window.removeEventListener;
+  dom.stubs.window.addEventListener = (type, fn, opts) => {
+    winListeners.push({ type, fn, opts });
+    return origAdd(type, fn, opts);
+  };
+  dom.stubs.window.removeEventListener = (type, fn, opts) => origRemove(type, fn, opts);
+  const { run, ctx } = loadCurriculumContext([], dom.stubs);
+
+  const ctrl = new AbortController();
+  const fakeFrame = { contentWindow: {}, srcdoc: '' };
+  ctx.__capFrame = fakeFrame;
+  ctx.__capSignal = ctrl.signal;
+  const framePromise = run('runCapstoneFrame(0, CAPSTONE_PHASE_KITS[0].files, __capFrame, __capSignal)');
+  await new Promise(r => setTimeout(r, 5));
+  ctrl.abort();
+  const settled = await Promise.race([
+    framePromise.then(val => ({ status: 'settled', val })),
+    new Promise(r => setTimeout(() => r({ status: 'hung' }), 60))
+  ]);
+  assert.equal(settled.status, 'settled', 'aborting signal must settle runCapstoneFrame immediately instead of waiting 5s');
+
+  // Verify roadmap-plan.js passes signal and guards onResult when aborted
+  const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
+  const planCtrl = new AbortController();
+  const capturedBindings = [];
+  env.ctx.bindCapstoneWorkspace = (ws, n, opts) => { capturedBindings.push({ ws, n, opts }); };
+  env.ctx.bindDraft = () => {};
+  const phaseCountEl = env.dom.makeEl('p'); phaseCountEl.id = 'phase-count';
+  const planChildren = [phaseCountEl];
+  for (let i = 0; i < 7; i++) {
+    const box = env.dom.makeEl('input'); box.type = 'checkbox'; box.setAttribute('data-phase', String(i));
+    const ev = env.dom.makeEl('textarea'); ev.id = 'phase-' + i;
+    const ws = env.dom.makeEl('section'); ws.setAttribute('data-capstone', String(i));
+    planChildren.push(box, ev, ws);
+  }
+  let planHtml = '';
+  Object.defineProperty(env.mainEl, 'innerHTML', {
+    get() { return planHtml; },
+    set(val) {
+      planHtml = String(val);
+      env.mainEl.replaceChildren(...planChildren);
+    }
+  });
+  await env.run('ensureScripts(LAZY_CURRICULUM_SCRIPTS)');
+  env.ctx.__planCtrl = planCtrl;
+  env.run('renderRoadmapPlan({ signal: __planCtrl.signal })');
+  assert.equal(capturedBindings.length, 7);
+  assert.equal(capturedBindings[0].opts.signal, planCtrl.signal, 'renderRoadmapPlan must pass signal to bindCapstoneWorkspace');
+  planCtrl.abort();
+  capturedBindings[0].opts.onResult(true);
+  assert.equal(env.stubs.localStorage.getItem('orbit.roadmap.project.v1'), null, 'aborted onResult must not persist milestone completion');
+});
+
+test('player.js renders Myers line diff on non-roadmap Review steps and progressive hints on HTML/CSS edit workshops', async () => {
+  const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
+  env.ctx.bindScenarioCheck = () => {};
+  env.ctx.bindEditor = () => {};
+
+  // Non-roadmap course with practice.lab (typescript)
+  await env.run('navigateTo')('?course=typescript&lesson=1&step=4');
+  assert.match(env.mainEl.innerHTML, /Compare your code with the solution/);
+  assert.match(env.mainEl.innerHTML, /class="diff-view"/);
+
+  // Online course with practice.lab (online-react)
+  await env.run('navigateTo')('?course=online-react&lesson=1&step=4');
+  assert.match(env.mainEl.innerHTML, /Compare your code with the solution/);
+  assert.match(env.mainEl.innerHTML, /class="diff-view"/);
+
+  // HTML/CSS edit workshop (modern-web-development lesson 5, step 3 Practice)
+  await env.run('navigateTo')('?course=modern-web-development&lesson=5&step=3');
+  assert.match(env.mainEl.innerHTML, /class="hint-steps"/);
+  assert.match(env.mainEl.innerHTML, /Show hint \(1\/3\)/);
+});
+
+test('review-queue.js matches counts to renderable cards on unknown keys and dashboard.js survives non-array saved.v1', () => {
+  const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
+  env.stubs.localStorage.setItem('orbit-school.saved.v1', '{"corrupt":true}');
+  assert.doesNotThrow(() => env.run('renderDashboard()'));
+  assert.match(env.mainEl.innerHTML, /Dashboard/);
+
+  const now = Date.UTC(2026, 0, 10);
+  env.run(`recordCheckpointAttempt('orbit.plan.web.roadmap-javascript.Functions.check', false, ${now})`);
+  env.run(`recordCheckpointAttempt('orbit.plan.web.roadmap-javascript.Unknown legacy key.check', false, ${now})`);
+  // Simulate a key that is missing from checkpointItemForKey (e.g. before lazy checkpointKeys loads or unmatched key)
+  env.ctx.__origItemForKey = env.ctx.checkpointItemForKey;
+  env.ctx.checkpointItemForKey = key => (key.includes('Unknown legacy key') ? null : env.ctx.__origItemForKey(key));
+  env.ctx.getDueCheckpoints = ({ filter = 'all' } = {}) => {
+    const state = env.run('readSrsState()');
+    const all = Object.entries(state.items).map(([key, entry]) => ({ key, entry, ...env.run(`parseCheckpointKey(${JSON.stringify(key)})`) }));
+    return filter === 'all' ? all : all.filter(r => r.slug === filter);
+  };
+  env.run('renderReviewQueue()');
+  const cardCount = (env.mainEl.innerHTML.match(/class="review-card"/g) || []).length;
+  assert.equal(cardCount, 1);
+  assert.match(env.mainEl.innerHTML, /All due \(1\)/);
+  assert.match(env.mainEl.innerHTML, />1 checkpoint due/);
+});
+
+test('sync.js buildGistHttpError reads Response text body once on non-JSON 5xx errors', async () => {
+  const { run, ctx } = loadCurriculumContext();
+  const token = 'ghp_SECRET_TOKEN_XYZ';
+  let bodyUsed = false;
+  const singleRead502 = {
+    status: 502,
+    async json() {
+      if (bodyUsed) throw new TypeError('Body already used');
+      bodyUsed = true;
+      return JSON.parse('<html>502 Bad Gateway</html>');
+    },
+    async text() {
+      if (bodyUsed) throw new TypeError('Body already used');
+      bodyUsed = true;
+      return `<html>502 Bad Gateway (${token})</html>`;
+    }
+  };
+  ctx.__badRes = singleRead502;
+  ctx.__tok = token;
+  const err = await run('buildGistHttpError(__badRes, __tok)');
+  assert.match(err.message, /502/);
+  assert.match(err.message, /502 Bad Gateway/);
+  assert.equal(err.message.includes(token), false, 'token must be redacted in fallback text error');
+});
+
+test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError during cache.put', async () => {
+  const swSource = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+  const quotaErr = Object.assign(new Error('QuotaExceededError'), { name: 'QuotaExceededError' });
+  const stores = new Map();
+  const cachesApi = {
+    async open(name) {
+      if (!stores.has(name)) stores.set(name, new Map());
+      const map = stores.get(name);
+      return {
+        async match(req) {
+          const k = typeof req === 'string' ? req : req.url;
+          return map.get(k);
+        },
+        async put() {
+          throw quotaErr;
+        }
+      };
+    },
+    async keys() { return [...stores.keys()]; },
+    async delete(n) { return stores.delete(n); }
+  };
+  const swScope = {
+    console, URL: globalThis.URL, Promise, Set, Map, Array, Object, String, Boolean,
+    location: new URL('https://orbit.school/sw.js'),
+    registration: { scope: 'https://orbit.school/' },
+    caches: cachesApi,
+    fetch: async req => ({ ok: true, status: 200, body: 'ok:' + (req.url || req), clone() { return { ...this }; } }),
+    clients: { async claim() {} },
+    skipWaiting: async () => {},
+    addEventListener() {}
+  };
+  swScope.self = swScope;
+  swScope.globalThis = swScope;
+  vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
+
+  const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
+  assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
+
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v2', cachesApi, swScope.fetch);
+  const swrRes = await swr.responsePromise;
+  assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
+  await swr.backgroundPromise;
+});
+
+test('router.js navigateTo skips scroll and focus when superseded by a newer navigateTo during async ensureScripts', async () => {
+  const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
+  let scrollCalls = 0;
+  env.stubs.window.scrollTo = () => { scrollCalls++; };
+
+  let releaseFirst;
+  const origEnsure = env.ctx.ensureScripts;
+  let callNum = 0;
+  env.ctx.areScriptsLoaded = () => false;
+  env.ctx.ensureScripts = async paths => {
+    callNum++;
+    if (callNum === 1) {
+      await new Promise(resolve => { releaseFirst = resolve; });
+    }
+    return origEnsure(paths);
+  };
+
+  const nav1 = env.run('navigateTo')('?view=roadmap');
+  await new Promise(r => setTimeout(r, 5));
+  await env.run('navigateTo')('?path=web');
+  const focusCountAfterNav2 = env.focusCalls.length;
+  const scrollCountAfterNav2 = scrollCalls;
+
+  releaseFirst();
+  await nav1;
+  assert.equal(env.focusCalls.length, focusCountAfterNav2, 'superseded navigateTo must not steal focus');
+  assert.equal(scrollCalls, scrollCountAfterNav2, 'superseded navigateTo must not scroll');
+  assert.equal(env.stubs.location.search, '?path=web');
+});
+
+test('code-recorder.js typedFrameSrcdoc handles primitive throw null and throw undefined cleanly', async () => {
+  const { run } = loadCurriculumContext();
+  const typedFrameSrcdoc = run('typedFrameSrcdoc');
+
+  const nullRes = await runFrameSrcdocWithoutUnsafeEval(typedFrameSrcdoc({ js: 'throw null;', jsx: false, runId: 17 }));
+  assert.deepEqual(nullRes.messages, [{ kind: 'typed-error', id: 17, line: 1, error: 'null' }]);
+
+  const undefRes = await runFrameSrcdocWithoutUnsafeEval(typedFrameSrcdoc({ js: 'throw undefined;', jsx: false, runId: 18 }));
+  assert.deepEqual(undefRes.messages, [{ kind: 'typed-error', id: 18, line: 1, error: 'undefined' }]);
+});
+
+test('styles.css scopes sync utility classes under .sync-panel to outrank .sync-panel p and label', () => {
+  const css = readFileSync(new URL('../styles.css', import.meta.url), 'utf8');
+  assert.match(css, /\.sync-panel \.sync-status\{/);
+  assert.match(css, /\.sync-panel \.sync-check\{/);
+  assert.match(css, /\.sync-panel \.sync-note,\s*\.sync-panel \.sync-meta\{/);
+});
+
+// ---------------------------------------------------------------------------
+// Track 2 & 3: Certificates, Zero-Token QR Sync, Syntax Highlighting, Split Pane & PWA Build
+// ---------------------------------------------------------------------------
+
+test('portfolio.js issues escaped SVG completion certificates and honors ?view=portfolio&cert=<slug>', () => {
+  const stubs = createBrowserStubs();
+  stubs.location.search = '?view=portfolio&cert=online-typescript';
+  stubs.localStorage.setItem('orbit-school.completed.online-html', JSON.stringify([0, 1, 2]));
+  stubs.localStorage.setItem('orbit-school.completed.online-typescript', JSON.stringify([0, 1, 2]));
+  stubs.localStorage.setItem('orbit.learner.name', 'Asha <script>alert(1)</script>');
+
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
+  run('renderPortfolioView();');
+  const html = run('main.innerHTML');
+
+  assert.match(html, /Certificate of Completion/);
+  assert.match(html, /TypeScript Essentials/);
+  assert.match(html, /Asha &lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+  assert.equal(html.includes('<script>alert(1)</script>'), false);
+
+  // Locked state when no course is completed yet
+  const emptyStubs = createBrowserStubs();
+  const emptyCtx = loadCurriculumContext(['router.js', 'player.js', 'app.js'], emptyStubs);
+  emptyCtx.run('renderPortfolioView();');
+  const emptyHtml = emptyCtx.run('main.innerHTML');
+  assert.match(emptyHtml, /No completed courses yet/);
+  assert.match(emptyHtml, /id="pf-cert-download" disabled/);
+});
+
+test('sync.js encodes valid ISO 18004 QR codes, round-trips #sync-backup= links, and strips secrets', async () => {
+  const stubs = createBrowserStubs();
+  stubs.location.href = 'https://orbit.school/?view=sync';
+  stubs.localStorage.setItem('orbit-school.completed.online-html', JSON.stringify([0, 1, 2]));
+  stubs.localStorage.setItem('orbit.learner.name', 'Riya Rao');
+  stubs.localStorage.setItem('orbit.sync.token', 'github_pat_NEVER_EXPORT');
+
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
+  const { url, encoded, payload } = await run('buildBackupShareUrl()');
+  assert.ok(encoded.startsWith('v1:') || encoded.startsWith('raw:'));
+  assert.equal(JSON.stringify(payload).includes('github_pat_NEVER_EXPORT'), false);
+  assert.equal(payload.data['orbit.learner.name'], 'Riya Rao');
+
+  const decoded = await run(`decodeBackupShareHash(${JSON.stringify(url)})`);
+  assert.equal(decoded.ok, true);
+  assert.equal(decoded.payload.data['orbit-school.completed.online-html'], '[0,1,2]');
+
+  // Validate ISO 18004 QR matrix invariants (finder patterns, timing track, dark module, SVG output)
+  const qr = run(`renderQrSvg(${JSON.stringify(url)})`);
+  assert.ok(qr && qr.version >= 1 && qr.version <= 20);
+  assert.equal(qr.size, 17 + 4 * qr.version);
+  assert.match(qr.svg, /^<svg class="sync-qr-svg"/);
+  assert.equal(qr.modules[8][4 * qr.version + 9] !== undefined, true);
+  assert.equal(qr.modules[4 * qr.version + 9][8], 1, 'QR mandatory dark module must be 1');
+  // Top-left 7x7 finder outer border must be dark
+  for (let i = 0; i < 7; i++) {
+    assert.equal(qr.modules[0][i], 1);
+    assert.equal(qr.modules[i][0], 1);
+  }
+  // Horizontal timing pattern alternating on row 6
+  assert.equal(qr.modules[6][8], 1);
+  assert.equal(qr.modules[6][9], 0);
+
+  // Incoming #sync-backup=... (even at root without ?view=sync) routes to Sync view with QR & paste controls
+  const rxEnv = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
+  rxEnv.stubs.location.href = 'https://orbit.school/#sync-backup=' + encoded;
+  rxEnv.stubs.location.search = '';
+  rxEnv.stubs.location.hash = '#sync-backup=' + encoded;
+  await rxEnv.run('renderRoute()');
+  await new Promise(r => setTimeout(r, 30));
+  const rxMain = rxEnv.mainEl.innerHTML;
+  assert.match(rxMain, /id="sync-qr-panel"/);
+  assert.match(rxMain, /id="sync-paste-link"/);
+});
+
+test('editor-ui highlightCodeMarkup highlights syntax safely and player.js split resizer clamps and persists', () => {
+  const stubs = createBrowserStubs();
+  const splitGrid = {
+    style: {
+      vars: {},
+      setProperty(k, v) { this.vars[k] = v; }
+    }
+  };
+  const listeners = new Map();
+  const resizer = {
+    attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    addEventListener(type, fn) { listeners.set(type, fn); },
+    dispatchEvent(ev) { listeners.get(ev.type)?.(ev); }
+  };
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
+  const mainEl = run('main');
+  const origQuery = mainEl.querySelector;
+  mainEl.querySelector = sel => sel === '.player-resizer' ? resizer : sel === '.player-grid' ? splitGrid : origQuery.call(mainEl, sel);
+
+  const highlighted = run(`highlightCodeMarkup('const msg = "<hi>"; // note', 'js')`);
+  assert.match(highlighted, /<span class="tok-keyword">const<\/span>/);
+  assert.match(highlighted, /<span class="tok-string">"&lt;hi&gt;"<\/span>/);
+  assert.match(highlighted, /<span class="tok-comment">\/\/ note<\/span>/);
+  assert.equal(highlighted.includes('<hi>'), false);
+
+  // Render Python lesson step and verify sibling .editor-highlight + .player-resizer keyboard persistence
+  run('params = new URLSearchParams("course=roadmap-python&lesson=1&step=4"); renderLesson(courses.find(c => c.slug === "roadmap-python"), 0);');
+  const html = run('main.innerHTML');
+  assert.ok(html.includes('class="player-resizer"'), 'Lesson grid renders split pane resizer');
+
+  resizer.dispatchEvent({ type: 'keydown', key: 'ArrowLeft', preventDefault() {} });
+  assert.equal(stubs.localStorage.getItem('orbit.ui.split'), '39');
+  assert.equal(splitGrid.style.vars['--player-split'], '39%');
+});
+
+test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/sw.js digest cleanly', async () => {
+  const icon192 = readFileSync(new URL('../dist/icon-192.png', import.meta.url));
+  const icon512 = readFileSync(new URL('../dist/icon-512.png', import.meta.url));
+  assert.deepEqual([...icon192.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+  assert.deepEqual([...icon512.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10]);
+
+  const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+  assert.match(html, /property="og:title"/);
+  assert.match(html, /href="icon-192\.png"/);
+
+  const distCss = readFileSync(new URL('../dist/styles.css', import.meta.url), 'utf8');
+  assert.match(distCss, /vendor\/fonts\/plus-jakarta-sans/);
+  assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
+
+  const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v2'/);
+  assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });

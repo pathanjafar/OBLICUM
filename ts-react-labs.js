@@ -180,7 +180,7 @@ const tsExercises = {
       [{ entity: 'lead', op: 'create' }, 'lead:create'],
       [{ entity: 'batch', op: 'assign' }, 'batch:assign']
     ],
-    expectDiagnostic: 'EventKey',
+    expectDiagnostic: 'not assignable',
     hint: 'Construct `${input.entity}:${input.op}` so TypeScript verifies every combination against EventKey.'
   },
   'Declaration files': {
@@ -193,7 +193,7 @@ const tsExercises = {
       [{ app: 'orbit', version: '2.1' }, 'orbit@2.1'],
       [{ app: 'crm', version: '1.0' }, 'crm@1.0']
     ],
-    expectDiagnostic: 'FormattedMeta',
+    expectDiagnostic: 'not assignable',
     hint: 'Return `${input.app}@${input.version}` so it satisfies `${string}@${string}`.'
   },
   'Runtime validation with zod': {
@@ -983,7 +983,7 @@ function bindReactLab(lab, key, options = {}) {
       }
       frame = document.createElement('iframe');
       frame.className = 'typed-frame';
-      frame.setAttribute('sandbox', 'allow-scripts');
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms');
       frame.title = 'React lab preview';
       (preview || document.body).append(frame);
       frame.srcdoc = prepared.html;

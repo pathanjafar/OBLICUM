@@ -571,22 +571,33 @@ function transformFrameworkSource(framework, source) {
   if (framework === 'angular') {
     const templateLines = [];
     const codeLines = [];
+    let braceDepth = 0;
+    let inTemplateBlock = false;
     for (const line of src.split(/\r?\n/)) {
       const commentTemplate = line.match(/^\s*\/\/\s*(?:In the component template:|Template:)\s*(.*)$/i);
       if (commentTemplate) {
         if (commentTemplate[1].trim()) templateLines.push(commentTemplate[1].trim());
         continue;
       }
-      const commentedMarkup = line.match(/^\s*\/\/\s*(<.*|@for\b.*|@empty\b.*|\}.*)$/);
+      const commentedMarkup = line.match(/^\s*\/\/\s*(<.*|@(?:for|if|empty|else)\b.*|\}.*)$/);
       if (commentedMarkup) {
         templateLines.push(commentedMarkup[1]);
         continue;
       }
+      if (braceDepth === 0 && (inTemplateBlock || /^\s*(?:<(?!\/?(?:script|style)\b)[A-Za-z!]|@(?:if|for)\b)/.test(line))) {
+        templateLines.push(line);
+        if (/^\s*@(?:if|for|else|empty)\b/.test(line) && line.includes('{') && !line.includes('}')) inTemplateBlock = true;
+        if (inTemplateBlock && line.includes('}')) inTemplateBlock = false;
+        continue;
+      }
+      for (const ch of line) {
+        if (ch === '{') braceDepth++;
+        else if (ch === '}' && braceDepth > 0) braceDepth--;
+      }
       codeLines.push(line);
     }
     let body = stripTsSyntax(codeLines.join('\n'));
-    const declNames = [...body.matchAll(/\b(?:const|let|var)\s+(\w+)/g)].map(m => m[1]);
-    // Convert class-member style declarations: `seats = signal(1);` or `update(value) { ... }`
+    const declNames = [...body.matchAll(/\b(?:const|let|var|function)\s+(\w+)/g)].map(m => m[1]);
     const lines = body.split(/\r?\n/).map(line => {
       const fieldMatch = line.match(/^(\s*)([A-Za-z_]\w*)\s*=\s*(.+)$/);
       if (fieldMatch && !/^(?:const|let|var|return|if|else|for|while)\b/.test(fieldMatch[2]) && !declNames.includes(fieldMatch[2])) {
@@ -610,8 +621,37 @@ function transformFrameworkSource(framework, source) {
 
   if (framework === 'vue') {
     const scriptMatch = src.match(/<script(?:\s+setup)?>([\s\S]*?)<\/script>/i);
-    const scriptBody = scriptMatch ? stripTsSyntax(scriptMatch[1]) : stripTsSyntax(src);
-    const template = scriptMatch ? src.replace(scriptMatch[0], '').trim() : '';
+    const tplMatch = src.match(/<template>([\s\S]*?)<\/template>/i);
+    let scriptBody = '';
+    let template = '';
+    if (scriptMatch) {
+      scriptBody = stripTsSyntax(scriptMatch[1]);
+      template = tplMatch
+        ? tplMatch[1].trim()
+        : src.replace(scriptMatch[0], '').replace(/<\/?template>/gi, '').trim();
+    } else {
+      const lines = src.split(/\r?\n/);
+      const codeOnly = [];
+      const tplLines = [];
+      let inTpl = false;
+      for (const line of lines) {
+        const tplMarker = line.match(/^\s*\/\/\s*(?:In the template:|Template:)\s*(.*)$/i);
+        if (tplMarker) {
+          inTpl = true;
+          if (tplMarker[1].trim()) tplLines.push(tplMarker[1].trim());
+          continue;
+        }
+        const tplComment = inTpl && line.match(/^\s*\/\/\s*(.*)$/);
+        if (tplComment) {
+          tplLines.push(tplComment[1]);
+          continue;
+        }
+        inTpl = false;
+        codeOnly.push(line);
+      }
+      scriptBody = stripTsSyntax(codeOnly.join('\n'));
+      template = tplMatch ? tplMatch[1].trim() : tplLines.join('\n');
+    }
     const declNames = [...scriptBody.matchAll(/\b(?:const|let|var|function)\s+(\w+)/g)].map(m => m[1]);
     const exposed = [...new Set(declNames)];
     const scopeObj = `{ ${exposed.map(n => `${n}: typeof ${n} !== "undefined" ? ${n} : undefined`).join(', ')} }`;
@@ -630,20 +670,60 @@ function transformFrameworkSource(framework, source) {
       return { framework, label, code, template: pageTemplate };
     }
     const scriptMatch = src.match(/<script>([\s\S]*?)<\/script>/i);
-    let scriptBody = scriptMatch ? scriptMatch[1] : '';
-    const template = scriptMatch ? src.replace(scriptMatch[0], '').trim() : src;
+    let scriptBody = '';
+    let template = '';
+    if (scriptMatch) {
+      scriptBody = scriptMatch[1];
+      template = src.replace(scriptMatch[0], '').trim();
+    } else {
+      const svelteTplLines = [];
+      const svelteCodeLines = [];
+      for (const line of src.split(/\r?\n/)) {
+        if (/^\s*</.test(line) || /^\s*\{\s*[#:/]/.test(line)) svelteTplLines.push(line);
+        else svelteCodeLines.push(line);
+      }
+      scriptBody = svelteCodeLines.join('\n');
+      template = svelteTplLines.join('\n');
+    }
     const stateVars = [...scriptBody.matchAll(/\blet\s+(\w+)\s*=\s*\$state\s*\(/g)].map(m => m[1]);
-    const derivedVars = [...scriptBody.matchAll(/\blet\s+(\w+)\s*=\s*\$derived\s*\(/g)].map(m => m[1]);
-    scriptBody = scriptBody
-      .replace(/\blet\s+(\w+)\s*=\s*\$state\s*\(([^)]*)\)\s*;?/g, 'const __s_$1 = __rt.state($2);')
-      .replace(/\blet\s+(\w+)\s*=\s*\$derived\s*\(([^;]+)\)\s*;?/g, (_, name, expr) => {
-        let rewrittenExpr = expr;
-        for (const sv of stateVars) {
-          rewrittenExpr = rewrittenExpr.replace(new RegExp(`\\b${sv}\\b`, 'g'), `__s_${sv}.value`);
+    const derivedVars = [...scriptBody.matchAll(/\blet\s+(\w+)\s*=\s*\$derived(?:\.by)?\s*\(/g)].map(m => m[1]);
+    const fnNames = [...scriptBody.matchAll(/\bfunction\s+(\w+)/g)].map(m => m[1]);
+    const rewriteRuneCall = (text, kind, builder) => {
+      let out = '', idx = 0;
+      const re = new RegExp(`\\blet\\s+(\\w+)\\s*=\\s*\\$${kind}(?:\\.by)?\\s*\\(`, 'g');
+      let m;
+      while ((m = re.exec(text))) {
+        out += text.slice(idx, m.index);
+        let p = re.lastIndex, depth = 1;
+        while (p < text.length && depth > 0) {
+          const ch = text[p++];
+          if (ch === '"' || ch === "'" || ch === '`') {
+            while (p < text.length) {
+              const qch = text[p++];
+              if (qch === '\\') { p++; continue; }
+              if (qch === ch) break;
+            }
+          } else if (ch === '(') depth++;
+          else if (ch === ')') depth--;
         }
-        return `const __d_${name} = __rt.derived(function(){ return (${rewrittenExpr}); });`;
-      });
-    const code = `${scriptBody}\n__rt.renderSvelte({ stateVars: { ${stateVars.map(v => `${JSON.stringify(v)}: __s_${v}`).join(', ')} }, derivedVars: { ${derivedVars.map(v => `${JSON.stringify(v)}: __d_${v}`).join(', ')} } }, ${JSON.stringify(template)});`;
+        const inner = text.slice(re.lastIndex, p - 1).trim();
+        out += builder(m[1], inner);
+        idx = p;
+        if (text[idx] === ';') idx++;
+        re.lastIndex = idx;
+      }
+      return out + text.slice(idx);
+    };
+    scriptBody = rewriteRuneCall(scriptBody, 'state', (name, inner) => `const __s_${name} = __rt.state(${inner});`);
+    scriptBody = rewriteRuneCall(scriptBody, 'derived', (name, inner) => {
+      let rewritten = inner;
+      for (const sv of stateVars) rewritten = rewritten.replace(new RegExp(`\\b${sv}\\b`, 'g'), `__s_${sv}.value`);
+      for (const dv of derivedVars) rewritten = rewritten.replace(new RegExp(`\\b${dv}\\b`, 'g'), `__d_${dv}.value`);
+      return `const __d_${name} = __rt.derived(function(){ return (${rewritten}); });`;
+    });
+    for (const sv of stateVars) scriptBody = scriptBody.replace(new RegExp(`\\b${sv}\\b`, 'g'), `__s_${sv}.value`);
+    const svelteFnsObj = `{ ${fnNames.map(n => `${JSON.stringify(n)}: typeof ${n} === "function" ? ${n} : undefined`).join(', ')} }`;
+    const code = `${scriptBody}\n__rt.renderSvelte({ stateVars: { ${stateVars.map(v => `${JSON.stringify(v)}: __s_${v}`).join(', ')} }, derivedVars: { ${derivedVars.map(v => `${JSON.stringify(v)}: __d_${v}`).join(', ')} }, fns: ${svelteFnsObj} }, ${JSON.stringify(template)});`;
     return { framework, label, code, template };
   }
 
@@ -670,7 +750,9 @@ function transformFrameworkSource(framework, source) {
       }
       codeLines.push(line);
     }
-    const body = stripTsSyntax(codeLines.join('\n')).replace(/\bstatic\s+(\w+)\s*=\s*([^;]+);/g, '');
+    const body = stripTsSyntax(codeLines.join('\n'))
+      .replace(/\bstatic\s+styles\s*=\s*css`[\s\S]*?`;?/g, '')
+      .replace(/\bstatic\s+(\w+)\s*=\s*([^;]+);/g, '');
     const clsMatch = body.match(/class\s+(\w+)\s+extends\s+LitElement/);
     const defMatch = body.match(/customElements\.define\s*\(\s*["']([^"']+)["']\s*,\s*(\w+)/);
     const propsMatch = src.match(/static\s+properties\s*=\s*([\s\S]*?);/);
@@ -774,12 +856,14 @@ function createFrameworkMicroRuntime(framework, mountNode, logFn, eventSink) {
   function ref(initial) {
     var val = initial;
     return {
+      __isRef: true,
       get value() { return val; },
       set value(next) { val = next; currentRerender(); }
     };
   }
   function vueComputed(fn) {
     return {
+      __isRef: true,
       get value() { return fn(); }
     };
   }
@@ -945,49 +1029,493 @@ function createFrameworkMicroRuntime(framework, mountNode, logFn, eventSink) {
     mountNode._attachListeners(callbacks);
   }
 
+  // --- CSP-safe expression & template evaluator (zero eval / Function) ---
+  function tokenizeExpr(src) {
+    var tokens = [];
+    var i = 0;
+    while (i < src.length) {
+      var ch = src[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '"' || ch === "'" || ch === '`') {
+        var q = ch, s = ''; i++;
+        while (i < src.length) {
+          var c = src[i++];
+          if (c === '\\' && i < src.length) {
+            var esc = src[i++];
+            s += esc === 'n' ? '\n' : esc === 't' ? '\t' : esc;
+          } else if (c === q) break;
+          else s += c;
+        }
+        tokens.push({ t: 'str', v: s }); continue;
+      }
+      if (/\d/.test(ch) || (ch === '.' && /\d/.test(src[i + 1] || ''))) {
+        var numStr = '';
+        while (i < src.length && /[\d.]/.test(src[i])) numStr += src[i++];
+        tokens.push({ t: 'num', v: Number(numStr) }); continue;
+      }
+      if (/[A-Za-z_$]/.test(ch)) {
+        var id = '';
+        while (i < src.length && /[A-Za-z0-9_$]/.test(src[i])) id += src[i++];
+        tokens.push({ t: 'id', v: id }); continue;
+      }
+      var three = src.slice(i, i + 3);
+      if (three === '===' || three === '!==' || three === '...') {
+        tokens.push({ t: 'op', v: three }); i += 3; continue;
+      }
+      var two = src.slice(i, i + 2);
+      if (two === '&&' || two === '||' || two === '??' || two === '?.' || two === '<=' || two === '>=' || two === '==' || two === '!=' || two === '+=' || two === '-=' || two === '*=' || two === '++' || two === '--' || two === '=>') {
+        tokens.push({ t: 'op', v: two }); i += 2; continue;
+      }
+      tokens.push({ t: 'op', v: ch }); i++;
+    }
+    return tokens;
+  }
+
+  function unwrapProxy(val) {
+    return val && typeof val === 'object' && val.__isRef ? val.value : val;
+  }
+
+  function evalExpr(exprStr, env, opts) {
+    var tokens = tokenizeExpr(String(exprStr || ''));
+    if (!tokens.length) return undefined;
+    var p = 0;
+    var unwrap = Boolean(opts && opts.unwrapRefs);
+    var peek = function () { return tokens[p] || null; };
+    var take = function () { return tokens[p++] || null; };
+    var matchOp = function (op) { var t = peek(); if (t && t.t === 'op' && t.v === op) { p++; return true; } return false; };
+
+    function resolveIdent(name) {
+      if (name === 'true') return true;
+      if (name === 'false') return false;
+      if (name === 'null') return null;
+      if (name === 'undefined') return undefined;
+      if (name === 'Math') return Math;
+      if (name === 'Number') return Number;
+      if (name === 'String') return String;
+      if (name === 'Boolean') return Boolean;
+      if (name === 'Array') return Array;
+      if (name === 'Object') return Object;
+      if (name === 'JSON') return JSON;
+      if (env && Object.prototype.hasOwnProperty.call(env, name)) {
+        var v = env[name];
+        if (unwrap) return unwrapProxy(v);
+        if (v && typeof v === 'object' && '__svelteRef' in v) return v.__svelteRef.value;
+        return v;
+      }
+      return undefined;
+    }
+
+    function assignTarget(lhsSpec, op, rhs) {
+      if (!lhsSpec) return rhs;
+      if (lhsSpec.kind === 'var') {
+        var holder = env && env[lhsSpec.name];
+        if (holder && typeof holder === 'object' && ('__isRef' in holder || '__svelteRef' in holder)) {
+          var targetRef = holder.__svelteRef || holder;
+          var cur = targetRef.value;
+          var next = op === '+=' ? cur + rhs : op === '-=' ? cur - rhs : op === '*=' ? cur * rhs : rhs;
+          targetRef.value = next;
+          return next;
+        }
+        var oldVal = env[lhsSpec.name];
+        var nextVal = op === '+=' ? oldVal + rhs : op === '-=' ? oldVal - rhs : op === '*=' ? oldVal * rhs : rhs;
+        env[lhsSpec.name] = nextVal;
+        return nextVal;
+      }
+      if (lhsSpec.kind === 'member' && lhsSpec.obj != null) {
+        var curM = lhsSpec.obj[lhsSpec.prop];
+        var nextM = op === '+=' ? curM + rhs : op === '-=' ? curM - rhs : op === '*=' ? curM * rhs : rhs;
+        lhsSpec.obj[lhsSpec.prop] = nextM;
+        return nextM;
+      }
+      return rhs;
+    }
+
+    function parseSequence() {
+      var last;
+      while (p < tokens.length) {
+        last = parseAssign();
+        if (!matchOp(';')) break;
+      }
+      return last;
+    }
+
+    function parseArrowBody(paramNames, savedPos) {
+      // Capture body tokens until ',' or ')' or ';' at balanced depth
+      var bodyTokens = [];
+      var d = 0;
+      while (p < tokens.length) {
+        var t = peek();
+        if (d === 0 && t.t === 'op' && (t.v === ')' || t.v === ',' || t.v === ';')) break;
+        if (t.t === 'op' && (t.v === '(' || t.v === '[' || t.v === '{')) d++;
+        if (t.t === 'op' && (t.v === ')' || t.v === ']' || t.v === '}')) d--;
+        bodyTokens.push(take());
+      }
+      var bodySrc = bodyTokens.map(function (tk) { return tk.t === 'str' ? JSON.stringify(tk.v) : String(tk.v); }).join(' ');
+      return function () {
+        var childEnv = Object.create(env || {});
+        for (var k in env) if (Object.prototype.hasOwnProperty.call(env, k)) childEnv[k] = env[k];
+        for (var i = 0; i < paramNames.length; i++) childEnv[paramNames[i]] = arguments[i];
+        return evalExpr(bodySrc, childEnv, opts);
+      };
+    }
+
+    function parseAssign() {
+      var checkpoint = p;
+      var t0 = peek();
+      if (t0 && t0.t === 'id' && tokens[p + 1] && tokens[p + 1].t === 'op' && tokens[p + 1].v === '=>') {
+        p += 2;
+        return parseArrowBody([t0.v], checkpoint);
+      }
+      var left = parseTernary();
+      var t = peek();
+      if (t && t.t === 'op' && (t.v === '=' || t.v === '+=' || t.v === '-=' || t.v === '*=')) {
+        var op = take().v;
+        // Re-detect simple variable assignment target
+        if (tokens[checkpoint] && tokens[checkpoint].t === 'id' && tokens[checkpoint + 1] === t) {
+          return assignTarget({ kind: 'var', name: tokens[checkpoint].v }, op, parseAssign());
+        }
+        return parseAssign();
+      }
+      return left;
+    }
+
+    function parseTernary() {
+      var cond = parseNullish();
+      if (matchOp('?')) {
+        var yes = parseAssign();
+        matchOp(':');
+        var no = parseAssign();
+        return cond ? yes : no;
+      }
+      return cond;
+    }
+
+    function parseNullish() {
+      var left = parseOr();
+      while (matchOp('??')) {
+        var right = parseOr();
+        left = left !== null && left !== undefined ? left : right;
+      }
+      return left;
+    }
+
+    function parseOr() {
+      var left = parseAnd();
+      while (matchOp('||')) {
+        var right = parseAnd();
+        left = left || right;
+      }
+      return left;
+    }
+
+    function parseAnd() {
+      var left = parseEq();
+      while (matchOp('&&')) {
+        var right = parseEq();
+        left = left && right;
+      }
+      return left;
+    }
+
+    function parseEq() {
+      var left = parseRel();
+      var t;
+      while ((t = peek()) && t.t === 'op' && (t.v === '===' || t.v === '!==' || t.v === '==' || t.v === '!=')) {
+        var op = take().v;
+        var right = parseRel();
+        left = op === '===' ? left === right : op === '!==' ? left !== right : op === '==' ? left == right : left != right;
+      }
+      return left;
+    }
+
+    function parseRel() {
+      var left = parseAdd();
+      var t;
+      while ((t = peek()) && t.t === 'op' && (t.v === '<' || t.v === '<=' || t.v === '>' || t.v === '>=')) {
+        var op = take().v;
+        var right = parseAdd();
+        left = op === '<' ? left < right : op === '<=' ? left <= right : op === '>' ? left > right : left >= right;
+      }
+      return left;
+    }
+
+    function parseAdd() {
+      var left = parseMul();
+      var t;
+      while ((t = peek()) && t.t === 'op' && (t.v === '+' || t.v === '-')) {
+        var op = take().v;
+        var right = parseMul();
+        left = op === '+' ? left + right : left - right;
+      }
+      return left;
+    }
+
+    function parseMul() {
+      var left = parseUnary();
+      var t;
+      while ((t = peek()) && t.t === 'op' && (t.v === '*' || t.v === '/' || t.v === '%')) {
+        var op = take().v;
+        var right = parseUnary();
+        left = op === '*' ? left * right : op === '/' ? left / right : left % right;
+      }
+      return left;
+    }
+
+    function parseUnary() {
+      if (matchOp('!')) return !parseUnary();
+      if (matchOp('-')) return -parseUnary();
+      if (matchOp('+')) return +parseUnary();
+      if (matchOp('++') || matchOp('--')) {
+        var op = tokens[p - 1].v;
+        var nxt = peek();
+        if (nxt && nxt.t === 'id') {
+          p++;
+          return assignTarget({ kind: 'var', name: nxt.v }, op === '++' ? '+=' : '-=', 1);
+        }
+      }
+      if (peek() && peek().t === 'id' && peek().v === 'typeof') { p++; return typeof parseUnary(); }
+      return parsePostfix();
+    }
+
+    function parsePostfix() {
+      var startPos = p;
+      var val = parsePrimary();
+      var parentObj = null;
+      while (p < tokens.length) {
+        if (matchOp('.') || matchOp('?.')) {
+          var isOpt = tokens[p - 1].v === '?.';
+          var prop = take();
+          if (val == null && isOpt) {
+            val = undefined; parentObj = null;
+            // Skip remaining chained calls/props on nullish optional chain
+            while (matchOp('(')) { var cd = 1; while (p < tokens.length && cd > 0) { var ct = take(); if (ct.v === '(') cd++; else if (ct.v === ')') cd--; } }
+            continue;
+          }
+          parentObj = val;
+          val = val == null ? undefined : val[prop ? prop.v : ''];
+          if (unwrap) val = unwrapProxy(val);
+        } else if (matchOp('[')) {
+          var idxVal = parseAssign();
+          matchOp(']');
+          parentObj = val;
+          val = val == null ? undefined : val[idxVal];
+          if (unwrap) val = unwrapProxy(val);
+        } else if (matchOp('(')) {
+          var args = [];
+          while (peek() && !(peek().t === 'op' && peek().v === ')')) {
+            args.push(parseAssign());
+            if (!matchOp(',')) break;
+          }
+          matchOp(')');
+          val = typeof val === 'function' ? val.apply(parentObj, args) : undefined;
+          parentObj = null;
+        } else if (matchOp('++') || matchOp('--')) {
+          var pop = tokens[p - 1].v;
+          if (tokens[startPos] && tokens[startPos].t === 'id') {
+            var cur = resolveIdent(tokens[startPos].v);
+            assignTarget({ kind: 'var', name: tokens[startPos].v }, pop === '++' ? '+=' : '-=', 1);
+            val = cur;
+          }
+        } else {
+          break;
+        }
+      }
+      return val;
+    }
+
+    function parsePrimary() {
+      var t = peek();
+      if (!t) return undefined;
+      if (t.t === 'num' || t.t === 'str') { p++; return t.v; }
+      if (t.t === 'id') { p++; return resolveIdent(t.v); }
+      if (matchOp('(')) {
+        // Check arrow function (a, b) => ...
+        var save = p;
+        var names = [];
+        var maybeArrow = true;
+        if (!(peek() && peek().v === ')')) {
+          while (peek()) {
+            var tk = take();
+            if (tk.t !== 'id') { maybeArrow = false; break; }
+            names.push(tk.v);
+            if (matchOp(',')) continue;
+            break;
+          }
+        }
+        if (maybeArrow && matchOp(')') && matchOp('=>')) return parseArrowBody(names, save);
+        p = save;
+        var inner = parseAssign();
+        matchOp(')');
+        return inner;
+      }
+      if (matchOp('[')) {
+        var arr = [];
+        while (peek() && !(peek().t === 'op' && peek().v === ']')) {
+          arr.push(parseAssign());
+          if (!matchOp(',')) break;
+        }
+        matchOp(']');
+        return arr;
+      }
+      p++;
+      return undefined;
+    }
+
+    return parseSequence();
+  }
+
   function renderAngular(scope, template) {
+    function evalAngular(expr, extra) {
+      var env = Object.assign({}, scope, extra || {});
+      return evalExpr(expr, env);
+    }
+    function scanBalanced(str, start, openCh, closeCh) {
+      var depth = 0, i = start;
+      while (i < str.length) {
+        var ch = str[i];
+        if (ch === '"' || ch === "'" || ch === '`') {
+          var q = ch; i++;
+          while (i < str.length) {
+            if (str[i] === '\\') i += 2;
+            else if (str[i] === q) { i++; break; }
+            else i++;
+          }
+          continue;
+        }
+        if (ch === openCh) depth++;
+        else if (ch === closeCh) { depth--; if (depth === 0) return i; }
+        i++;
+      }
+      return -1;
+    }
+    function splitTopLevelSemicolon(str) {
+      var depth = 0;
+      for (var i = 0; i < str.length; i++) {
+        var ch = str[i];
+        if (ch === '(' || ch === '[') depth++;
+        else if (ch === ')' || ch === ']') depth--;
+        else if (ch === ';' && depth === 0) return [str.slice(0, i), str.slice(i + 1)];
+      }
+      return [str, ''];
+    }
+    function expandAngularBlocks(tpl, extra) {
+      var out = '', i = 0;
+      while (i < tpl.length) {
+        if (tpl.slice(i, i + 3) === '@if' && /^\s*\(/.test(tpl.slice(i + 3))) {
+          var openP = tpl.indexOf('(', i + 3), closeP = scanBalanced(tpl, openP, '(', ')');
+          if (closeP > openP) {
+            var cond = tpl.slice(openP + 1, closeP);
+            var openB = tpl.indexOf('{', closeP + 1);
+            var closeB = openB > closeP ? scanBalanced(tpl, openB, '{', '}') : -1;
+            if (closeB > openB) {
+              var yesBody = tpl.slice(openB + 1, closeB), noBody = '', nextPos = closeB + 1;
+              var afterYes = tpl.slice(nextPos).match(/^\s*@else\s*\{/);
+              if (afterYes) {
+                var eOpenB = nextPos + afterYes[0].length - 1;
+                var eCloseB = scanBalanced(tpl, eOpenB, '{', '}');
+                if (eCloseB > eOpenB) { noBody = tpl.slice(eOpenB + 1, eCloseB); nextPos = eCloseB + 1; }
+              }
+              out += evalAngular(cond, extra) ? expandAngularBlocks(yesBody, extra) : expandAngularBlocks(noBody, extra);
+              i = nextPos;
+              continue;
+            }
+          }
+        }
+        if (tpl.slice(i, i + 4) === '@for' && /^\s*\(/.test(tpl.slice(i + 4))) {
+          var fOpenP = tpl.indexOf('(', i + 4), fCloseP = scanBalanced(tpl, fOpenP, '(', ')');
+          if (fCloseP > fOpenP) {
+            var header = splitTopLevelSemicolon(tpl.slice(fOpenP + 1, fCloseP))[0];
+            var ofMatch = header.match(/^\s*(\w+)\s+of\s+([\s\S]+)$/);
+            var fOpenB = tpl.indexOf('{', fCloseP + 1);
+            var fCloseB = fOpenB > fCloseP ? scanBalanced(tpl, fOpenB, '{', '}') : -1;
+            if (ofMatch && fCloseB > fOpenB) {
+              var itemVar = ofMatch[1], listExpr = ofMatch[2].trim();
+              var loopBody = tpl.slice(fOpenB + 1, fCloseB), emptyBody = '', nextFPos = fCloseB + 1;
+              var afterFor = tpl.slice(nextFPos).match(/^\s*@empty\s*\{/);
+              if (afterFor) {
+                var emOpenB = nextFPos + afterFor[0].length - 1;
+                var emCloseB = scanBalanced(tpl, emOpenB, '{', '}');
+                if (emCloseB > emOpenB) { emptyBody = tpl.slice(emOpenB + 1, emCloseB); nextFPos = emCloseB + 1; }
+              }
+              var list = evalAngular(listExpr, extra);
+              if (!Array.isArray(list)) list = [];
+              if (!list.length) {
+                out += emptyBody ? expandAngularBlocks(emptyBody, extra) : '';
+              } else {
+                out += list.map(function (item, idx) {
+                  var child = Object.assign({}, extra || {});
+                  child[itemVar] = item;
+                  child.$index = idx;
+                  return renderInterpolations(expandAngularBlocks(loopBody, child), child);
+                }).join('');
+              }
+              i = nextFPos;
+              continue;
+            }
+          }
+        }
+        out += tpl[i++];
+      }
+      return renderInterpolations(out, extra);
+    }
+    function renderInterpolations(tpl, extra) {
+      return tpl.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
+        var v = evalAngular(expr, extra);
+        return v === undefined || v === null ? '' : escapeStr(v);
+      });
+    }
     function draw() {
       if (!template) {
         setOutput("<pre>" + escapeStr(logs.join("\n")) + "</pre>");
         return;
       }
-      var htmlOut = "";
-      var forMatch = template.match(/@for\s*\(\s*(\w+)\s+of\s+([\w.()]+)\s*;\s*track\s+[^)]+\)\s*\{([\s\S]*?)\}(?:\s*@empty\s*\{([\s\S]*?)\})?/);
-      var inputTagMatch = template.match(/<input[^>]*>/i);
-      var inputHtml = "";
-      if (inputTagMatch) {
-        inputHtml = '<input data-fw-angular-input="1" value="' + escapeStr(scope.query ? scope.query() : "") + '">';
-      }
-      if (forMatch) {
-        var itemVar = forMatch[1];
-        var listExpr = forMatch[2].replace("()", "");
-        var list = typeof scope[listExpr] === "function" ? scope[listExpr]() : [];
-        var bodyTpl = forMatch[3];
-        var emptyTpl = forMatch[4] || "";
-        var itemsHtml = list.length
-          ? list.map(function (item) {
-              return bodyTpl.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
-                var prop = expr.trim().replace(new RegExp("^" + itemVar + "\\."), "");
-                return escapeStr(item && item[prop] !== undefined ? item[prop] : "");
-              });
-            }).join("")
-          : emptyTpl;
-        htmlOut = inputHtml + itemsHtml;
-      } else {
-        var rendered = template.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
-          var clean = expr.trim().replace(/\(\)$/, "");
-          var val = typeof scope[clean] === "function" ? scope[clean]() : scope[clean];
-          return escapeStr(val);
-        });
-        htmlOut = inputHtml + rendered;
-      }
+      var clickHandlers = [];
+      var inputHandlers = [];
+      var htmlOut = expandAngularBlocks(template, {});
+      htmlOut = htmlOut.replace(/<input([^>]*)>/gi, function (full, attrs) {
+        var valExpr = attrs.match(/\[value\]\s*=\s*"([^"]+)"/i);
+        var curVal = valExpr ? evalAngular(valExpr[1], {}) : (scope.query ? scope.query() : '');
+        var inpExpr = attrs.match(/\(input\)\s*=\s*"([^"]+)"/i);
+        var refMatch = attrs.match(/#(\w+)/);
+        var idx = inputHandlers.length;
+        inputHandlers.push({ stmt: inpExpr ? inpExpr[1] : null, refName: refMatch ? refMatch[1] : null });
+        var cleaned = attrs.replace(/\[value\]\s*=\s*"[^"]+"/gi, '').replace(/\(input\)\s*=\s*"[^"]+"/gi, '').replace(/#\w+/g, '');
+        if (!/\bvalue=/i.test(cleaned)) cleaned += ' value="' + escapeStr(curVal == null ? '' : curVal) + '"';
+        return '<input' + cleaned + ' data-fw-angular-input="' + idx + '">';
+      });
+      htmlOut = htmlOut.replace(/<button([^>]*)>/gi, function (full, attrs) {
+        var clickExpr = attrs.match(/\(click\)\s*=\s*"([^"]+)"/i);
+        if (!clickExpr) return full;
+        var cidx = clickHandlers.length;
+        clickHandlers.push(clickExpr[1]);
+        var cleaned = attrs.replace(/\(click\)\s*=\s*"[^"]+"/gi, '');
+        return '<button' + cleaned + ' data-fw-click="' + cidx + '">';
+      });
       setOutput(htmlOut);
       bindInteractiveDom({
-        onInput: function (val) {
-          if (typeof scope.update === "function") {
-            scope.update(val === "" ? NaN : Number(val));
+        onClick: function (selector) {
+          var m = String(selector || '').match(/data-fw-click="(\d+)"/);
+          var idx = m ? Number(m[1]) : 0;
+          if (clickHandlers[idx]) {
+            evalAngular(clickHandlers[idx], {});
             draw();
-          } else if (scope.query && typeof scope.query.set === "function") {
+          }
+        },
+        onInput: function (val, el) {
+          var idxAttr = el && el.getAttribute && el.getAttribute('data-fw-angular-input');
+          var entry = idxAttr != null ? inputHandlers[Number(idxAttr)] : inputHandlers[0];
+          if (entry && entry.stmt) {
+            var strVal = String(val == null ? '' : val);
+            var numVal = strVal.trim() === '' ? NaN : Number(strVal);
+            var eventObj = { target: { value: strVal, valueAsNumber: numVal } };
+            var extra = { $event: eventObj };
+            if (entry.refName) extra[entry.refName] = eventObj.target;
+            evalAngular(entry.stmt, extra);
+            draw();
+          } else if (typeof scope.update === 'function') {
+            scope.update(val === '' ? NaN : Number(val));
+            draw();
+          } else if (scope.query && typeof scope.query.set === 'function') {
             scope.query.set(String(val));
             draw();
           }
@@ -999,49 +1527,67 @@ function createFrameworkMicroRuntime(framework, mountNode, logFn, eventSink) {
   }
 
   function renderVue(scope, template) {
+    function evalVue(expr, extra) {
+      var env = Object.assign({}, scope, extra || {});
+      return evalExpr(expr, env, { unwrapRefs: true });
+    }
+    function expandVue(tpl, extra) {
+      var out = tpl;
+      out = out.replace(/<(\w+)([^>]*)\bv-for\s*=\s*"\s*(?:\(\s*(\w+)\s*,\s*(\w+)\s*\)|(\w+))\s+in\s+([^"]+)\s*"([^>]*)>([\s\S]*?)<\/\1>/gi, function (_, tag, pre, itemA, idxVar, itemB, listExpr, post, inner) {
+        var itemVar = itemA || itemB;
+        var list = evalVue(listExpr, extra);
+        if (!Array.isArray(list)) list = [];
+        return list.map(function (item, idx) {
+          var child = Object.assign({}, extra || {});
+          child[itemVar] = item;
+          if (idxVar) child[idxVar] = idx;
+          return '<' + tag + pre + post + '>' + expandVue(inner, child) + '</' + tag + '>';
+        }).join('');
+      });
+      out = out.replace(/<(\w+)([^>]*)\bv-if\s*=\s*"([^"]+)"([^>]*)>([\s\S]*?)<\/\1>(?:\s*<(\w+)([^>]*)\bv-else\b([^>]*)>([\s\S]*?)<\/\6>)?/gi, function (_, tag, pre, cond, post, inner, eTag, ePre, ePost, eInner) {
+        if (evalVue(cond, extra)) return '<' + tag + pre + post + '>' + expandVue(inner, extra) + '</' + tag + '>';
+        return eTag ? '<' + eTag + ePre + ePost + '>' + expandVue(eInner, extra) + '</' + eTag + '>' : '';
+      });
+      return out.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
+        var val = evalVue(expr, extra);
+        return val === undefined || val === null ? '' : escapeStr(val);
+      });
+    }
     function draw() {
       if (!template) {
         setOutput("<pre>" + escapeStr(logs.join("\n")) + "</pre>");
         return;
       }
-      var htmlOut = template;
-      var vForMatch = htmlOut.match(/<(\w+)[^>]*\bv-for\s*=\s*"(\w+)\s+in\s+(\w+)"[^>]*>([\s\S]*?)<\/\1>/i);
-      if (vForMatch) {
-        var tag = vForMatch[1], itemVar = vForMatch[2], listKey = vForMatch[3], inner = vForMatch[4];
-        var listRef = scope[listKey];
-        var list = listRef && "value" in listRef ? listRef.value : (Array.isArray(listRef) ? listRef : []);
-        var renderedList = list.map(function (item) {
-          return "<" + tag + ">" + inner.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
-            return escapeStr(expr.trim() === itemVar ? item : "");
-          }) + "</" + tag + ">";
-        }).join("");
-        htmlOut = htmlOut.replace(vForMatch[0], renderedList);
-      }
+      var clickHandlers = [];
+      var htmlOut = expandVue(template, {});
       htmlOut = htmlOut.replace(/<input([^>]*)\bv-model\s*=\s*"(\w+)"([^>]*)>/gi, function (_, pre, modelKey, post) {
-        var cur = scope[modelKey] ? scope[modelKey].value : "";
-        return "<input" + pre + ' value="' + escapeStr(cur) + '" data-fw-model="' + modelKey + '"' + post + ">";
+        var cur = scope[modelKey] && 'value' in scope[modelKey] ? scope[modelKey].value : '';
+        return '<input' + pre + ' value="' + escapeStr(cur) + '" data-fw-model="' + modelKey + '"' + post + '>';
       });
-      htmlOut = htmlOut.replace(/\{\{\s*([^}]+)\s*\}\}/g, function (_, expr) {
-        var e = expr.trim();
-        if (e.indexOf("selected?.title") >= 0) {
-          var sel = scope.selected ? scope.selected.value : null;
-          return escapeStr(sel ? sel.title : "Course unavailable");
-        }
-        var target = scope[e];
-        if (target && typeof target === "object" && "value" in target) return escapeStr(target.value);
-        return escapeStr(target);
+      htmlOut = htmlOut.replace(/<(\w+)([^>]*)\s(?:@click|v-on:click)\s*=\s*"([^"]+)"([^>]*)>/gi, function (_, tag, pre, stmt, post) {
+        var cid = clickHandlers.length;
+        clickHandlers.push(stmt);
+        return '<' + tag + pre + ' data-fw-click="' + cid + '"' + post + '>';
       });
       setOutput(htmlOut);
       bindInteractiveDom({
+        onClick: function (selector) {
+          var m = String(selector || '').match(/data-fw-click="(\d+)"/);
+          var idx = m ? Number(m[1]) : 0;
+          if (clickHandlers[idx]) {
+            evalVue(clickHandlers[idx], {});
+            draw();
+          }
+        },
         onInput: function (val, el) {
-          var modelKey = (el && el.getAttribute && el.getAttribute("data-fw-model")) || "query";
-          if (scope[modelKey] && "value" in scope[modelKey]) {
+          var modelKey = (el && el.getAttribute && el.getAttribute('data-fw-model')) || Object.keys(scope).find(function (k) { return scope[k] && scope[k].__isRef; }) || 'query';
+          if (scope[modelKey] && 'value' in scope[modelKey]) {
             scope[modelKey].value = String(val);
             draw();
           }
         },
         onRoute: function (path) {
-          var seg = String(path || "").split("/").filter(Boolean).pop() || "";
+          var seg = String(path || '').split('/').filter(Boolean).pop() || '';
           currentRoute.params.id = seg;
           currentRoute.params.slug = seg;
           draw();
@@ -1053,37 +1599,79 @@ function createFrameworkMicroRuntime(framework, mountNode, logFn, eventSink) {
   }
 
   function renderSvelte(ctx, template) {
+    var env = Object.assign({}, ctx.fns || {});
+    Object.keys(ctx.stateVars || {}).forEach(function (k) {
+      env[k] = { __svelteRef: ctx.stateVars[k] };
+    });
+    Object.keys(ctx.derivedVars || {}).forEach(function (k) {
+      env[k] = { __svelteRef: ctx.derivedVars[k] };
+    });
     function readVar(name) {
       if (ctx.stateVars[name]) return ctx.stateVars[name].value;
       if (ctx.derivedVars[name]) return ctx.derivedVars[name].value;
-      return "";
+      return '';
+    }
+    function evalSvelte(expr, extra) {
+      var localEnv = Object.assign({}, env, extra || {});
+      return evalExpr(expr, localEnv);
+    }
+    function expandSvelte(tpl, extra) {
+      var out = tpl;
+      out = out.replace(/\{#each\s+([^\s}]+)\s+as\s+(\w+)(?:\s*,\s*(\w+))?\}([\s\S]*?)\{\/each\}/g, function (_, listExpr, itemVar, idxVar, inner) {
+        var list = evalSvelte(listExpr, extra);
+        if (!Array.isArray(list)) list = [];
+        return list.map(function (item, idx) {
+          var child = Object.assign({}, extra || {});
+          child[itemVar] = item;
+          if (idxVar) child[idxVar] = idx;
+          return expandSvelte(inner, child);
+        }).join('');
+      });
+      out = out.replace(/\{#if\s+([^}]+)\}([\s\S]*?)(?:\{:else\}([\s\S]*?))?\{\/if\}/g, function (_, cond, yes, no) {
+        return evalSvelte(cond, extra) ? expandSvelte(yes, extra) : expandSvelte(no || '', extra);
+      });
+      return out;
     }
     function draw() {
-      var htmlOut = template;
-      var clickExprMatch = htmlOut.match(/onclick\s*=\s*\{\(\)\s*=>\s*([^}]+)\}/);
-      htmlOut = htmlOut.replace(/onclick\s*=\s*\{\(\)\s*=>\s*[^}]+\}/g, 'data-fw-click="1"');
+      var clickHandlers = [];
+      var htmlOut = expandSvelte(template, {});
+      htmlOut = htmlOut.replace(/onclick\s*=\s*\{\s*(?:\(\)\s*=>\s*)?([\s\S]*?)\s*\}/g, function (_, stmt) {
+        var cid = clickHandlers.length;
+        clickHandlers.push(stmt.trim());
+        return 'data-fw-click="' + cid + '"';
+      });
       htmlOut = htmlOut.replace(/bind:value=\{(\w+)\}/g, function (_, name) {
         return 'data-fw-bind="' + name + '" value="' + escapeStr(readVar(name)) + '"';
       });
-      htmlOut = htmlOut.replace(/\{(\w+)\}/g, function (_, name) {
-        return escapeStr(readVar(name));
+      htmlOut = htmlOut.replace(/\{([^}]+)\}/g, function (_, expr) {
+        var trimmed = expr.trim();
+        if (/^[#:\/]/.test(trimmed)) return '';
+        var val = evalSvelte(trimmed, {});
+        return val === undefined || val === null ? '' : escapeStr(val);
       });
       setOutput(htmlOut);
       bindInteractiveDom({
-        onClick: function () {
-          if (clickExprMatch) {
-            var m = clickExprMatch[1].match(/(\w+)\s*\+=\s*(\d+)/);
-            if (m && ctx.stateVars[m[1]]) {
-              ctx.stateVars[m[1]].value = Number(ctx.stateVars[m[1]].value || 0) + Number(m[2]);
-              draw();
-            }
+        onClick: function (selector) {
+          var m = String(selector || '').match(/data-fw-click="(\d+)"/);
+          var idx = m ? Number(m[1]) : 0;
+          var stmt = clickHandlers[idx];
+          if (stmt) {
+            evalSvelte(/^[A-Za-z_]\w*$/.test(stmt) ? stmt + '()' : stmt, {});
+            draw();
           }
         },
         onInput: function (val, el) {
-          var varName = (el && el.getAttribute && el.getAttribute("data-fw-bind")) || Object.keys(ctx.stateVars)[0];
+          var varName = (el && el.getAttribute && el.getAttribute('data-fw-bind')) || Object.keys(ctx.stateVars)[0];
           if (varName && ctx.stateVars[varName]) {
-            var str = String(val == null ? "" : val).trim();
-            ctx.stateVars[varName].value = str === "" ? null : Number(str);
+            var prev = ctx.stateVars[varName].value;
+            var isNum = typeof prev === 'number' || prev === undefined || (el && el.getAttribute && el.getAttribute('type') === 'number');
+            var str = String(val == null ? '' : val);
+            if (isNum) {
+              var trimmed = str.trim();
+              ctx.stateVars[varName].value = trimmed === '' ? undefined : Number(trimmed);
+            } else {
+              ctx.stateVars[varName].value = str;
+            }
             draw();
           }
         }
@@ -1205,9 +1793,12 @@ function createFrameworkMicroRuntime(framework, mountNode, logFn, eventSink) {
       });
       setOutput(parts.join(""));
       bindInteractiveDom({
-        onClick: function () {
-          if (clickHandlers[0]) {
-            clickHandlers[0].fn();
+        onClick: function (selector) {
+          var m = String(selector || '').match(/data-fw-lit-click="(\d+)"/);
+          var idx = m ? Number(m[1]) : 0;
+          var target = clickHandlers[idx] || clickHandlers[0];
+          if (target) {
+            target.fn();
             draw();
           }
         }
@@ -1464,14 +2055,12 @@ function evaluateFrameworkSnippet({ framework, source, interactions = [], assert
         globalThis.__fwMount = __mount;
         ${program};
         return {
-          logs: globalThis.__fwLogs,
-          events: globalThis.__fwEvents
+          getLogs: function () { return globalThis.__fwLogs.slice(); },
+          getEvents: function () { return globalThis.__fwEvents.slice(); }
         };
       })
     `);
     const out = runnerFactory(dom);
-    logs.push(...(out?.logs || []));
-    events.push(...(out?.events || []));
 
     const assertionResults = [];
     if (Array.isArray(assertions) && assertions.length) {
@@ -1489,7 +2078,8 @@ function evaluateFrameworkSnippet({ framework, source, interactions = [], assert
           const ok = count === step.expectCount.count;
           assertionResults.push({ index: i, passed: ok, detail: `count=${count}` });
         } else if (step.expectEvent) {
-          const ok = events.some(e => e.type === step.expectEvent.type && (!step.expectEvent.detail || JSON.stringify(e.detail) === JSON.stringify(step.expectEvent.detail)));
+          const curEvents = out.getEvents();
+          const ok = curEvents.some(e => e.type === step.expectEvent.type && (!step.expectEvent.detail || JSON.stringify(e.detail) === JSON.stringify(step.expectEvent.detail)));
           assertionResults.push({ index: i, passed: ok, detail: `event=${step.expectEvent.type}` });
         }
       }
@@ -1498,6 +2088,9 @@ function evaluateFrameworkSnippet({ framework, source, interactions = [], assert
         dom.runInteraction(step);
       }
     }
+
+    logs.push(...(out?.getLogs ? out.getLogs() : []));
+    events.push(...(out?.getEvents ? out.getEvents() : []));
 
     const text = [dom.textContent, ...logs].filter(Boolean).join('\n');
     return {
@@ -1531,6 +2124,7 @@ function evaluateFrameworkInFrameHtml({ framework, source, interactions = [], as
   const payloadJs = `
 ${runtimeSource}
 (function () {
+  try {
   var __mountRaw = document.querySelector("#fw-root");
   var __callbacks = {};
   var __mountProxy = {
@@ -1625,6 +2219,9 @@ ${runtimeSource}
     passed: __results.length ? __results.every(function (r) { return r.passed; }) : true,
     results: __results
   }, "*");
+  } catch (err) {
+    parent.postMessage({ kind: "fw-error", id: ${JSON.stringify(runId)}, error: String(err && err.message ? err.message : err) }, "*");
+  }
 })();
 `;
 
@@ -1634,11 +2231,25 @@ ${runtimeSource}
     var blob = new Blob([${JSON.stringify(payloadJs).replace(/</g, '\\u003c')}], { type: "text/javascript" });
     var url = URL.createObjectURL(blob);
     var script = document.createElement("script");
-    script.src = url;
-    script.onload = function () { URL.revokeObjectURL(url); };
-    script.onerror = function () {
+    var syntaxError = null;
+    var onSyntax = function (e) {
+      if (!syntaxError) syntaxError = (e && (e.error || e.message)) || "Syntax error in framework snippet.";
+    };
+    globalThis.addEventListener && globalThis.addEventListener("error", onSyntax);
+    var cleanup = function () {
       URL.revokeObjectURL(url);
-      parent.postMessage({ kind: "fw-error", id: ${JSON.stringify(runId)}, error: "Could not execute simulated micro-runtime." }, "*");
+      globalThis.removeEventListener && globalThis.removeEventListener("error", onSyntax);
+    };
+    script.src = url;
+    script.onload = function () {
+      cleanup();
+      if (syntaxError) {
+        parent.postMessage({ kind: "fw-error", id: ${JSON.stringify(runId)}, error: String(syntaxError && syntaxError.message ? syntaxError.message : syntaxError) }, "*");
+      }
+    };
+    script.onerror = function () {
+      cleanup();
+      parent.postMessage({ kind: "fw-error", id: ${JSON.stringify(runId)}, error: String(syntaxError && syntaxError.message ? syntaxError.message : (syntaxError || "Could not execute simulated micro-runtime.")) }, "*");
     };
     document.head.append(script);
   } catch (err) {
@@ -1700,7 +2311,7 @@ function bindFrameworkLab(lab, key, options = {}) {
     if (out) out.textContent = verifyAssertions ? 'Checking assertions…' : `Running ${frameworkRuntimeLabel(lab.framework)}…`;
     frame = document.createElement('iframe');
     frame.className = 'typed-frame';
-    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.setAttribute('sandbox', 'allow-scripts allow-forms');
     frame.title = `${lab.language || 'Framework'} micro-runtime preview`;
     (preview || document.body).append(frame);
     frame.srcdoc = evaluateFrameworkInFrameHtml({

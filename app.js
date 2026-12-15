@@ -38,22 +38,82 @@ function bookmark(c,withText=false) {
   const active=saved.has(c.slug);
   return `<button class="save" data-save="${c.slug}" aria-pressed="${active}" aria-label="Bookmark ${escapeHtml(c.title)}"><svg viewBox="0 0 24 24" width="18" height="18" fill="${active?'currentColor':'none'}" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 4h12v17l-6-4-6 4z"/></svg>${withText?(active?'Saved':'Save course'):''}</button>`;
 }
+// Right and wrong answers must look different, and say so in words as well as colour.
+function markAnswer(buttons,picked,passed) {
+  for(const button of buttons){
+    button.setAttribute('aria-pressed',String(button===picked));
+    if(button===picked)button.dataset.result=passed?'right':'wrong';
+    else delete button.dataset.result;
+  }
+}
+function answerFeedback(passed,text='') {
+  const detail=String(text);
+  if(passed)return /^(correct|yes|exactly|right)\b/i.test(detail)?detail:'Correct. '+detail;
+  return /^not quite\b/i.test(detail)?detail:'Not quite. '+detail;
+}
+function closeNavMenus() {
+  const nav = document.querySelector('#main-nav');
+  const toggle = document.querySelector('#nav-toggle');
+  const more = document.querySelector('#nav-more');
+  nav?.classList?.remove('is-open');
+  toggle?.setAttribute?.('aria-expanded', 'false');
+  if (more) more.open = false;
+}
 function updateNav() {
   saved = readSet(storageKey);
   document.querySelector('#saved-count').textContent=saved.size;
   document.querySelectorAll('header nav a, #sync-link').forEach(link=>link.removeAttribute('aria-current'));
   const syncView = !course && params.get('view')==='sync';
-  const online = params.get('view')==='online' || (course && params.has('lesson'));
-  const roadmap = course?.roadmap || (!course && ['roadmap','plan'].includes(params.get('view')));
-  const planView=(!course&&params.get('view')==='plan')||Boolean(typeof activePlan==='function'&&activePlan(params.get('goal'))&&course);
-  document.querySelector(syncView?'#sync-link':planView?'#plan-link':roadmap?'#roadmap-link':online?'#online-link':savedView?'#saved-link':allView||course?'#catalog-link':'#path-link')?.setAttribute('aria-current','page');
+  const dashView = !course && ['dashboard','portfolio'].includes(params.get('view'));
+  const reviewView = !course && params.get('view')==='review';
+  const view = params.get('view');
+  // A course and all its lessons stay under one heading, however the learner reached them.
+  const activeSel = course?(course.roadmap?'#roadmap-link':'#catalog-link'):syncView?'#sync-link':dashView?'#dashboard-link':reviewView?'#review-link':view==='plan'?'#plan-link':view==='roadmap'?'#roadmap-link':view==='online'?'#online-link':savedView?'#saved-link':allView?'#catalog-link':params.get('path')==='web'?'#path-link':'';
+  if(activeSel)document.querySelector(activeSel)?.setAttribute('aria-current','page');
+  const more = document.querySelector('#nav-more');
+  if (more) {
+    if (['#online-link', '#path-link', '#saved-link'].includes(activeSel)) more.setAttribute('data-active', 'true');
+    else more.removeAttribute('data-active');
+  }
+  closeNavMenus();
 }
-function section(title,list,numbered=false) {
+if (typeof document !== 'undefined') {
+  const navToggleBtn = document.querySelector('#nav-toggle');
+  const navEl = document.querySelector('#main-nav');
+  const navMoreEl = document.querySelector('#nav-more');
+  if (navToggleBtn && navEl) {
+    navToggleBtn.addEventListener('click', () => {
+      const opening = !navEl.classList.contains('is-open');
+      navEl.classList.toggle('is-open', opening);
+      navToggleBtn.setAttribute('aria-expanded', String(opening));
+      if (navMoreEl) navMoreEl.open = opening;
+    });
+  }
+  document.addEventListener('click', event => {
+    if (!navMoreEl?.open) return;
+    if (navEl?.classList?.contains('is-open')) return;
+    if (!navMoreEl.contains(event.target)) navMoreEl.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (navMoreEl?.open || navEl?.classList?.contains('is-open')) {
+      closeNavMenus();
+    }
+  });
+}
+function section(title,list,{numbered=false,words=[]}={}) {
   if (!list.length) return '';
+  if (typeof renderCourseShowcaseCard === 'function') {
+    return `<section class="course-group"><h2>${title}</h2><div class="showcase-list">${list.map(c=>renderCourseShowcaseCard(c,{
+      numbered,
+      words,
+      idPrefix:'catalog-'
+    })).join('')}</div></section>`;
+  }
   return `<section class="course-group"><h2>${title}</h2><div class="grid">${list.map(c=>`<article class="card">
     ${numbered?`<span class="sequence" aria-label="Step ${c.index+1}">${c.index+1}</span>`:''}<div class="card-head">${mark(c)}${bookmark(c)}</div>
     <h3><a href="${linkTo(c)}">${c.title}</a></h3><p>${guides[c.slug][0]}</p>
-    <div class="card-meta"><span>${c.level}</span><span>${lessons[c.slug].length} lessons</span></div></article>`).join('')}</div></section>`;
+    <div class="card-meta"><span>${c.level}</span><span>${lessons[c.slug].length} lessons</span></div>${typeof cardProgressMarkup==='function'?cardProgressMarkup(c.slug):''}</article>`).join('')}</div></section>`;
 }
 function updateList() {
   const words=(params.get('q')||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -67,10 +127,10 @@ function updateList() {
   document.querySelectorAll('[data-filter]').forEach(button=>button.setAttribute('aria-pressed',(params.get(button.dataset.filter)||'')===button.value));
   document.querySelector('#clear').hidden=!['eco','q','level'].some(key=>params.get(key));
   let html;
-  if (savedView) html=section('Your saved courses',matches);
-  else if (allView) html=['Web','Databases','Full-stack roadmap'].map(eco=>section(eco,matches.filter(c=>c.ecosystem===eco))).join('');
-  else html=section('Recommended sequence',matches.filter(c=>c.index<9),true)+section('Also for this path',matches.filter(c=>c.index>=9&&!c.online))+section('Explore the web platform',matches.filter(c=>c.online));
-  document.querySelector('#results').innerHTML=html||`<p class="empty">${savedView&&!saved.size?'Use the bookmark on a course to save it here.':'No courses match these filters.'} <a href="?path=web">Browse the web path →</a></p>`;
+  if (savedView) html=section('Your saved courses',matches,{words});
+  else if (allView) html=['Web','Databases','Full-stack roadmap'].map(eco=>section(eco,matches.filter(c=>c.ecosystem===eco),{words})).join('');
+  else html=section('Recommended order',matches.filter(c=>c.index<9),{numbered:true,words})+section('Also for this path',matches.filter(c=>c.index>=9&&!c.online),{words})+section('Short courses on one topic',matches.filter(c=>c.online),{words});
+  document.querySelector('#results').innerHTML=html||`<p class="empty">${savedView&&!saved.size?'Use the bookmark on a course to save it here.':'No courses match these filters.'} <a href="?path=web">Browse the web path</a></p>`;
 }
 function filterRow(key,name,values) {
   return `<div class="pills" role="group" aria-label="${name}">${values.map(([value,label])=>`<button data-filter="${key}" value="${value}">${label}</button>`).join('')}</div>`;
@@ -84,12 +144,12 @@ function saveFilters() {
   updateList();
 }
 function renderList() {
-  const title=savedView?'Saved courses':allView?'All courses':'I build for the web';
+  const title=savedView?'Saved courses':allView?'All courses':'Web path';
   document.title=title+' · Orbit School';
-  main.innerHTML=`<div class="catalog"><div class="trail">${backLink(allView?'Web learning path':'All courses',allView?'?path=web':'?view=all')}</div>
-    <div class="path-title"><span class="path-mark" aria-hidden="true"><span class="shield">5</span></span><div><h1>${title}</h1>
-    <p>${savedView?'Pick up a course you bookmarked.':allView?'Browse the school’s web and database courses. Open a course to see its outline, examples and labs.':'Start with the web platform, choose a framework, then practice the advanced patterns behind production applications.'}</p></div></div>
-    ${savedView?'':'<p class="actions"><a class="primary" href="?view=plan">Open your learning plan →</a></p>'}
+  main.innerHTML=`<div class="catalog"><div class="trail">${allView?'':backLink('All courses','?view=all')}</div>
+    <h1>${title}</h1>
+    <p class="lead">${savedView?'Pick up a course you bookmarked.':allView?'Web, database and full-stack courses. Open one to see its lessons.':'Start with the web platform, choose a framework, then practice the patterns larger apps rely on.'}</p>
+    ${typeof resumeBannerMarkup==='function'?resumeBannerMarkup():''}
     <label class="searchbar"><span aria-hidden="true">⌕</span><input id="q" aria-label="Search courses" type="search" placeholder="Search HTML, React, signals, databases…"></label>
     ${filterRow('eco','Ecosystem',[['','All ecosystems'],['web','Web'],['databases','Databases'],...(allView||savedView?[['full-stack roadmap','Full-stack roadmap']]:[])])}
     ${filterRow('level','Level',[['','Any level'],['beginner','Beginner'],['intermediate','Intermediate'],['advanced','Advanced']])}
@@ -107,28 +167,38 @@ function renderList() {
 function outline(c) {
   const units=lessons[c.slug], [subtitle,audience,outcome,tool,resource]=guides[c.slug];
   const next=units.findIndex((_,i)=>!completed.has(i));
-  const coursework = c.online ? units.length+' interactive lessons' : units.length+' lessons · '+units.filter(u=>u.workshop).length+' guided labs';
-  const reference = c.online ? `<a href="https://oblicum.com/training/online/${c.online}">Oblicum’s online ${c.title} course ↗</a>` : `<a href="https://oblicum.com/training/courses/${c.slug}">Oblicum’s instructor-led course ↗</a>`;
+  const overview=courseOverviewSectionsMarkup(c,units);
+  const companion=matchingCompanionCourse(c.slug);
+  const trailLabel = c.online ? 'Courses by topic' : 'All courses';
+  const trailHref = c.online ? '?view=online' : '?view=all';
+  const companionItem = companion
+    ? `<li><a href="${escapeHtml(linkTo(companion))}">Continue in Orbit School: ${escapeHtml(companion.title)} (${lessons[companion.slug].length} topics)</a></li>`
+    : `<li><a href="?view=roadmap">Explore the Full-stack developer roadmap</a></li>`;
   document.title=c.title+' · Orbit School';
-  main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink('Courses',linkTo())}</div>
+  main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink(trailLabel,trailHref)}</div>
     <div class="overview-mark">${mark(c,true)}<a class="eco" href="?view=all&eco=${c.ecosystem.toLowerCase()}">${c.ecosystem}</a></div>
     <h1>${c.index===0?'Learn Modern <br>Web Development':c.title}</h1><p class="subtitle">${subtitle}</p><p class="lead">${outcome}</p>
-    <dl class="facts"><div><dt>Format</dt><dd>Self-paced</dd></div><div><dt>Level</dt><dd>${c.level}</dd></div><div><dt>For</dt><dd>${audience}</dd></div><div><dt>Coursework</dt><dd>${coursework}</dd></div></dl>
-    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start learning'} →</a><a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course learning plan</a><a href="#outline">Read the outline</a>${bookmark(c,true)}</div></div>
-    <section class="outline" id="outline"><h2>Course outline</h2><div class="outline-layout"><aside class="contents"><h3>Contents</h3><a href="#prerequisites">Prerequisites</a><a href="#project">Workshop project</a><a href="#lessons">Lessons and labs</a><a href="#resources">Further study</a></aside>
-    <div class="outline-copy"><h3 id="prerequisites">Prerequisites</h3><p>${audience} ${c.index===0||c.online?'You can run the browser exercises directly on the lesson page.':'The lab pages include starting code, expected behavior and a worked solution.'}</p>
-    <h3 id="project">Workshop project</h3><p>${outcome}</p><h3 id="lessons">Lessons and labs</h3>
-    <ol class="module-list">${units.map((u,i)=>`<li><a href="${linkTo(c,i)}"><span class="module-number">${String(i+1).padStart(2,'0')}</span><span><strong>${u.title}</strong><small>${u.workshop?'Guided lab':u.lab?'Interactive example':'Worked example'}${completed.has(i)?' · Completed':''}</small></span><span aria-hidden="true">→</span></a></li>`).join('')}</ol>
-    <h3 id="resources">Further study</h3><ul><li><a href="${resource}">${tool} ↗</a></li>${exampleRepos[c.slug]?`<li><a href="https://github.com/rickbeerendonk/${exampleRepos[c.slug]}">Rick Beerendonk’s public examples ↗</a></li>`:''}<li>${reference}</li></ul></div></div></section></div>`;
+    <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
+    ${overview.statsHtml}</div>
+    <section class="outline outline-cards" id="outline">
+      <div class="outline-head" id="lessons"><h2>Course modules</h2>${overview.jumpStripHtml}</div>
+      ${overview.modulesHtml}
+      ${overview.howHtml}
+      <dl class="facts"><div><dt id="prerequisites">Who it’s for</dt><dd>${audience}</dd></div><div><dt>Level</dt><dd>${c.level}</dd></div><div><dt>How it runs</dt><dd>${overview.runtimeHtml}</dd></div></dl>
+      ${overview.nudgeHtml}
+      <section class="outline-further" id="resources"><h3>Where to go next</h3><ul class="further-links">${companionItem}<li><a href="?view=online">Browse courses by topic</a></li><li><a href="${planUrl(courseGoal(c.slug))}">Study plan &amp; Lead Tracker project</a></li><li><a href="?view=portfolio">Completion portfolio &amp; progress summary</a></li><li><a href="?view=sync">Sync progress to another device</a></li><li><a href="${resource}" target="_blank" rel="noopener noreferrer">${tool} documentation</a></li>${exampleRepos[c.slug]?`<li><a href="https://github.com/rickbeerendonk/${exampleRepos[c.slug]}" target="_blank" rel="noopener noreferrer">Starter examples repository</a></li>`:''}</ul></section>
+    </section></div>`;
+  if(typeof bindCourseShare==='function')bindCourseShare(main,typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
 }
 function editor() {
-  return '<textarea id="code" aria-label="Editable HTML" spellcheck="false"></textarea><div class="actions"><button id="run" class="primary">Run preview</button><button id="reset-code" class="secondary">Reset example</button><span id="run-status" role="status"></span></div><div class="output-label">Running example</div><iframe id="output" sandbox="allow-scripts" title="Live exercise preview"></iframe>'+executionPlaybackMarkup('Browser');
+  return '<textarea id="code" aria-label="Editable HTML" spellcheck="false"></textarea><div class="actions"><button id="run" class="primary">Run preview</button><button id="reset-code" class="secondary">Reset example</button><span id="run-status" role="status"></span></div><div class="output-label">Running example</div><iframe id="output" sandbox="allow-scripts allow-forms" title="Live exercise preview"></iframe>'+executionPlaybackMarkup('Browser');
 }
 function previewDocument(code) {
   const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; base-uri 'none'\">";
-  return policy+'<style>body{font:16px system-ui;padding:10px;color:#282830}input,button,select{font:inherit;padding:4px}label{display:block;margin-bottom:8px}</style>'+code;
+  const audit=typeof a11yAuditPrelude==='function'&&String(code).includes('auditAccessibility(')?a11yAuditPrelude():'';
+  return policy+'<style>body{font:16px system-ui;padding:10px;color:#282830}input,button,select{font:inherit;padding:4px}label{display:block;margin-bottom:8px}</style>'+audit+code;
 }
-function bindEditor(text, draftKey, checkProject=false, options={}) {
+function bindEditor(text, draftKey, checkConfig=false, options={}) {
   const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
   if(signal?.aborted)return;
   const field=document.querySelector('#code'), frame=document.querySelector('#output');
@@ -164,9 +234,9 @@ function bindEditor(text, draftKey, checkProject=false, options={}) {
   run();
   document.querySelector('#run').onclick=()=>{run();document.querySelector('#run-status').textContent='Preview updated.';};
   document.querySelector('#reset-code').onclick=()=>{editorApi.clearError();field.value=text;field.dispatchEvent(new Event('input'));editorApi.updateGutter();run();document.querySelector('#run-status').textContent='Example restored.';};
-  if(checkProject){
+  if(checkConfig===true){
     const test=document.createElement('button');
-    test.className='secondary';test.textContent='Test my search';
+    test.type='button';test.className='secondary';test.textContent='Test my search';
     document.querySelector('#run').after(test);
     const report=document.createElement('p');
     report.id='project-report';report.setAttribute('role','status');frame.after(report);
@@ -180,7 +250,271 @@ function bindEditor(text, draftKey, checkProject=false, options={}) {
         report.textContent=event.data.results.join(' · ');
       }
     },signal?{signal}:undefined);
+  }else if(checkConfig&&typeof checkConfig==='object'&&Array.isArray(checkConfig.checks)){
+    const test=document.createElement('button');
+    test.type='button';test.className='secondary';test.setAttribute('data-preview-check','');
+    test.textContent=checkConfig.label||'Check preview';
+    document.querySelector('#run').after(test);
+    const report=document.createElement('p');
+    report.id='project-report';report.setAttribute('role','status');frame.after(report);
+    test.onclick=()=>{
+      report.textContent='Checking preview…';
+      run(previewCheckScript(checkConfig.checks));
+    };
+    window.addEventListener('message',event=>{
+      if(signal?.aborted)return;
+      if(event.source===frame.contentWindow && event.data?.kind==='orbit-preview-check' && Array.isArray(event.data.results)){
+        const items=event.data.results;
+        const passed=items.filter(item=>typeof item==='string'?!item.includes('check result'):Boolean(item?.passed)).length;
+        const details=items.map(item=>typeof item==='string'?item:(item.name||'Check')+' — '+(item.passed?'passed':(item.detail||'failed')));
+        report.textContent=passed+'/'+items.length+' passed · '+details.join(' · ');
+      }
+    },signal?{signal}:undefined);
   }
+}
+function previewCheckScript(checks) {
+  const items=Array.isArray(checks)?checks:[];
+  const serialized='['+items.map(item=>{
+    const copy={};
+    for(const [k,v] of Object.entries(item||{})){
+      if(k!=='fn'&&v!==undefined)copy[k]=v;
+    }
+    const safeJson=JSON.stringify(copy).replace(/</g,'\\u003c');
+    if(typeof item?.fn!=='function')return safeJson;
+    const raw=item.fn.toString().trim().replace(/<\/script/gi,'<\\/script');
+    const fnExpr=/^(?:async\s+)?(?:function\b|\(|[a-zA-Z_$][\w$]*\s*=>)/.test(raw)
+      ?raw
+      :(raw.startsWith('async ')?'async function '+raw.slice(6):'function '+raw);
+    return (safeJson==='{}'?'{':safeJson.slice(0,-1)+',')+'"fn":'+fnExpr+'}';
+  }).join(',')+']';
+  return '<script>('+runPreviewCheckSuite.toString().replace(/<\/script/gi,'<\\/script')+')('+serialized+');</script>';
+}
+// Runs inside the isolated exercise preview to execute declarative DOM, style, ARIA, and event checks.
+function runPreviewCheckSuite(checks) {
+  const list=Array.isArray(checks)?checks:[];
+  const namedColors={
+    black:'rgb(0, 0, 0)',white:'rgb(255, 255, 255)',red:'rgb(255, 0, 0)',green:'rgb(0, 128, 0)',
+    blue:'rgb(0, 0, 255)',gray:'rgb(128, 128, 128)',grey:'rgb(128, 128, 128)',magenta:'rgb(255, 0, 255)',
+    teal:'rgb(0, 128, 128)',crimson:'rgb(220, 20, 60)',navy:'rgb(0, 0, 128)'
+  };
+  function normVal(v) {
+    const s=String(v??'').trim().toLowerCase();
+    if(Object.hasOwn(namedColors,s))return namedColors[s];
+    if(/^#[0-9a-f]{3}$/.test(s)){
+      return 'rgb('+parseInt(s[1]+s[1],16)+', '+parseInt(s[2]+s[2],16)+', '+parseInt(s[3]+s[3],16)+')';
+    }
+    if(/^#[0-9a-f]{6}$/.test(s)){
+      return 'rgb('+parseInt(s.slice(1,3),16)+', '+parseInt(s.slice(3,5),16)+', '+parseInt(s.slice(5,7),16)+')';
+    }
+    return s.replace(/\s*,\s*/g,', ').replace(/\s+/g,' ');
+  }
+  function findOne(sel) {
+    if(!sel)return null;
+    const el=document.querySelector(sel);
+    if(el)return el;
+    if(sel==='html')return document.documentElement||null;
+    return null;
+  }
+  function readStyle(el,prop) {
+    const cs=typeof getComputedStyle==='function'?getComputedStyle(el):(el.style||{});
+    if(typeof cs.getPropertyValue==='function'){
+      const val=cs.getPropertyValue(prop);
+      if(val!==''&&val!==undefined)return String(val);
+    }
+    const camel=String(prop).replace(/-([a-z])/g,(_,ch)=>ch.toUpperCase());
+    return String(cs[prop]??cs[camel]??el.style?.[prop]??el.style?.[camel]??'');
+  }
+  function measureWidth(el) {
+    if(typeof el.getBoundingClientRect==='function'){
+      const rect=el.getBoundingClientRect();
+      if(rect&&Number.isFinite(rect.width))return rect.width;
+    }
+    if(typeof el.offsetWidth==='number')return el.offsetWidth;
+    return parseFloat(readStyle(el,'width'));
+  }
+  function runAction(check) {
+    if(!check.action)return null;
+    const actorSel=check.actionSelector||check.selector;
+    const actor=findOne(actorSel);
+    if(!actor)return 'Missing element for '+check.action+': '+actorSel;
+    if(check.action==='click'){
+      if(typeof actor.click==='function')actor.click();
+      else actor.dispatchEvent?.(new Event('click',{bubbles:true,cancelable:true}));
+      return null;
+    }
+    if(check.action==='input'||check.action==='type'){
+      actor.value=String(check.value??'');
+      actor.dispatchEvent?.(new Event('input',{bubbles:true}));
+      return null;
+    }
+    if(check.action==='change'){
+      if('checked' in check)actor.checked=Boolean(check.checked);
+      if('value' in check)actor.value=String(check.value??'');
+      actor.dispatchEvent?.(new Event('change',{bubbles:true}));
+      return null;
+    }
+    if(check.action==='submit'){
+      if(check.fields&&typeof check.fields==='object'){
+        for(const [fSel,fVal] of Object.entries(check.fields)){
+          const f=actor.querySelector?.(fSel)||findOne(fSel);
+          if(f){
+            f.value=String(fVal??'');
+            f.dispatchEvent?.(new Event('input',{bubbles:true}));
+          }
+        }
+      }else if('value' in check){
+        const f=actor.querySelector?.('input,textarea,select');
+        if(f)f.value=String(check.value??'');
+      }
+      const ev=new Event('submit',{bubbles:true,cancelable:true});
+      const ok=actor.dispatchEvent?.(ev);
+      if(check.prevented===true&&ok!==false&&!ev.defaultPrevented){
+        return 'Expected submit handler to call event.preventDefault()';
+      }
+      return null;
+    }
+    if(check.action==='focus'){
+      actor.focus?.();
+      actor.dispatchEvent?.(new Event('focus',{bubbles:false}));
+      return null;
+    }
+    return 'Unsupported action: '+check.action;
+  }
+  function evaluateSync(check) {
+    const name=check.name||'Preview check';
+    try{
+      const actionErr=runAction(check);
+      if(actionErr)return {name,passed:false,detail:actionErr};
+      const targetSel=check.target||check.selector;
+      if(typeof check.fn==='function'){
+        const targetEl=targetSel?findOne(targetSel):null;
+        const out=check.fn(document,targetEl);
+        if(out&&typeof out.then==='function'){
+          return out.then(resolved=>{
+            if(resolved&&typeof resolved==='object')return {name,passed:Boolean(resolved.passed),detail:resolved.detail||''};
+            return {name,passed:Boolean(resolved),detail:resolved?'':'Assertion returned false'};
+          },err=>({name,passed:false,detail:err?.message||String(err)}));
+        }
+        if(out&&typeof out==='object')return {name,passed:Boolean(out.passed),detail:out.detail||''};
+        return {name,passed:Boolean(out),detail:out?'':'Assertion returned false'};
+      }
+      if(check.count!==undefined||check.minCount!==undefined){
+        const els=targetSel?document.querySelectorAll(targetSel):[];
+        const n=els?els.length:0;
+        if(check.count!==undefined&&n!==Number(check.count)){
+          return {name,passed:false,detail:'Expected '+check.count+' of '+targetSel+', got '+n};
+        }
+        if(check.minCount!==undefined&&n<Number(check.minCount)){
+          return {name,passed:false,detail:'Expected at least '+check.minCount+' of '+targetSel+', got '+n};
+        }
+        const needsElChecks=check.textIncludes!==undefined||check.exactText!==undefined||
+          check.notIncludes!==undefined||check.attr!==undefined||check.style!==undefined||
+          check.minWidth!==undefined||check.maxWidth!==undefined||check.role!==undefined;
+        if(!needsElChecks)return {name,passed:true,detail:''};
+      }
+      const el=targetSel?findOne(targetSel):(check.role?findOne('[role="'+check.role+'"]'):null);
+      const hasExpectation=check.textIncludes!==undefined||check.exactText!==undefined||
+        check.notIncludes!==undefined||check.attr!==undefined||check.style!==undefined||
+        check.minWidth!==undefined||check.maxWidth!==undefined||check.role!==undefined||
+        check.notEquals!==undefined;
+      if(!hasExpectation)return {name,passed:true,detail:''};
+      if(!el)return {name,passed:false,detail:'Missing '+(targetSel||'[role="'+check.role+'"]')};
+      if(check.role!==undefined){
+        const explicitRole=el.getAttribute?.('role');
+        const tag=String(el.localName||el.tagName||'').toLowerCase();
+        const implicit={nav:'navigation',main:'main',header:'banner',footer:'contentinfo',aside:'complementary',form:'form',button:'button',table:'table',output:'status',a:el.hasAttribute?.('href')?'link':''};
+        const actualRole=explicitRole||implicit[tag]||'';
+        if(actualRole!==check.role){
+          return {name,passed:false,detail:'Expected role "'+check.role+'", got "'+(actualRole||'none')+'"'};
+        }
+      }
+      if(check.attr!==undefined){
+        const hasAttr=el.hasAttribute?el.hasAttribute(check.attr):el.getAttribute?.(check.attr)!==null;
+        const attrVal=el.getAttribute?el.getAttribute(check.attr):null;
+        if(check.attrEquals!==undefined){
+          if(check.attrEquals===null){
+            if(hasAttr)return {name,passed:false,detail:'Expected attribute '+check.attr+' to be removed'};
+          }else if(attrVal!==String(check.attrEquals)){
+            return {name,passed:false,detail:'Expected '+check.attr+'="'+check.attrEquals+'", got '+JSON.stringify(attrVal)};
+          }
+        }else if(check.notEquals!==undefined){
+          if(String(attrVal??'')===String(check.notEquals)){
+            return {name,passed:false,detail:'Expected '+check.attr+' not to equal '+JSON.stringify(check.notEquals)};
+          }
+        }else if(!hasAttr){
+          return {name,passed:false,detail:'Missing attribute '+check.attr};
+        }
+      }
+      if(check.textIncludes!==undefined){
+        const txt=String(el.textContent||'');
+        if(!txt.includes(String(check.textIncludes))){
+          return {name,passed:false,detail:'Expected text to include '+JSON.stringify(check.textIncludes)+', got '+JSON.stringify(txt)};
+        }
+      }
+      if(check.exactText!==undefined){
+        const txt=String(el.textContent||'');
+        if(txt!==String(check.exactText)){
+          return {name,passed:false,detail:'Expected exact text '+JSON.stringify(check.exactText)+', got '+JSON.stringify(txt)};
+        }
+      }
+      if(check.notIncludes!==undefined){
+        const txt=String(el.textContent||'');
+        if(txt.includes(String(check.notIncludes))){
+          return {name,passed:false,detail:'Expected text not to include '+JSON.stringify(check.notIncludes)};
+        }
+      }
+      if(check.style!==undefined){
+        const actualStyle=normVal(readStyle(el,check.style));
+        if(check.styleEquals!==undefined){
+          const expectedList=Array.isArray(check.styleEquals)?check.styleEquals:[check.styleEquals];
+          if(!expectedList.some(exp=>actualStyle===normVal(exp))){
+            return {name,passed:false,detail:'Expected '+check.style+' = '+JSON.stringify(check.styleEquals)+', got '+JSON.stringify(actualStyle)};
+          }
+        }
+        if(check.notEquals!==undefined&&actualStyle===normVal(check.notEquals)){
+          return {name,passed:false,detail:'Expected '+check.style+' not to equal '+JSON.stringify(check.notEquals)};
+        }
+      }else if(check.attr===undefined&&check.notEquals!==undefined){
+        const txt=String(el.textContent||'').trim();
+        if(txt===String(check.notEquals).trim()){
+          return {name,passed:false,detail:'Expected text not to equal '+JSON.stringify(check.notEquals)};
+        }
+      }
+      if(check.minWidth!==undefined){
+        const w=measureWidth(el);
+        if(!Number.isFinite(w)||w<Number(check.minWidth)){
+          return {name,passed:false,detail:'Expected width >= '+check.minWidth+', got '+w};
+        }
+      }
+      if(check.maxWidth!==undefined){
+        const w=measureWidth(el);
+        if(!Number.isFinite(w)||w>Number(check.maxWidth)){
+          return {name,passed:false,detail:'Expected width <= '+check.maxWidth+', got '+w};
+        }
+      }
+      return {name,passed:true,detail:''};
+    }catch(err){
+      return {name,passed:false,detail:err?.message||String(err)};
+    }
+  }
+  const results=[];
+  let idx=0;
+  function finish() {
+    const passed=results.length>0&&results.every(r=>r.passed);
+    parent.postMessage({kind:'orbit-preview-check',passed,results},'*');
+    return results;
+  }
+  function step() {
+    while(idx<list.length){
+      const res=evaluateSync(list[idx++]);
+      if(res&&typeof res.then==='function'){
+        return res.then(resolved=>{results.push(resolved);return step();});
+      }
+      results.push(res);
+    }
+    return finish();
+  }
+  return step();
 }
 // Runs inside the isolated exercise preview, using the same controls as a visitor.
 function testCourseFinder() {
@@ -214,18 +548,34 @@ main.addEventListener('click',event=>{
   else {updateList();(main.querySelector('[data-save="'+id+'"]')||main.querySelector('#q'))?.focus();}
 });
 const finder=document.querySelector('#finder'), query=document.querySelector('#find-query');
+let finderSelectedIdx = -1;
+function setFinderSelection(links, nextIdx) {
+  if (!links.length) { finderSelectedIdx = -1; return; }
+  const wrapped = ((nextIdx % links.length) + links.length) % links.length;
+  finderSelectedIdx = wrapped;
+  links.forEach((a, i) => a.setAttribute?.('aria-selected', i === wrapped ? 'true' : 'false'));
+  links[wrapped]?.scrollIntoView?.({ block: 'nearest' });
+}
 function searchSite() {
-  const terms=query.value.trim().toLowerCase().split(/\s+/);
+  const trimmed = query.value.trim();
+  const terms=trimmed.toLowerCase().split(/\s+/);
   const found=[];
   for(const c of courses) {
     const courseText=[c.title,c.description,...c.topics,guides[c.slug][0]].join(' ').toLowerCase();
     if(terms.every(t=>courseText.includes(t)))found.push([c,undefined,c.title,c.roadmap?'Roadmap track':'Course overview']);
-    if(query.value.trim())lessons[c.slug].forEach((u,i)=>{
+    if(trimmed)lessons[c.slug].forEach((u,i)=>{
       const lessonText=[c.title,u.section,u.title,u.introduction,u.task||u.challenge].join(' ').toLowerCase();
       if(terms.every(t=>lessonText.includes(t)))found.push([c,i,u.title,c.roadmap?'Roadmap · '+c.title:c.title]);
     });
   }
-  document.querySelector('#find-list').innerHTML=found.length?found.map(([c,i,title,context])=>`<a href="${linkTo(c,i)}"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(context)}</small></a>`).join(''):'<p>No matching courses or lessons.</p>';
+  const shown = trimmed ? found : found.slice(0, 8);
+  const listEl = document.querySelector('#find-list');
+  const noteHtml = !trimmed && found.length > 8 ? `<p class="finder-note">Showing 8 featured courses · type to search all ${courses.length} courses &amp; lessons</p>` : '';
+  const footHtml = shown.length ? '<div class="finder-foot"><span><kbd>↑</kbd><kbd>↓</kbd> select</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>' : '';
+  listEl.innerHTML=(shown.length?noteHtml+shown.map(([c,i,title,context])=>`<a href="${linkTo(c,i)}" role="option" aria-selected="false"><strong>${escapeHtml(title)}</strong><small>${escapeHtml(context)}</small></a>`).join('')+footHtml:'<p class="finder-note">No matching courses or lessons.</p>');
+  const links = [...(listEl.querySelectorAll?.('a') || [])];
+  finderSelectedIdx = -1;
+  if (trimmed && links.length) setFinderSelection(links, 0);
 }
 async function openFinder(){
   query.value='';
@@ -247,6 +597,23 @@ query.oninput=async()=>{
   }
   searchSite();
 };
+query.addEventListener?.('keydown', e => {
+  const listEl = document.querySelector('#find-list');
+  const links = [...(listEl?.querySelectorAll?.('a') || [])];
+  if (!links.length) return;
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    setFinderSelection(links, finderSelectedIdx + 1);
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    setFinderSelection(links, finderSelectedIdx <= 0 ? links.length - 1 : finderSelectedIdx - 1);
+  } else if (e.key === 'Enter' && finderSelectedIdx >= 0 && links[finderSelectedIdx]) {
+    e.preventDefault();
+    const href = links[finderSelectedIdx].getAttribute('href');
+    finder.close?.();
+    if (href && typeof navigateTo === 'function') navigateTo(href);
+  }
+});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();if(!finder.open)openFinder();}});
 function setTheme(dark) {
   document.documentElement.dataset.theme=dark?'dark':'light';
@@ -265,16 +632,25 @@ async function renderRoute() {
   const signal=typeof nextRouteSignal==='function'?nextRouteSignal():undefined;
   if(finder?.open)finder.close();
   params=parseRouteParams(location.search,location.hash,location.protocol);
-  const view=params.get('view');
-  const needsLazy=params.has('course')||['all','saved','online','plan','roadmap','sync'].includes(view);
+  const rawHash=typeof location!=='undefined'?(location.hash||''):'';
+  const view=params.get('view')||(!params.has('course')&&rawHash.includes('sync-backup=')?'sync':null);
+  const needsLazy=params.has('course')||['all','saved','online','plan','roadmap','sync','dashboard','review','portfolio'].includes(view);
   if(needsLazy&&typeof ensureScripts==='function'&&(typeof areScriptsLoaded!=='function'||!areScriptsLoaded(LAZY_CURRICULUM_SCRIPTS))){
+    // Show a loading state only when the lazy curriculum takes long enough to notice.
+    const slow=setTimeout(()=>{
+      if(signal?.aborted)return;
+      main.classList.remove('player-wrap');main.setAttribute('aria-busy','true');
+      main.innerHTML='<div class="route-loading" role="status"><span class="route-spinner" aria-hidden="true"></span>Loading lessons…</div>';
+    },150);
     try{await ensureScripts(LAZY_CURRICULUM_SCRIPTS);}
     catch{
+      clearTimeout(slow);main.removeAttribute('aria-busy');
       if(signal?.aborted)return;
       main.classList.remove('player-wrap');
       main.innerHTML='<h1>Unable to load curriculum</h1><p>Check your connection and try reloading.</p>';
       return;
     }
+    clearTimeout(slow);main.removeAttribute('aria-busy');
     if(signal?.aborted)return;
   }
   savedView=view==='saved';
@@ -292,12 +668,17 @@ async function renderRoute() {
     else outline(course);
   }else if(params.has('course')){
     document.title='Course unavailable · Orbit School';
-    main.innerHTML='<h1>Course unavailable</h1><a href="?view=all">Browse courses →</a>';
+    main.innerHTML='<h1>Course unavailable</h1><a href="?view=all">Browse courses</a>';
   }else if(view==='online')renderOnline();
-  else if(view==='plan')renderRoadmapPlan();
+  else if(view==='plan')renderRoadmapPlan({signal});
   else if(view==='roadmap')renderRoadmapIndex();
   else if(view==='sync'&&typeof renderSyncView==='function')renderSyncView({signal});
+  else if(view==='dashboard'&&typeof renderDashboard==='function')renderDashboard({signal});
+  else if(view==='review'&&typeof renderReviewQueue==='function')renderReviewQueue({signal});
+  else if(view==='portfolio'&&typeof renderPortfolioView==='function')renderPortfolioView({signal});
+  else if(!savedView&&!['path','q','eco','level'].some(key=>params.has(key))&&!allView&&typeof renderHome==='function')renderHome({signal});
   else renderList();
+  if(typeof updateReviewBadge==='function')updateReviewBadge();
   syncRouteKey?.();
 }
 renderRoute();

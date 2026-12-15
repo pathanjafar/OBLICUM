@@ -142,9 +142,40 @@ function createNoopEditorApi() {
   };
 }
 
+function escapeEditorHtml(value) {
+  return String(value ?? '').replace(/[&<>]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[ch]));
+}
+
 /**
- * Wrap a code <textarea> with synchronized line numbers, non-trapping Esc-toggleable
- * Tab/Shift+Tab indentation, Ctrl/Cmd+Enter run shortcut, error highlighting, and Reset.
+ * Highlight code safely into <span> tokens matching JS, TS, JSX, HTML, CSS, SQL, and Python.
+ * Trailing newline gets an extra space so backdrop height matches the textarea line count.
+ * @param {string} source
+ * @returns {string}
+ */
+function highlightCodeMarkup(source) {
+  const raw = String(source ?? '');
+  const tokenRe = /(\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->|\/\/[^\n]*|#[^\n]*|--[^\n]*|`(?:\\[\s\S]|[^`\\])*`|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|<\/?[A-Za-z][A-Za-z0-9-]*(?=[\s>/])|\b(?:const|let|var|function|async|await|return|if|elif|else|for|while|in|of|def|class|import|from|export|default|type|interface|extends|implements|new|try|catch|finally|throw|true|false|null|undefined|None|True|False|lambda|with|as|pass|break|continue|switch|case|SELECT|FROM|WHERE|JOIN|LEFT|INNER|RIGHT|ON|GROUP|BY|ORDER|HAVING|LIMIT|INSERT|INTO|VALUES|UPDATE|SET|DELETE|CREATE|TABLE|INDEX|BEGIN|ROLLBACK|COMMIT|EXPLAIN|QUERY|PLAN|AND|OR|NOT|COUNT|SUM|AVG|DISTINCT)\b|\b\d+(?:\.\d+)?\b)/g;
+  let out = '';
+  let last = 0;
+  for (const m of raw.matchAll(tokenRe)) {
+    const idx = m.index ?? 0;
+    if (idx > last) out += escapeEditorHtml(raw.slice(last, idx));
+    const tok = m[0];
+    let cls = 'tok-keyword';
+    if (tok.startsWith('//') || tok.startsWith('/*') || tok.startsWith('<!--') || tok.startsWith('#') || tok.startsWith('--')) cls = 'tok-comment';
+    else if (tok.startsWith('"') || tok.startsWith("'") || tok.startsWith('`')) cls = 'tok-string';
+    else if (tok.startsWith('<')) cls = 'tok-tag';
+    else if (/^\d/.test(tok)) cls = 'tok-number';
+    out += `<span class="${cls}">${escapeEditorHtml(tok)}</span>`;
+    last = idx + tok.length;
+  }
+  if (last < raw.length) out += escapeEditorHtml(raw.slice(last));
+  return raw.endsWith('\n') || raw === '' ? out + ' ' : out;
+}
+
+/**
+ * Wrap a code <textarea> with synchronized line numbers, live syntax highlighting,
+ * non-trapping Esc-toggleable Tab/Shift+Tab indentation, Ctrl/Cmd+Enter run, error highlighting, and Reset.
  */
 function enhanceCodeEditor(textarea, options = {}) {
   if (!textarea) return createNoopEditorApi();
@@ -179,7 +210,7 @@ function enhanceCodeEditor(textarea, options = {}) {
 
   const hint = document.createElement('span');
   hint.className = 'editor-hint';
-  hint.textContent = 'Ctrl/Cmd+Enter to run · Esc toggles Tab';
+  hint.textContent = 'Ctrl+Enter run · Esc toggles Tab';
 
   const liveStatus = document.createElement('span');
   liveStatus.className = 'editor-status';
@@ -206,14 +237,20 @@ function enhanceCodeEditor(textarea, options = {}) {
   gutter.className = 'editor-gutter';
   gutter.setAttribute('aria-hidden', 'true');
 
+  const highlightPre = document.createElement('pre');
+  highlightPre.className = 'editor-highlight';
+  highlightPre.setAttribute('aria-hidden', 'true');
+  const highlightCode = document.createElement('code');
+  highlightPre.append(highlightCode);
+
   textarea.before(shell);
-  body.append(gutter, textarea);
+  body.append(gutter, highlightPre, textarea);
   shell.append(toolbar, body);
 
   function renderTabButton() {
     const indent = tabMode === 'indent';
     tabToggle.setAttribute('aria-pressed', String(indent));
-    tabToggle.textContent = indent ? 'Tab: Indent (Esc)' : 'Tab: Move focus (Esc)';
+    tabToggle.textContent = indent ? 'Tab: Indent (Esc)' : 'Tab: Focus (Esc)';
   }
 
   function setTabMode(nextMode, announce = true) {
@@ -243,10 +280,14 @@ function enhanceCodeEditor(textarea, options = {}) {
 
   function syncScroll() {
     gutter.scrollTop = textarea.scrollTop || 0;
+    highlightPre.scrollTop = textarea.scrollTop || 0;
+    highlightPre.scrollLeft = textarea.scrollLeft || 0;
   }
 
   function updateGutter() {
-    const numbers = lineNumbersText(textarea.value).split('\n');
+    const val = String(textarea.value ?? '');
+    if (highlightCode) highlightCode.innerHTML = highlightCodeMarkup(val);
+    const numbers = lineNumbersText(val).split('\n');
     if (numbers.length !== renderedLineCount) {
       renderedLineCount = numbers.length;
       const rows = numbers.map(num => {

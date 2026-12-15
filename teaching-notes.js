@@ -1,6 +1,21 @@
 // Short explanations for workshop briefs and roadmap topics that previously went
 // directly from a definition to source code. Keys are the curriculum's lesson titles.
 const teachingNotes = new Map([
+  ['Connect a label to its field', 'A label and a field are linked by matching the label’s for attribute to the field’s id. The browser then treats them as one control: the label’s text becomes the field’s accessible name and clicking it moves focus.'],
+  ['Choose a button type inside a form', 'Buttons have a type. Inside a form the default is submit, so every untyped button sends the form. Declare type="button" for helpers that should only run their own click handler.'],
+  ['Mark up page landmarks', 'Landmarks are regions that assistive technology lists and lets people jump between. header, nav, main, aside and footer create them without extra attributes; a div does not.'],
+  ['Give an icon button an accessible name', 'Every interactive control needs a name a screen reader can announce. Visible text usually provides it; an icon-only button needs aria-label or visually hidden text instead.'],
+  ['Check text contrast against its background', 'Contrast is a ratio between the relative luminance of two colors, from 1:1 to 21:1. WCAG AA asks for at least 4.5:1 for normal text so it stays readable in glare and for low-vision readers.'],
+  ['Keep keyboard focus visible', 'Keyboard users see where they are only through the focus indicator. If a design removes the default outline, it must draw a clear replacement, usually with :focus-visible.'],
+  ['Render a component from data', 'A React component is a function from props to markup. The same component renders different content when its caller passes different props.'],
+  ['Update the screen with state', 'State is memory React keeps for a component between renders. Calling the setter stores the new value and asks React to render the component again.'],
+  ['Render a list with stable keys', 'When you render an array, each element needs a key that identifies the item, not its position. React uses keys to match elements between renders and keep their state attached.'],
+  ['Narrow a value before using it', 'A union type lists the possibilities for a value. Checks such as typeof, in or a literal comparison narrow the union, and TypeScript allows only the operations valid for the remaining type.'],
+  ['Model optional and literal fields', 'Literal unions restrict a field to specific values, and optional fields may be missing. Both make the type describe the real data, so the compiler can catch invalid values and unchecked absences.'],
+  ['Write a generic function', 'A type parameter lets one function work with many types while keeping the relation between input and output. TypeScript usually infers it from the arguments.'],
+  ['Filter rows with WHERE', 'A query reads a table row by row. WHERE is a condition evaluated for each row; only rows where it is true reach the result.'],
+  ['Combine tables with a JOIN', 'Related data lives in separate tables linked by keys. A join pairs rows whose keys match; an inner join keeps only pairs, a left join keeps every row from the left table.'],
+  ['Summarise rows with GROUP BY', 'GROUP BY puts rows with the same value in one bucket. Aggregate functions such as COUNT, SUM and AVG then return one value per bucket.'],
   ['Give a form field a name', 'A label associates a human-readable question with one control. The browser looks up the input whose id matches the label’s for attribute. That is why clicking the words can put the cursor inside the field.'],
   ['Let a course grid wrap', 'Count the gaps as well as the cards. Three cards need 3 × 140 pixels plus 2 × 10 pixels. At 439 pixels the last card moves down, even though the cards alone would fit.'],
   ['Load course data in order', 'A response arrives in two useful stages. First you learn the status of the request. Then you read the body. An empty list is valid data, while a 404 is a reason to take the error path before decoding the body.'],

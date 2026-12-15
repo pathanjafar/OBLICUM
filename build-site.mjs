@@ -1,19 +1,23 @@
+import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
-import { cp, mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const DEFAULT_ROOT = new URL('./', import.meta.url);
 const EXTERNAL_OR_ABSOLUTE_RE = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#|\/)/i;
-const LINK_ASSET_EXT_RE = /\.(?:css|js|mjs|json|svg|png|ico|wasm|py|txt|webmanifest)$/i;
+const LINK_ASSET_EXT_RE = /\.(?:css|js|mjs|json|svg|png|ico|wasm|woff2|py|txt|webmanifest)$/i;
 
 // Ship only the website and its browser runtimes. Local research and project files stay out of dist.
 export const SITE_RUNTIME_ASSETS = [
+  'icon-192.png',
+  'icon-512.png',
   'python-worker.js',
   'python-trace.py',
   'sql-trace-worker.js',
   'ts-shims.js',
   'typescript-worker.js',
+  'node-worker.js',
   'vendor',
   'editor-ui.js',
   'progress.js',
@@ -38,6 +42,12 @@ export const SITE_RUNTIME_ASSETS = [
   'roadmap-checks.js',
   'ts-react-labs.js',
   'framework-runners.js',
+  'node-runner.js',
+  'simulators.js',
+  'diff-hints.js',
+  'capstone-lab.js',
+  'portfolio.js',
+  'interactive-curriculum.js',
   'roadmap-labs.js',
   'roadmap-plan.js',
   'roadmap.js',
@@ -122,18 +132,28 @@ export async function buildSite({ root = DEFAULT_ROOT, output = new URL('dist/',
   const mergedHook = Array.isArray(hook) ? { extraAssets: hook, root } : { ...(hook || {}), root };
   const assets = getBuildAssets(html, mergedHook);
 
+  await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
+  const hash = createHash('sha256').update(html);
   await Promise.all(assets.map(async asset => {
     const srcUrl = new URL(asset, root);
     const destUrl = new URL(asset, output);
     await mkdir(dirname(fileURLToPath(destUrl)), { recursive: true });
     await cp(srcUrl, destUrl, { recursive: true });
+    if (asset !== 'vendor' && asset !== 'sw.js') {
+      try { hash.update(await readFile(srcUrl)); } catch {}
+    }
   }));
+  const buildDigest = hash.digest('hex').slice(0, 12);
+  if (assets.includes('sw.js')) {
+    const swSrc = await readFile(new URL('sw.js', root), 'utf8');
+    await writeFile(new URL('sw.js', output), `${swSrc.trimEnd()}\n// build-digest: ${buildDigest}\n`);
+  }
   const vendorManifest = await collectRelativeFiles(new URL('vendor/', root), 'vendor');
   await writeFile(new URL('vendor-manifest.json', output), JSON.stringify(vendorManifest, null, 2) + '\n');
   await writeFile(new URL('index.html', output), html);
   console.log('Static site ready in dist/');
-  return { assets, output, vendorManifest };
+  return { assets, output, vendorManifest, buildDigest };
 }
 
 const isDirectRun = Boolean(process.argv[1]) &&

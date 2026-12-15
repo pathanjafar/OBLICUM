@@ -390,7 +390,7 @@ function typedFrameSrcdoc({js,jsx,hook='__typedPlayback',runId=1,componentName='
     runCompiled(require,module,module.exports,globalThis.React,{log},globalThis[${JSON.stringify(safeHook)}]);
     ${mountReact}
     parent.postMessage({kind:"typed-done",id:${JSON.stringify(runId)}},"*");
-    }catch(error){parent.postMessage({kind:"typed-error",id:${JSON.stringify(runId)},line:globalThis[${JSON.stringify(safeHook)}]?.line||1,error:String(error.message||error)},"*")}})();`;
+    }catch(error){parent.postMessage({kind:"typed-error",id:${JSON.stringify(runId)},line:globalThis[${JSON.stringify(safeHook)}]?.line||1,error:String(error&&error.message!=null?error.message:error)},"*")}})();`;
   return '<meta charset="utf-8">'+csp+'<style>body{font:14px system-ui;padding:10px}#typed-console{white-space:pre-wrap}</style><div id="typed-root"></div><pre id="typed-console"></pre><script>'+bootstrap.replace(/<\/script/gi,'<\\/script')+'<\/script>';
 }
 
@@ -438,7 +438,7 @@ function bindTypedPlayground(source,jsx,key,options={}){
       if(id!==runId||signal?.aborted)return;
       const js=compiled.code;
       const componentName=code.value.match(/export\s+(?:default\s+)?(?:function|class|const|let|var)\s+(\w+)/)?.[1]||code.value.match(/export\s*\{\s*(\w+)/)?.[1]||'default';
-      frame=document.createElement('iframe');frame.className='typed-frame';frame.setAttribute('sandbox','allow-scripts');frame.title=jsx?'React output':'TypeScript execution';
+      frame=document.createElement('iframe');frame.className='typed-frame';frame.setAttribute('sandbox','allow-scripts allow-forms');frame.title=jsx?'React output':'TypeScript execution';
       (jsx?result:runner).append(frame);
       frame.srcdoc=typedFrameSrcdoc({js,jsx,hook,runId:id,componentName,reactSources,autoWrapReact});
       status.textContent=jsx?'Compiled. Your component is running below.':'Compiled. Follow the highlighted source and variable changes.';

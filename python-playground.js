@@ -32,7 +32,7 @@ function pythonLab(title, solution, tests, hint) {
 
 function pythonLabMarkup(lab) {
   return `<section class="road-reading lab"><h3>Python playground</h3>
-    <label for="lab-code">Your Python code</label><textarea id="lab-code" rows="10" spellcheck="false"></textarea>
+    <label for="lab-code">Your Python code</label><textarea id="lab-code" rows="7" spellcheck="false"></textarea>
     <label for="lab-input">Experiment · edit the input or print an expression</label><textarea id="lab-input" rows="3" spellcheck="false"></textarea>
     <div class="actions"><button id="lab-run" class="primary">Run Python</button><button id="lab-test" class="secondary">Check cases</button><button id="lab-stop" hidden>Stop</button></div>
     <pre id="lab-log" role="status" aria-live="polite"></pre>

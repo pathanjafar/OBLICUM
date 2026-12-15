@@ -1,3 +1,5 @@
 dist/
+node_modules/
+package-lock.json
 course-catalog-analysis.md
 rea-catalog-evidence.json

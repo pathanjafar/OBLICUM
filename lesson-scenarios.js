@@ -210,6 +210,31 @@ Cloud basics|Store uploaded photos by object key|Object storage handles file blo
 Infrastructure as code|Review planned resource replacement|Change set exposes destructive replacement|Reviewer can revise plan|Apply a reviewed additive change|Provider creates the declared resource|State reflects addition
 Incident handling and postmortems|Timeline includes contributing conditions and actions with owners|Team can track remediation|Follow-up measurable|Report ends with a person to blame|Contributing system conditions persist|Recurrence risk remains
 `);
+registerScenarios('online-html',`
+Connect a label to its field|Label for matches input id|Browser links the label to the control|Clicking text focuses field|Label for names a missing id|No control is associated|Clicking text does nothing
+Choose a button type inside a form|Button without type inside a form|Default type is submit|Form submits|Button with type button|No default action|Only click handler runs
+Mark up page landmarks|Content wrapped in main|Main landmark exposed|Screen reader can jump to it|Content wrapped in div|Generic container only|No main landmark
+`);
+registerScenarios('online-accessibility',`
+Give an icon button an accessible name|Icon-only button with aria-hidden SVG|Nothing supplies a name|Announced as button only|Same button with aria-label|Label becomes the accessible name|Announced with its purpose
+Check text contrast against its background|Grey #9a9a9a on white|Ratio about 2.8 to 1|Fails 4.5 to 1|Grey #595959 on white|Ratio about 7 to 1|Passes
+Keep keyboard focus visible|Focus rule sets outline none|Default indicator removed|Keyboard position invisible|Focus-visible rule draws an outline|Indicator shown for keyboard focus|Position visible
+`);
+registerScenarios('online-react',`
+Render a component from data|App passes title Modern CSS|JSX inserts the prop|Heading shows Modern CSS|App passes title TypeScript|Same component new prop value|Heading shows TypeScript
+Update the screen with state|Click calls setSeats|React stores value and re-renders|Count increases|Click changes a let variable|Value resets on next render|Count stays the same
+Render a list with stable keys|Rows keyed by id are sorted|Keys follow their items|Row state stays with item|Rows keyed by index are sorted|Keys follow positions|Row state moves to wrong item
+`);
+registerScenarios('online-typescript',`
+Narrow a value before using it|typeof check for number|Branch type narrows to number|toFixed allowed|No check on string or number|Union still includes number|toUpperCase rejected
+Model optional and literal fields|status set to won|Value is in literal union|Compiles|status set to pending|Value outside literal union|Compile error
+Write a generic function|first called with strings|T inferred as string|String methods available|first called with numbers|T inferred as number|Number methods available
+`);
+registerScenarios('online-postgresql',`
+Filter rows with WHERE|Condition true for a row|Row kept|Row in result|Condition false for a row|Row discarded|Row absent
+Combine tables with a JOIN|Enrollment has matching course|Rows combined|Row returned|Course has no enrollment|No partner row in inner join|Course omitted
+Summarise rows with GROUP BY|Course with two enrollments|Group counts two ids|students is 2|Course with no enrollments|LEFT JOIN yields NULL id|students is 0
+`);
 function registerScenarios(course, text){
   const entries=new Map();
   for(const line of text.trim().split('\n')){

@@ -102,8 +102,9 @@ function parseJsonArraySafe(raw) {
  * Export all Orbit School progress keys from storage, excluding orbit.sync.token and non-Orbit keys.
  * @param {Storage|object|null} [storage]
  */
-function exportProgressBackup(storage) {
+function exportProgressBackup(storage, options = {}) {
   const store = syncResolveStorage(storage);
+  const omitDrafts = Boolean(options?.omitDrafts);
   const data = {};
   if (store && typeof store.length === 'number' && typeof store.key === 'function') {
     const keys = [];
@@ -114,7 +115,7 @@ function exportProgressBackup(storage) {
       } catch {
         key = null;
       }
-      if (isAllowedOrbitKey(key)) keys.push(key);
+      if (isAllowedOrbitKey(key) && (!omitDrafts || !isDraftKey(key))) keys.push(key);
     }
     keys.sort();
     for (const key of keys) {
@@ -382,16 +383,25 @@ async function buildGistHttpError(res, token) {
   }
   let detail = '';
   try {
-    const data = await res?.json?.();
-    if (data && typeof data.message === 'string') {
-      detail = sanitizeGistMessage(data.message, token);
+    if (typeof res?.text === 'function') {
+      const raw = await res.text();
+      if (raw) {
+        try {
+          const data = JSON.parse(raw);
+          if (data && typeof data.message === 'string') {
+            detail = sanitizeGistMessage(data.message, token);
+          }
+        } catch {
+          detail = sanitizeGistMessage(raw, token);
+        }
+      }
+    } else if (typeof res?.json === 'function') {
+      const data = await res.json();
+      if (data && typeof data.message === 'string') {
+        detail = sanitizeGistMessage(data.message, token);
+      }
     }
-  } catch {
-    try {
-      const text = await res?.text?.();
-      detail = sanitizeGistMessage(text, token);
-    } catch {}
-  }
+  } catch {}
   return new Error(`GitHub Gist request failed (${status || 'network'})${detail ? ': ' + detail : '.'}`);
 }
 
@@ -629,15 +639,34 @@ function renderSyncView(options = {}) {
       </section>
       <section id="sync-import-panel" class="sync-panel">
         <h2>Import backup</h2>
-        <p>Select a backup file to preview changes before merging with or replacing local progress.</p>
+        <p>Select a backup JSON file or paste a transfer link / <code>#sync-backup=</code> code to preview changes before merging or replacing.</p>
         <label for="sync-import-file">Backup JSON file</label>
         <input id="sync-import-file" type="file" accept=".json,application/json">
+        <div class="sync-paste-row">
+          <input id="sync-paste-link" type="text" aria-label="Paste transfer link or #sync-backup code" placeholder="Paste ?view=sync#sync-backup=… link">
+          <button type="button" id="sync-paste-btn" class="secondary">Load link</button>
+        </div>
         <div id="sync-import-preview" class="sync-diff" hidden></div>
         <div id="sync-import-actions" class="actions" hidden>
-          <button type="button" id="sync-merge-btn" class="primary">Merge</button>
+          <button type="button" id="sync-merge-btn" class="secondary">Merge</button>
           <button type="button" id="sync-replace-btn" class="secondary">Replace</button>
         </div>
         <p id="sync-import-status" class="sync-status" role="status"></p>
+      </section>
+      <section id="sync-qr-panel" class="sync-panel sync-panel-wide">
+        <h2>Zero-token device transfer (QR &amp; link)</h2>
+        <p class="sync-note">Move your completed lessons, checkpoints, study plans, and milestones between phones and laptops without any account or GitHub token (credentials are always stripped).</p>
+        <label class="sync-check" for="sync-qr-omit-drafts">
+          <input id="sync-qr-omit-drafts" type="checkbox" checked>
+          <span>Omit bulky editor drafts to keep QR code compact</span>
+        </label>
+        <div class="actions">
+          <button type="button" id="sync-qr-btn" class="secondary">Generate QR &amp; transfer link</button>
+          <button type="button" id="sync-qr-copy" class="secondary" hidden>Copy transfer link</button>
+          <button type="button" id="sync-qr-download" class="secondary" hidden>Download QR (.svg)</button>
+        </div>
+        <div id="sync-qr-output" class="sync-qr-wrap" hidden></div>
+        <p id="sync-qr-status" class="sync-status" role="status"></p>
       </section>
       <section id="sync-offline-panel" class="sync-panel">
         <h2>Offline runtimes</h2>
@@ -645,7 +674,7 @@ function renderSyncView(options = {}) {
         <p id="sync-offline-summary" role="status">Checking offline runtime cache…</p>
         <progress id="sync-offline-progress" max="100" value="0" hidden></progress>
         <div class="actions">
-          <button type="button" id="sync-offline-download" class="primary">Download all runtimes for offline</button>
+          <button type="button" id="sync-offline-download" class="secondary">Download all runtimes for offline</button>
           <button type="button" id="sync-offline-clear" class="secondary">Clear runtime cache</button>
         </div>
         <p id="sync-offline-status" class="sync-status" role="status"></p>
@@ -669,7 +698,7 @@ function renderSyncView(options = {}) {
         </label>
         <p id="gist-last-sync" class="sync-meta"></p>
         <div class="actions">
-          <button type="button" id="gist-push" class="primary">Push &amp; Create/Update Gist</button>
+          <button type="button" id="gist-push" class="secondary">Push &amp; Create/Update Gist</button>
           <button type="button" id="gist-pull" class="secondary">Pull &amp; Merge</button>
           <button type="button" id="gist-disconnect" class="secondary">Disconnect &amp; forget token</button>
         </div>
@@ -682,11 +711,19 @@ function renderSyncView(options = {}) {
   const exportBtn = document.querySelector('#sync-export-btn');
   const exportStatusEl = document.querySelector('#sync-export-status');
   const fileInput = document.querySelector('#sync-import-file');
+  const pasteInput = document.querySelector('#sync-paste-link');
+  const pasteBtn = document.querySelector('#sync-paste-btn');
   const previewEl = document.querySelector('#sync-import-preview');
   const actionsEl = document.querySelector('#sync-import-actions');
   const mergeBtn = document.querySelector('#sync-merge-btn');
   const replaceBtn = document.querySelector('#sync-replace-btn');
   const importStatusEl = document.querySelector('#sync-import-status');
+  const qrBtn = document.querySelector('#sync-qr-btn');
+  const qrOmitDraftsEl = document.querySelector('#sync-qr-omit-drafts');
+  const qrCopyBtn = document.querySelector('#sync-qr-copy');
+  const qrDownloadBtn = document.querySelector('#sync-qr-download');
+  const qrOutputEl = document.querySelector('#sync-qr-output');
+  const qrStatusEl = document.querySelector('#sync-qr-status');
   const offlineSummaryEl = document.querySelector('#sync-offline-summary');
   const offlineProgressEl = document.querySelector('#sync-offline-progress');
   const offlineDownloadBtn = document.querySelector('#sync-offline-download');
@@ -755,9 +792,14 @@ function renderSyncView(options = {}) {
     }
 
     pendingPayload = validation.payload;
+    showImportPreview(pendingPayload);
+  }, listenerOpts);
+
+  function showImportPreview(payload, sourceLabel = 'backup') {
+    pendingPayload = payload;
     const diff = summarizeBackupDiff(pendingPayload);
     if (previewEl) {
-      previewEl.innerHTML = `<strong>Backup preview</strong><ul>` +
+      previewEl.innerHTML = `<strong>${syncEscapeHtml(sourceLabel)} preview</strong><ul>` +
         `<li>+${syncEscapeHtml(diff.addedCompleted)} completed lessons</li>` +
         `<li>+${syncEscapeHtml(diff.addedCheckpoints)} checkpoints</li>` +
         `<li>${syncEscapeHtml(diff.updatedDrafts)} updated drafts</li>` +
@@ -766,8 +808,109 @@ function renderSyncView(options = {}) {
     }
     if (actionsEl) actionsEl.hidden = false;
     if (importStatusEl) {
-      importStatusEl.textContent = `Ready to import: ${diff.addedCompleted} completed, ${diff.addedCheckpoints} checkpoints, ${diff.updatedDrafts} drafts, ${diff.newKeys} new keys.`;
+      importStatusEl.textContent = `Ready to import: ${diff.addedCompleted} completed, ${diff.addedCheckpoints} checkpoints, ${diff.updatedDrafts} drafts, ${diff.newKeys} new keys (zero tokens included).`;
     }
+  }
+
+  async function loadTransferHashOrUrl(rawValue, label = 'Transfer link') {
+    const res = await decodeBackupShareHash(rawValue);
+    if (signal?.aborted) return;
+    if (!res.ok) {
+      pendingPayload = null;
+      if (previewEl) { previewEl.hidden = true; previewEl.innerHTML = ''; }
+      if (actionsEl) actionsEl.hidden = true;
+      if (importStatusEl) importStatusEl.textContent = res.error || 'Could not decode transfer link.';
+      return;
+    }
+    showImportPreview(res.payload, label);
+  }
+
+  pasteBtn?.addEventListener('click', () => {
+    const val = pasteInput?.value || '';
+    if (!val.trim()) {
+      if (importStatusEl) importStatusEl.textContent = 'Paste a ?view=sync#sync-backup= link first.';
+      return;
+    }
+    loadTransferHashOrUrl(val, 'Transfer link');
+  }, listenerOpts);
+
+  if (typeof location !== 'undefined' && typeof location.hash === 'string' && location.hash.includes('sync-backup=')) {
+    loadTransferHashOrUrl(location.hash, 'Incoming QR / link transfer');
+  }
+
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('hashchange', () => {
+      if (signal?.aborted) return;
+      if (typeof location !== 'undefined' && typeof location.hash === 'string' && location.hash.includes('sync-backup=')) {
+        loadTransferHashOrUrl(location.hash, 'Incoming QR / link transfer');
+      }
+    }, listenerOpts);
+  }
+
+  let latestQrSvg = '';
+  let latestTransferUrl = '';
+
+  qrBtn?.addEventListener('click', async () => {
+    if (signal?.aborted) return;
+    if (qrStatusEl) qrStatusEl.textContent = 'Encoding backup QR code…';
+    try {
+      const omitDrafts = Boolean(qrOmitDraftsEl?.checked);
+      const { url, encoded, omittedDrafts } = await buildBackupShareUrl({ omitDrafts });
+      if (signal?.aborted) return;
+      latestTransferUrl = url;
+      const qr = renderQrSvg(url);
+      latestQrSvg = qr ? qr.svg : '';
+      if (qrCopyBtn) qrCopyBtn.hidden = false;
+      if (qrDownloadBtn) qrDownloadBtn.hidden = !qr;
+      if (qrOutputEl) {
+        qrOutputEl.hidden = false;
+        qrOutputEl.innerHTML = `${qr ? qr.svg : ''}
+          <div class="sync-qr-meta">
+            <strong>${qr ? `QR v${qr.version} · ${qr.size}×${qr.size} modules` : 'Payload too large for v20 QR (use transfer link or Omit drafts)'}</strong>
+            <input id="sync-transfer-url" type="text" readonly aria-label="Zero-token backup transfer URL" value="${syncEscapeHtml(url)}">
+            <small>${encoded.length} compressed chars · 0 tokens/secrets included${omittedDrafts ? ' · editor drafts omitted' : ''}</small>
+          </div>`;
+      }
+      if (qrStatusEl) {
+        qrStatusEl.textContent = qr
+          ? `Ready to scan (QR v${qr.version}, ${encoded.length} chars) — zero tokens transferred.`
+          : `Transfer link ready (${encoded.length} chars). Enable "Omit bulky editor drafts" or copy the link.`;
+      }
+    } catch (err) {
+      if (!signal?.aborted && qrStatusEl) {
+        qrStatusEl.textContent = err?.message || 'Could not generate transfer QR code.';
+      }
+    }
+  }, listenerOpts);
+
+  qrCopyBtn?.addEventListener('click', async () => {
+    if (!latestTransferUrl) return;
+    const writeText = typeof navigator !== 'undefined' ? navigator?.clipboard?.writeText : null;
+    if (typeof writeText === 'function') {
+      try {
+        await writeText.call(navigator.clipboard, latestTransferUrl);
+        if (qrStatusEl) qrStatusEl.textContent = 'Transfer link copied (zero tokens included).';
+        return;
+      } catch {}
+    }
+    const urlInput = document.querySelector('#sync-transfer-url');
+    urlInput?.focus?.();
+    urlInput?.select?.();
+    if (qrStatusEl) qrStatusEl.textContent = 'Copy the transfer link shown above.';
+  }, listenerOpts);
+
+  qrDownloadBtn?.addEventListener('click', () => {
+    if (!latestQrSvg || typeof Blob !== 'function' || typeof URL?.createObjectURL !== 'function') return;
+    const blob = new Blob([latestQrSvg], { type: 'image/svg+xml' });
+    const href = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = href;
+    a.download = 'orbit-sync-qr.svg';
+    document.body?.append?.(a);
+    a.click?.();
+    a.remove?.();
+    setTimeout(() => URL.revokeObjectURL?.(href), 1000);
+    if (qrStatusEl) qrStatusEl.textContent = 'QR SVG downloaded.';
   }, listenerOpts);
 
   mergeBtn?.addEventListener('click', () => {
@@ -1241,4 +1384,409 @@ function attachSnapshotShareButton(container, getter, options = {}) {
   }, signal ? { signal } : undefined);
 
   return button;
+}
+
+// ============================================================================
+// Pure-JS Zero-Token #sync-backup= URL Encoder + ISO 18004 Byte-Mode QR Code
+// ============================================================================
+
+async function encodeBackupShareHash(options = {}, storage) {
+  const store = syncResolveStorage(storage);
+  let omitDrafts = Boolean(options?.omitDrafts);
+  let payload = exportProgressBackup(store, { omitDrafts });
+  const encodePayload = async obj => {
+    const utf8 = snapshotUtf8Encode(JSON.stringify(obj));
+    if (typeof CompressionStream === 'function') {
+      const compressed = await runStreamTransform(CompressionStream, 'deflate-raw', utf8);
+      return 'v1:' + bytesToBase64Url(compressed);
+    }
+    return 'raw:' + bytesToBase64Url(utf8);
+  };
+  let encoded = await encodePayload(payload);
+  // If drafts push payload over QR Version 20 Level L capacity (~780 bytes URL budget), compact automatically if omitDrafts wasn't explicitly false
+  if (!omitDrafts && options?.omitDrafts === undefined && encoded.length > 720) {
+    const compactPayload = exportProgressBackup(store, { omitDrafts: true });
+    const compactEncoded = await encodePayload(compactPayload);
+    if (compactEncoded.length < encoded.length) {
+      payload = compactPayload;
+      encoded = compactEncoded;
+      omitDrafts = true;
+    }
+  }
+  return { encoded, payload, omittedDrafts: omitDrafts };
+}
+
+async function buildBackupShareUrl(options = {}, storage) {
+  const { encoded, payload, omittedDrafts } = await encodeBackupShareHash(options, storage);
+  const baseHref = typeof location !== 'undefined' && location.href ? location.href : 'https://orbit.school/';
+  const url = new URL(baseHref);
+  url.search = '?view=sync';
+  url.hash = '#sync-backup=' + encoded;
+  return { url: url.href, encoded, payload, omittedDrafts };
+}
+
+async function decodeBackupShareHash(hashOrUrl) {
+  if (typeof hashOrUrl !== 'string' || !hashOrUrl.trim()) {
+    return { ok: false, error: 'Empty transfer link.' };
+  }
+  let raw = hashOrUrl.trim();
+  const hashIdx = raw.indexOf('#');
+  if (hashIdx >= 0) raw = raw.slice(hashIdx + 1);
+  if (raw.startsWith('sync-backup=')) raw = raw.slice('sync-backup='.length);
+  if (/^(?:v1|raw)%3A/i.test(raw)) {
+    try { raw = decodeURIComponent(raw); } catch { return { ok: false, error: 'Malformed transfer link encoding.' }; }
+  }
+
+  let bytes;
+  if (raw.startsWith('v1:')) {
+    if (typeof DecompressionStream !== 'function') {
+      return { ok: false, error: 'Compressed transfer links require DecompressionStream support.' };
+    }
+    const compressed = base64UrlToBytes(raw.slice(3));
+    if (!compressed) return { ok: false, error: 'Corrupted compressed transfer payload.' };
+    try {
+      bytes = await runStreamTransform(DecompressionStream, 'deflate-raw', compressed);
+    } catch {
+      return { ok: false, error: 'Could not decompress transfer link.' };
+    }
+  } else if (raw.startsWith('raw:')) {
+    bytes = base64UrlToBytes(raw.slice(4));
+    if (!bytes) return { ok: false, error: 'Corrupted raw transfer payload.' };
+  } else {
+    return { ok: false, error: 'Unsupported transfer link prefix (expected #sync-backup=v1:... or raw:...).' };
+  }
+
+  let text;
+  try {
+    text = snapshotUtf8Decode(bytes);
+  } catch {
+    return { ok: false, error: 'Transfer payload contains invalid UTF-8.' };
+  }
+  return validateBackupPayload(text);
+}
+
+// ISO/IEC 18004 Level-L Error Correction specs for Versions 1..20:
+// [eccPerBlock, group1Blocks, group1DataBytes, group2Blocks, group2DataBytes]
+const QR_LEVEL_L = [
+  null,
+  [7, 1, 19, 0, 0],
+  [10, 1, 34, 0, 0],
+  [15, 1, 55, 0, 0],
+  [20, 1, 80, 0, 0],
+  [26, 1, 108, 0, 0],
+  [18, 2, 68, 0, 0],
+  [20, 2, 78, 0, 0],
+  [24, 2, 97, 0, 0],
+  [30, 2, 116, 0, 0],
+  [18, 2, 68, 2, 69],
+  [20, 4, 81, 0, 0],
+  [24, 2, 92, 2, 93],
+  [26, 4, 107, 0, 0],
+  [30, 3, 115, 1, 116],
+  [22, 5, 87, 1, 88],
+  [24, 5, 98, 1, 99],
+  [28, 1, 107, 5, 108],
+  [30, 5, 120, 1, 121],
+  [28, 3, 113, 4, 114],
+  [28, 3, 107, 5, 108]
+];
+
+function qrGfMul(x, y) {
+  let z = 0;
+  for (let i = 7; i >= 0; i--) {
+    z = (z << 1) ^ ((z >>> 7) * 0x11d);
+    z ^= ((y >>> i) & 1) * x;
+  }
+  return z;
+}
+
+function qrRsDivisor(degree) {
+  const result = new Uint8Array(degree);
+  result[degree - 1] = 1;
+  let root = 1;
+  for (let i = 0; i < degree; i++) {
+    for (let j = 0; j < degree; j++) {
+      result[j] = qrGfMul(result[j], root);
+      if (j + 1 < degree) result[j] ^= result[j + 1];
+    }
+    root = qrGfMul(root, 0x02);
+  }
+  return result;
+}
+
+function qrRsRemainder(data, divisor) {
+  const rem = new Uint8Array(divisor.length);
+  for (const b of data) {
+    const factor = b ^ rem[0];
+    rem.copyWithin(0, 1);
+    rem[rem.length - 1] = 0;
+    for (let i = 0; i < divisor.length; i++) {
+      rem[i] ^= qrGfMul(divisor[i], factor);
+    }
+  }
+  return rem;
+}
+
+function qrAlignmentPositions(version) {
+  if (version === 1) return [];
+  const numAlign = Math.floor(version / 7) + 2;
+  const step = Math.floor((version * 8 + numAlign * 3 + 5) / (numAlign * 4 - 4)) * 2;
+  const result = [6];
+  for (let pos = version * 4 + 10; result.length < numAlign; pos -= step) {
+    result.splice(1, 0, pos);
+  }
+  return result;
+}
+
+function encodeQrMatrix(text) {
+  const dataBytes = snapshotUtf8Encode(String(text ?? ''));
+  let version = -1;
+  for (let v = 1; v < QR_LEVEL_L.length; v++) {
+    const [, g1, d1, g2, d2] = QR_LEVEL_L[v];
+    const totalData = g1 * d1 + g2 * d2;
+    const cciBits = v <= 9 ? 8 : 16;
+    const neededBits = 4 + cciBits + dataBytes.length * 8;
+    if (neededBits <= totalData * 8) {
+      version = v;
+      break;
+    }
+  }
+  if (version < 0) return null;
+
+  const [eccLen, g1Blocks, g1Data, g2Blocks, g2Data] = QR_LEVEL_L[version];
+  const totalDataBytes = g1Blocks * g1Data + g2Blocks * g2Data;
+  const bitBuf = [];
+  const pushBits = (val, len) => {
+    for (let i = len - 1; i >= 0; i--) bitBuf.push((val >>> i) & 1);
+  };
+  pushBits(0b0100, 4); // Byte mode
+  pushBits(dataBytes.length, version <= 9 ? 8 : 16);
+  for (const b of dataBytes) pushBits(b, 8);
+  const termLen = Math.min(4, totalDataBytes * 8 - bitBuf.length);
+  pushBits(0, termLen);
+  while (bitBuf.length % 8 !== 0) bitBuf.push(0);
+  const codewords = new Uint8Array(totalDataBytes);
+  for (let i = 0; i < bitBuf.length / 8; i++) {
+    let val = 0;
+    for (let b = 0; b < 8; b++) val = (val << 1) | bitBuf[i * 8 + b];
+    codewords[i] = val;
+  }
+  for (let i = bitBuf.length / 8, toggle = 0; i < totalDataBytes; i++, toggle ^= 1) {
+    codewords[i] = toggle === 0 ? 0xec : 0x11;
+  }
+
+  // Split into RS blocks & compute ECC
+  const rsDiv = qrRsDivisor(eccLen);
+  const blocks = [];
+  let offset = 0;
+  const numBlocks = g1Blocks + g2Blocks;
+  for (let b = 0; b < numBlocks; b++) {
+    const len = b < g1Blocks ? g1Data : g2Data;
+    const slice = codewords.slice(offset, offset + len);
+    offset += len;
+    blocks.push({ dat: slice, ecc: qrRsRemainder(slice, rsDiv) });
+  }
+
+  // Interleave bytes
+  const interleaved = [];
+  const maxDataLen = Math.max(g1Data, g2Data || g1Data);
+  for (let i = 0; i < maxDataLen; i++) {
+    for (const b of blocks) if (i < b.dat.length) interleaved.push(b.dat[i]);
+  }
+  for (let i = 0; i < eccLen; i++) {
+    for (const b of blocks) interleaved.push(b.ecc[i]);
+  }
+
+  const size = 17 + 4 * version;
+  const grid = Array.from({ length: size }, () => new Uint8Array(size));
+  const isFunc = Array.from({ length: size }, () => new Uint8Array(size));
+
+  const setFunc = (x, y, dark) => {
+    grid[y][x] = dark ? 1 : 0;
+    isFunc[y][x] = 1;
+  };
+
+  // Timing patterns
+  for (let i = 0; i < size; i++) {
+    setFunc(6, i, i % 2 === 0);
+    setFunc(i, 6, i % 2 === 0);
+  }
+
+  // Finder patterns + separators
+  const drawFinder = (cx, cy) => {
+    for (let dy = -4; dy <= 4; dy++) {
+      for (let dx = -4; dx <= 4; dx++) {
+        const xx = cx + dx, yy = cy + dy;
+        if (xx < 0 || xx >= size || yy < 0 || yy >= size) continue;
+        const dist = Math.max(Math.abs(dx), Math.abs(dy));
+        setFunc(xx, yy, dist !== 2 && dist !== 4);
+      }
+    }
+  };
+  drawFinder(3, 3);
+  drawFinder(size - 4, 3);
+  drawFinder(3, size - 4);
+
+  // Alignment patterns
+  const alignPos = qrAlignmentPositions(version);
+  for (let i = 0; i < alignPos.length; i++) {
+    for (let j = 0; j < alignPos.length; j++) {
+      if ((i === 0 && j === 0) || (i === 0 && j === alignPos.length - 1) || (i === alignPos.length - 1 && j === 0)) continue;
+      const cx = alignPos[i], cy = alignPos[j];
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          setFunc(cx + dx, cy + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+        }
+      }
+    }
+  }
+
+  // Reserve format info + dark module
+  const drawFormatBits = mask => {
+    const data = (0b01 << 3) | mask; // ECC Level L = 01
+    let rem = data;
+    for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+    const bits = ((data << 10) | rem) ^ 0x5412;
+    for (let i = 0; i <= 5; i++) setFunc(8, i, ((bits >>> i) & 1) !== 0);
+    setFunc(8, 7, ((bits >>> 6) & 1) !== 0);
+    setFunc(8, 8, ((bits >>> 7) & 1) !== 0);
+    setFunc(7, 8, ((bits >>> 8) & 1) !== 0);
+    for (let i = 9; i < 15; i++) setFunc(14 - i, 8, ((bits >>> i) & 1) !== 0);
+    for (let i = 0; i < 8; i++) setFunc(size - 1 - i, 8, ((bits >>> i) & 1) !== 0);
+    for (let i = 8; i < 15; i++) setFunc(8, size - 15 + i, ((bits >>> i) & 1) !== 0);
+    setFunc(8, size - 8, true);
+  };
+  drawFormatBits(0);
+
+  // Version info for >= 7
+  if (version >= 7) {
+    let rem = version;
+    for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1f25);
+    const bits = (version << 12) | rem;
+    for (let i = 0; i < 18; i++) {
+      const bit = ((bits >>> i) & 1) !== 0;
+      const a = size - 11 + (i % 3);
+      const b = Math.floor(i / 3);
+      setFunc(a, b, bit);
+      setFunc(b, a, bit);
+    }
+  }
+
+  // Place codeword bits in zig-zag order
+  let bitIdx = 0;
+  const totalBits = interleaved.length * 8;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let vert = 0; vert < size; vert++) {
+      for (let j = 0; j < 2; j++) {
+        const x = right - j;
+        const upward = ((right + 1) & 2) === 0;
+        const y = upward ? size - 1 - vert : vert;
+        if (!isFunc[y][x] && bitIdx < totalBits) {
+          const byteVal = interleaved[bitIdx >>> 3];
+          grid[y][x] = (byteVal >>> (7 - (bitIdx & 7))) & 1;
+          bitIdx++;
+        }
+      }
+    }
+  }
+
+  // Evaluate 8 mask patterns and select lowest penalty
+  const maskPredicates = [
+    (x, y) => (x + y) % 2 === 0,
+    (_x, y) => y % 2 === 0,
+    (x, _y) => x % 3 === 0,
+    (x, y) => (x + y) % 3 === 0,
+    (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0,
+    (x, y) => ((x * y) % 2) + ((x * y) % 3) === 0,
+    (x, y) => (((x * y) % 2) + ((x * y) % 3)) % 2 === 0,
+    (x, y) => (((x + y) % 2) + ((x * y) % 3)) % 2 === 0
+  ];
+
+  const applyMask = m => {
+    const pred = maskPredicates[m];
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (!isFunc[y][x] && pred(x, y)) grid[y][x] ^= 1;
+      }
+    }
+  };
+
+  const penaltyScore = () => {
+    let score = 0, darkCount = 0;
+    for (let y = 0; y < size; y++) {
+      let runCol = grid[y][0], runLen = 1;
+      for (let x = 1; x < size; x++) {
+        if (grid[y][x] === runCol) {
+          runLen++;
+          if (runLen === 5) score += 3;
+          else if (runLen > 5) score++;
+        } else { runCol = grid[y][x]; runLen = 1; }
+      }
+      for (let x = 0; x < size; x++) if (grid[y][x]) darkCount++;
+    }
+    for (let x = 0; x < size; x++) {
+      let runCol = grid[0][x], runLen = 1;
+      for (let y = 1; y < size; y++) {
+        if (grid[y][x] === runCol) {
+          runLen++;
+          if (runLen === 5) score += 3;
+          else if (runLen > 5) score++;
+        } else { runCol = grid[y][x]; runLen = 1; }
+      }
+    }
+    for (let y = 0; y < size - 1; y++) {
+      for (let x = 0; x < size - 1; x++) {
+        const c = grid[y][x];
+        if (c === grid[y][x + 1] && c === grid[y + 1][x] && c === grid[y + 1][x + 1]) score += 3;
+      }
+    }
+    const hasFinderLike = seq => {
+      for (let i = 0; i <= seq.length - 7; i++) {
+        if (seq[i] === 1 && seq[i + 1] === 0 && seq[i + 2] === 1 && seq[i + 3] === 1 && seq[i + 4] === 1 && seq[i + 5] === 0 && seq[i + 6] === 1) {
+          const leftLight = i >= 4 && seq[i - 1] === 0 && seq[i - 2] === 0 && seq[i - 3] === 0 && seq[i - 4] === 0;
+          const rightLight = i + 10 < seq.length && seq[i + 7] === 0 && seq[i + 8] === 0 && seq[i + 9] === 0 && seq[i + 10] === 0;
+          if (leftLight || rightLight) return true;
+        }
+      }
+      return false;
+    };
+    for (let y = 0; y < size; y++) if (hasFinderLike(grid[y])) score += 40;
+    const colBuf = new Uint8Array(size);
+    for (let x = 0; x < size; x++) {
+      for (let y = 0; y < size; y++) colBuf[y] = grid[y][x];
+      if (hasFinderLike(colBuf)) score += 40;
+    }
+    const pctDiff = Math.abs(darkCount * 20 - size * size * 10);
+    score += Math.floor(pctDiff / (size * size)) * 10;
+    return score;
+  };
+
+  let bestMask = 0;
+  let bestScore = Infinity;
+  for (let m = 0; m < 8; m++) {
+    applyMask(m);
+    drawFormatBits(m);
+    const p = penaltyScore();
+    if (p < bestScore) { bestScore = p; bestMask = m; }
+    applyMask(m);
+  }
+  applyMask(bestMask);
+  drawFormatBits(bestMask);
+  return { version, size, mask: bestMask, modules: grid };
+}
+
+function renderQrSvg(text, options = {}) {
+  const qr = encodeQrMatrix(text);
+  if (!qr) return null;
+  const border = Number.isInteger(options.border) ? options.border : 3;
+  const dim = qr.size + border * 2;
+  const paths = [];
+  for (let y = 0; y < qr.size; y++) {
+    for (let x = 0; x < qr.size; x++) {
+      if (qr.modules[y][x]) paths.push(`M${x + border},${y + border}h1v1h-1z`);
+    }
+  }
+  const svg = `<svg class="sync-qr-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${dim} ${dim}" shape-rendering="crispEdges" role="img" aria-label="Orbit School zero-token backup QR code"><rect width="100%" height="100%" fill="#ffffff"/><path d="${paths.join('')}" fill="#111827"/></svg>`;
+  return { ...qr, svg };
 }
