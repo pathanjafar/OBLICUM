@@ -18,7 +18,7 @@ function dashboardSummaryData(storage) {
   const o = typeof getOverallProgress === 'function' ? getOverallProgress(storage) : null;
   const pct = (done, total) => (total ? Math.round((done / total) * 100) : 0);
   const categories = o ? [
-    { id: 'web', label: 'Web path courses', done: o.webCompleted, total: o.webTotal, unit: 'lessons', href: '?path=web' },
+    { id: 'web', label: 'Web courses', done: o.webCompleted, total: o.webTotal, unit: 'lessons', href: '?path=web' },
     { id: 'online', label: 'Online courses', done: o.onlineCompleted, total: o.onlineTotal, unit: 'lessons', href: '?view=online' },
     { id: 'roadmap', label: 'Full-stack roadmap', done: o.roadmapCompleted, total: o.roadmapTotal, unit: 'topics', href: '?view=roadmap' },
     { id: 'milestones', label: 'Lead tracker project', done: o.milestonesDone, total: o.milestonesTotal, unit: 'milestones', href: '?view=plan#project' }
@@ -113,42 +113,90 @@ const COMPANION_ONLINE_MAP = {
 
 const CURATED_COURSE_MODULES = {
   'online-html': [
-    { title: 'Forms & Field Connections', subtitle: 'Link labels cleanly to controls and choose safe button types inside forms', range: [0, 2] },
-    { title: 'Semantic Page Landmarks', subtitle: 'Structure document regions so screen readers and keyboard visitors can jump', range: [2, 3] }
+    { title: 'Forms that work', subtitle: 'Connect labels to fields and pick the right button type', range: [0, 2] },
+    { title: 'Page structure', subtitle: 'Mark the regions of a page so people can jump between them', range: [2, 3] }
   ],
   'modern-css': [
-    { title: 'Responsive Containers & Layers', subtitle: 'Respond to component container widths and control cascade layer order', range: [0, 2] },
-    { title: 'Scoped Design Tokens', subtitle: 'Override custom properties cleanly on an isolated component branch', range: [2, 3] }
+    { title: 'Layout and cascade control', subtitle: 'Respond to a container’s width and decide which styles win', range: [0, 2] },
+    { title: 'Design tokens', subtitle: 'Change one card’s theme without touching its neighbours', range: [2, 3] }
   ],
   'browser-apis': [
-    { title: 'DOM Delegation & URL State', subtitle: 'Coordinate delegated events and mirror filters in URL query params', range: [0, 2] },
-    { title: 'Async Requests & Abort Control', subtitle: 'Cancel superseded fetches so slow responses never overwrite new queries', range: [2, 3] }
+    { title: 'The URL and cancellation', subtitle: 'Read repeated filters from the address and stop listeners cleanly', range: [0, 2] },
+    { title: 'Events between elements', subtitle: 'Let a parent hear an event from its child', range: [2, 3] }
   ],
   'online-accessibility': [
-    { title: 'Accessible Names & Contrast', subtitle: 'Give icon controls clear names and verify readable 4.5:1 text contrast', range: [0, 2] },
-    { title: 'Keyboard Focus Visibility', subtitle: 'Preserve crisp :focus-visible indicators across mouse and keyboard flows', range: [2, 3] }
+    { title: 'Names and contrast', subtitle: 'Name icon buttons and measure text against its background', range: [0, 2] },
+    { title: 'Keyboard focus', subtitle: 'Keep the focus outline visible for keyboard users', range: [2, 3] }
   ],
   'practical-javascript': [
-    { title: 'Data Shaping & Scope', subtitle: 'Transform arrays predictably and reason carefully about closures', range: [0, 2] },
-    { title: 'Async Flows & Error Recovery', subtitle: 'Coordinate concurrent requests and handle rejections without silent drops', range: [2, 3] }
+    { title: 'Values and collections', subtitle: 'Keep a real zero when choosing defaults, and count each topic once', range: [0, 2] },
+    { title: 'Several promises at once', subtitle: 'Load things together and keep their order', range: [2, 3] }
   ],
   'online-react': [
-    { title: 'Components & Stateful UI', subtitle: 'Render structured props into JSX and trigger reliable re-renders via state', range: [0, 2] },
-    { title: 'Reconciliation & Stable Keys', subtitle: 'Keep row state attached cleanly with durable keys when lists reorder', range: [2, 3] }
+    { title: 'Components and state', subtitle: 'Turn data into screens and update them when something changes', range: [0, 2] },
+    { title: 'Lists that keep their place', subtitle: 'Use keys so each row keeps its own state', range: [2, 3] }
   ],
   'online-typescript': [
-    { title: 'Narrowing & Exact Contracts', subtitle: 'Narrow union values at runtime and model discriminated status fields', range: [0, 2] },
-    { title: 'Generic Abstractions', subtitle: 'Preserve caller input types across reusable generic utility functions', range: [2, 3] }
+    { title: 'Precise types', subtitle: 'Narrow a value before using it, and describe optional and fixed fields', range: [0, 2] },
+    { title: 'Reusable types', subtitle: 'Write one function that keeps the type it was given', range: [2, 3] }
   ],
   'online-postgresql': [
-    { title: 'Filtering & Relational Joins', subtitle: 'Select precise row subsets with WHERE and join normalized tables on keys', range: [0, 2] },
-    { title: 'Grouping & Aggregate Summaries', subtitle: 'Roll up groups with GROUP BY and count empty or matching rows accurately', range: [2, 3] }
+    { title: 'Choose and combine rows', subtitle: 'Filter with WHERE and join related tables', range: [0, 2] },
+    { title: 'Summaries', subtitle: 'Count and total rows with GROUP BY', range: [2, 3] }
+  ],
+  'typescript': [
+    { title: 'Safe results and lookups', subtitle: 'Handle success, failure and missing records without guessing', range: [0, 2] },
+    { title: 'Data from outside', subtitle: 'Check incoming JSON before you trust it', range: [2, 3] }
+  ],
+  'react': [
+    { title: 'State and derived lists', subtitle: 'Give a component memory, and filter a list without storing it twice', range: [0, 2] },
+    { title: 'Next.js boundaries', subtitle: 'Decide what runs on the server and what needs the browser', range: [2, 3] }
+  ],
+  'react-advanced': [
+    { title: 'Identity and updates', subtitle: 'Keep row state through a sort, and queue several updates correctly', range: [0, 2] },
+    { title: 'Rendering cost', subtitle: 'Measure a slow list before you memoize it', range: [2, 3] }
+  ],
+  'angular': [
+    { title: 'Signals and inputs', subtitle: 'Calculate from a signal and connect a number field to it', range: [0, 2] },
+    { title: 'Results and empty states', subtitle: 'Show a list, or explain why there is none', range: [2, 3] }
+  ],
+  'angular-advanced': [
+    { title: 'Tracing signals', subtitle: 'Find out why a view is stale and which signals it depends on', range: [0, 2] },
+    { title: 'Who may change state', subtitle: 'Share data without letting everyone write to it', range: [2, 3] }
+  ],
+  'vue': [
+    { title: 'Shared state and forms', subtitle: 'Keep state in a Pinia store and edit it with v-model', range: [0, 2] },
+    { title: 'Navigation', subtitle: 'Move between detail pages without showing old data', range: [2, 3] }
+  ],
+  'svelte': [
+    { title: 'Reactive values and inputs', subtitle: 'Calculate a live total and bind a number field', range: [0, 2] },
+    { title: 'SvelteKit data', subtitle: 'Load a record before its page appears', range: [2, 3] }
+  ],
+  'solidjs': [
+    { title: 'Reading signals', subtitle: 'Recalculate a value and switch to an empty state', range: [0, 2] },
+    { title: 'Lost updates', subtitle: 'Find the read that stopped a component from updating', range: [2, 3] }
+  ],
+  'lit': [
+    { title: 'Elements and events', subtitle: 'Build an element that updates and tells the page about changes', range: [0, 2] },
+    { title: 'Styling from outside', subtitle: 'Choose what a page may restyle', range: [2, 3] }
+  ],
+  'web-frameworks-seminar': [
+    { title: 'The same feature four ways', subtitle: 'Compare a button and a form field across frameworks', range: [0, 2] },
+    { title: 'Your decision', subtitle: 'Score the options and write down why you chose one', range: [2, 3] }
+  ],
+  'nodejs': [
+    { title: 'Files and streams', subtitle: 'Wait for a file, then process a large one line by line', range: [0, 2] },
+    { title: 'HTTP answers', subtitle: 'Send the right status for each result', range: [2, 3] }
+  ],
+  'postgresql-for-developers': [
+    { title: 'Reports and constraints', subtitle: 'Keep empty groups in a report and block duplicate rows', range: [0, 2] },
+    { title: 'Transactions', subtitle: 'Undo a change that failed half-way', range: [2, 3] }
   ],
   'modern-web-development': [
-    { title: 'HTML Semantics, Grids & Async Order', subtitle: 'Form labels, wrapping grid tracks, and ordered JSON response handling', range: [0, 3] },
-    { title: 'Offline Caching & Interactive Forms', subtitle: 'Cache API response clones, form submission, and multi-word filtering', range: [3, 6] },
-    { title: 'Accessibility & CSS Debugging', subtitle: 'Live status announcements, specificity diagnostics, and DOM timing marks', range: [6, 9] },
-    { title: 'Storage, Media Captions & Capstone', subtitle: 'Persistent preferences, WebVTT caption tracks, and the complete finder', range: [9, 12] }
+    { title: 'Forms, grids and loading data', subtitle: 'Name a field, wrap a layout and wait for a response', range: [0, 3] },
+    { title: 'Offline, submitting and search', subtitle: 'Save a copy, handle a form and match every word', range: [3, 6] },
+    { title: 'Accessibility and debugging', subtitle: 'Announce changes, fix a cascade bug and measure layout work', range: [6, 9] },
+    { title: 'Saved settings, video and the finished app', subtitle: 'Remember a preference, add captions and test the course finder', range: [9, 12] }
   ]
 };
 
@@ -319,29 +367,6 @@ function buildCourseModules(c, units, options = {}) {
   }
 
   const indexed = units.map((unit, index) => ({ unit, index }));
-  if (indexed.length === 3) {
-    return [
-      {
-        number: 1,
-        accent: 0,
-        title: 'Core Patterns & Mechanics',
-        subtitle: `${indexed[0].unit.title} and ${indexed[1].unit.title}`,
-        sectionId: '',
-        sectionName: '',
-        items: indexed.slice(0, 2)
-      },
-      {
-        number: 2,
-        accent: 1,
-        title: 'Applied Boundary & Practice',
-        subtitle: indexed[2].unit.title,
-        sectionId: '',
-        sectionName: '',
-        items: indexed.slice(2, 3)
-      }
-    ];
-  }
-
   const chunks = splitBalancedChunks(indexed);
   return chunks.map((chunk, idx) => ({
     number: idx + 1,
@@ -491,8 +516,8 @@ const ONLINE_HUB_SECTIONS = [
     subtitle: 'Pages that work for everyone and look right in light and dark themes, running live HTML, CSS and ARIA checks in the lesson.',
     entries: [
       { slug: 'online-html', badge: 'Modern HTML', shortTitle: 'HTML Foundations', shortDesc: 'Forms, labels, buttons and semantic landmarks' },
-      { slug: 'modern-css', badge: 'Modern CSS', shortTitle: 'Modern CSS', shortDesc: 'Container queries, layers, tokens and dark themes' },
-      { slug: 'browser-apis', badge: 'Web APIs', shortTitle: 'Browser APIs', shortDesc: 'Delegated events, URL state and fetch cancellation' },
+      { slug: 'modern-css', badge: 'Modern CSS', shortTitle: 'Modern CSS', shortDesc: 'Container queries, cascade layers and design tokens' },
+      { slug: 'browser-apis', badge: 'Web APIs', shortTitle: 'Browser APIs', shortDesc: 'URL filters, cancelled listeners and custom events' },
       { slug: 'online-accessibility', badge: 'WCAG 2.2 AA', shortTitle: 'Accessibility', shortDesc: 'Accessible names, 4.5:1 contrast and focus rings' }
     ]
   },
@@ -500,9 +525,9 @@ const ONLINE_HUB_SECTIONS = [
     id: 'programming-frameworks',
     tocTitle: 'PROGRAMMING & FRAMEWORKS',
     title: 'Programming & frameworks',
-    subtitle: 'Languages, component models and algorithms — every interactive step runs real JS, React, TypeScript or Python right beside its code.',
+    subtitle: 'Languages, component models and algorithms. The examples run real JavaScript, React, TypeScript or Python beside their code.',
     entries: [
-      { slug: 'practical-javascript', badge: 'JavaScript', shortTitle: 'Practical JavaScript', shortDesc: 'Array shaping, closures and async flows' },
+      { slug: 'practical-javascript', badge: 'JavaScript', shortTitle: 'Practical JavaScript', shortDesc: 'Safe defaults, unique values and ordered async results' },
       { slug: 'online-react', badge: 'React JSX', shortTitle: 'React Essentials', shortDesc: 'Components, state updates and stable list keys' },
       { slug: 'online-typescript', badge: 'TypeScript', shortTitle: 'TypeScript Essentials', shortDesc: 'Narrowing unions, literals and generics' },
       { slug: 'roadmap-python', badge: 'Python 3.12 + DSA', shortTitle: 'Python & DSA', shortDesc: 'Pyodide runtime, pytest checks & algorithm tracers' },
@@ -672,13 +697,13 @@ function renderHome(options = {}) {
       <div class="home-pitch"><h1>Say what the code will do. Then run it.</h1>
         <p class="lead">Orbit School teaches web and full-stack development in short lessons. Each one asks for your prediction before it shows you the answer.</p>
         <p class="home-terms">Free, no account, and everything runs in your browser.</p>
-        <div class="actions"><a class="primary" href="?course=modern-web-development&amp;lesson=1">Start the first lesson</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
+        <div class="actions"><a class="primary" href="${dashEscape(pathHref(pathOrder[0], 1))}">Start the first lesson</a><a class="secondary" href="?view=all">Browse courses</a></div></div>
       <section class="home-try" aria-labelledby="home-ask"><pre class="home-code"><code>${dashEscape(q.code)}</code></pre>
         <fieldset class="choices"><legend id="home-ask">${dashEscape(q.ask)}</legend>${q.answers.map((answer, i) => `<button type="button" class="choice" data-home-choice="${i}" aria-pressed="false"><span>${dashEscape(answer)}</span></button>`).join('')}</fieldset>
         <div id="home-result" role="status"></div></section>
     </div>
     <section class="home-ways" aria-labelledby="home-ways-title"><h2 id="home-ways-title">Where to start</h2>
-      <dl><div><dt><a href="?path=web">New to the web</a></dt><dd>HTML, CSS and JavaScript first, then a framework, in a recommended order.</dd></div>
+      <dl><div><dt><a href="?path=web">New to the web</a></dt><dd>One path through every course, from how the web works to a finished project.</dd></div>
       <div><dt><a href="?view=roadmap">Aiming for full-stack</a></dt><dd>Tracks that build from the browser to databases, Python and system design.</dd></div>
       <div><dt><a href="?view=online">After one topic</a></dt><dd>Courses grouped by subject, many of them three lessons long.</dd></div></dl></section></div>`;
   const result = document.querySelector('#home-result');

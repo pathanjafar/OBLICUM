@@ -271,14 +271,15 @@ function renderLesson(c,index,options={}) {
     <h2>${escapeHtml(current.heading)}</h2>${current===theory?`<div class="theory-copy"><div class="explain-grid"><section class="explain-block"><h3>Core idea</h3>${roadmapParagraphs(theory.definition)}</section><section class="explain-block"><h3>${escapeHtml(theory.context&&theory.context!==theory.definition?theory.contextTitle:'Why it works')}</h3>${roadmapParagraphs(theory.context&&theory.context!==theory.definition?theory.context:'Follow the worked comparison beside this explanation, predict how the code reacts before running it, and test your solution in the browser sandbox.')}</section></div></div>`:`<p class="step-body-copy">${escapeHtml(current.body)}</p>`}${prediction}${question}${note}
     ${current.workedAnswer?`<section class="review-record">${predictStep?.quiz&&!reviewDraft(draft+'.prediction')?'':`<h3>Your prediction</h3><p>${escapeHtml(reviewDraft(draft+'.prediction','No prediction saved.'))}</p>`}<h3>Your practice notes</h3><p>${escapeHtml(reviewDraft(practiceKey,'No observations saved.'))}</p>${codeReview}<details id="worked-answer"><summary>Worked answer</summary><p>${escapeHtml(current.workedAnswer)}</p></details></section>`:(codeReview?`<section class="review-record">${codeReview}</section>`:'')}
     ${current.workspace?`<a class="workspace-link" href="${courseGuide[4]}">Open ${escapeHtml(courseGuide[3])}</a>`:''}
-    ${current.review?planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&s.animation)))):''}
+    ${current.review?planRecallMarkup(item,pathIndex,stepHref(Math.max(0,steps.findIndex(s=>s!==theory&&(s.scene||s.animation))))):''}
     ${current.review?'<p id="finish-result" role="status"></p>':''}
+    ${current.review&&isDone&&goal===courseGoal(c.slug)?courseFinishMarkup(c,index):''}
     <div class="step-move">${pos?`<a class="secondary" href="${stepHref(pos-1)}">← Back</a>`:`<a class="secondary" href="${stepHref(theory.practiceIndex+1)}">Go to practice</a>`}
     ${pos+1<steps.length?`<a class="primary" href="${stepHref(pos+1)}">Next: ${escapeHtml(steps[pos+1].kind)}</a>`:`<a id="next-lesson" class="${isDone?'primary':'secondary'}" href="${afterLesson}">${isDone?escapeHtml(nextLabel):'Skip for now'}</a><button type="button" class="${isDone?'secondary':'primary'}" id="finish-step">${isDone?'Lesson completed ✓':nextItem?'Complete and continue':'Complete lesson'}</button>`}</div>
     <div class="step-key-hint" aria-hidden="true"><kbd>←</kbd><kbd>→</kbd><span>move between steps</span></div></section>
     ${current===theory&&typeof lessonLearnCardMarkup==='function'?lessonLearnCardMarkup(c,unit,steps):''}</div>
     <div class="player-resizer" role="separator" aria-orientation="vertical" aria-label="Resize explanation and workspace panels" aria-valuemin="30" aria-valuemax="65" aria-valuenow="41" tabindex="0"></div>
-    <div class="example-stack">${diagramHtml}${current.story?workedExampleMarkup(current.story):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.simulator&&typeof simulatorMarkup==='function'?simulatorMarkup(current.simulator):''}${current.lab?labMarkup(current.lab)+(typeof progressiveHintMarkup==='function'?progressiveHintMarkup(current.lab):''):current.edit?`<section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>Editable example</span></div>${editor()}</section>${!current.lab&&unit.solution&&typeof progressiveHintMarkup==='function'?progressiveHintMarkup({task:current.body,solution:unit.solution,hint:unit.expected}):''}`:current.materials&&!displayCode?roadmapMaterials(current.materials):codePanelHtml}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}</div></div>
+    <div class="example-stack">${diagramHtml}${current.story?workedExampleMarkup(current.story):''}${current.scene?sceneMarkup(current.scene):''}${current.animation?tracePanel(current.animation):''}${current===theory?workedSource(theory):''}${current.trace?browserTrace(current.trace):''}${current.simulator&&typeof simulatorMarkup==='function'?simulatorMarkup(current.simulator):''}${current.lab?labMarkup(current.lab)+(typeof progressiveHintMarkup==='function'?progressiveHintMarkup(current.lab):''):current.edit?`<section class="source-panel"><div class="source-header"><strong>${escapeHtml(file)}</strong><span>Editable example</span></div>${editor()}</section>${!current.lab&&unit.solution&&typeof progressiveHintMarkup==='function'?progressiveHintMarkup({task:current.body,solution:unit.solution,hint:unit.expected}):''}`:current.materials&&!displayCode?roadmapMaterials(current.materials):codePanelHtml}${current.scenarioCheck&&!current.lab?scenarioCheckMarkup(current.scenarioCheck):''}</div></div>
     <div class="lesson-nav">${backLink(index?'Previous lesson':'Course outline',index?linkTo(c,index-1):linkTo(c)+'#outline')}<span>${completed.size} of ${units.length} lessons completed</span></div>
     ${checkpointIndex>=0?`<p class="resource"><a href="${linkTo(c,checkpointIndex)}">Try the support desk checkpoint: stack, queue or heap?</a></p>`:''}
     ${c.slug==='modern-web-development'&&index===1?'<p class="resource">Related lesson · <a href="?course=modern-css&amp;lesson=1">Respond to the width of a component</a></p>':''}</div>`;
@@ -289,6 +290,12 @@ function renderLesson(c,index,options={}) {
     if(nextLink){nextLink.className='primary';nextLink.textContent=nextLabel;}
     document.querySelector('#finish-result').textContent='Progress saved.';
     document.querySelector('.lesson-nav > span').textContent=completed.size+' of '+units.length+' lessons completed';
+    // At the end of a course the next step is another course, so say that instead of "next lesson".
+    const ending=goal===courseGoal(c.slug)&&!document.querySelector('.course-finish')?courseFinishMarkup(c,index):'';
+    if(!ending)return false;
+    document.querySelector('.step-move').insertAdjacentHTML('beforebegin',ending);
+    document.querySelector('.course-finish').focus?.();
+    return true;
   }
   if(current.run&&document.querySelector('#step-preview'))document.querySelector('#step-preview').srcdoc=previewDocument(current.code);
   if(current.review){
@@ -315,6 +322,7 @@ function renderLesson(c,index,options={}) {
       }
     };
   }
+  if(current.scene)bindScene(current.scene,main.querySelector('.scene'),{signal});
   if(current.animation)bindTracePanel(current.animation,{signal});
   if(current.simulator&&typeof bindSimulator==='function')bindSimulator(current.simulator,main.querySelector('.sim-panel'),{signal});
   if(current.story)bindWorkedExample(current.story,{signal});
@@ -454,7 +462,7 @@ function renderLesson(c,index,options={}) {
     finish.disabled=Boolean(q)||completed.has(index);
     if(finish.disabled&&!completed.has(index)&&finishResult)finishResult.textContent='Answer the check question above to unlock completion.';
     finish.onclick=()=>{
-      complete();
+      if(complete())return;
       if(typeof navigateTo==='function')navigateTo(afterLesson);else location.href=afterLesson;
     };
   }

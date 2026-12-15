@@ -49,7 +49,7 @@ function buildPortfolioMarkdown(storage) {
     `Generated ${d.generatedAt}.`, '',
     '## Progress', '',
     '| Area | Completed | Total |', '| --- | ---: | ---: |',
-    line('Web path lessons', o.webCompleted ?? 0, o.webTotal ?? 0),
+    line('Web course lessons', o.webCompleted ?? 0, o.webTotal ?? 0),
     line('Online course lessons', o.onlineCompleted ?? 0, o.onlineTotal ?? 0),
     line('Roadmap topics', o.roadmapCompleted ?? 0, o.roadmapTotal ?? 0),
     line('Lead tracker milestones', o.milestonesDone ?? 0, o.milestonesTotal ?? 0),
@@ -76,7 +76,7 @@ function portfolioHtmlMarkup(storage) {
   const stat = (label, done, total) => `<div class="pf-stat"><dt>${label}</dt><dd><strong>${done}</strong> / ${total}</dd></div>`;
   return `<article class="portfolio" aria-labelledby="pf-title">
     <header class="pf-head"><h2 id="pf-title">Orbit School completion portfolio</h2><p>Generated ${portfolioEscape(d.generatedAt)}</p></header>
-    <dl class="pf-stats">${stat('Web path lessons', o.webCompleted ?? 0, o.webTotal ?? 0)}${stat('Online course lessons', o.onlineCompleted ?? 0, o.onlineTotal ?? 0)}${stat('Roadmap topics', o.roadmapCompleted ?? 0, o.roadmapTotal ?? 0)}${stat('Lead tracker milestones', o.milestonesDone ?? 0, o.milestonesTotal ?? 0)}${stat('Checkpoints passed', d.checkpoints.passed, d.checkpoints.attempted)}</dl>
+    <dl class="pf-stats">${stat('Web course lessons', o.webCompleted ?? 0, o.webTotal ?? 0)}${stat('Online course lessons', o.onlineCompleted ?? 0, o.onlineTotal ?? 0)}${stat('Roadmap topics', o.roadmapCompleted ?? 0, o.roadmapTotal ?? 0)}${stat('Lead tracker milestones', o.milestonesDone ?? 0, o.milestonesTotal ?? 0)}${stat('Checkpoints passed', d.checkpoints.passed, d.checkpoints.attempted)}</dl>
     <section><h2>Completed courses and tracks</h2>${d.completedCourses.length ? `<ul class="pf-list">${d.completedCourses.map(({ c, p }) => `<li>${portfolioEscape(c.title)} <small>${p.totalLessons} ${c.roadmap ? 'topics' : 'lessons'}</small></li>`).join('')}</ul>` : '<p>None yet.</p>'}</section>
     ${d.partial.length ? `<section><h2>In progress</h2><ul class="pf-list">${d.partial.map(({ c, p }) => `<li>${portfolioEscape(c.title)} <small>${p.completedCount} of ${p.totalLessons}</small></li>`).join('')}</ul></section>` : ''}
     <section><h2>Lead tracker project</h2><ol class="pf-milestones">${d.milestones.map(m => `<li class="${m.done ? 'done' : ''}"><h3>${portfolioEscape(m.title)} <small>${m.done ? 'Verified' : 'Not verified'}</small></h3><p>${portfolioEscape(m.artifact)}</p>${m.evidence.trim() ? `<blockquote>${portfolioEscape(m.evidence.trim()).replace(/\n/g, '<br>')}</blockquote>` : ''}</li>`).join('')}</ol></section>

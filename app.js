@@ -128,9 +128,9 @@ function updateList() {
   document.querySelector('#clear').hidden=!['eco','q','level'].some(key=>params.get(key));
   let html;
   if (savedView) html=section('Your saved courses',matches,{words});
-  else if (allView) html=['Web','Databases','Full-stack roadmap'].map(eco=>section(eco,matches.filter(c=>c.ecosystem===eco),{words})).join('');
-  else html=section('Recommended order',matches.filter(c=>c.index<9),{numbered:true,words})+section('Also for this path',matches.filter(c=>c.index>=9&&!c.online),{words})+section('Short courses on one topic',matches.filter(c=>c.online),{words});
-  document.querySelector('#results').innerHTML=html||`<p class="empty">${savedView&&!saved.size?'Use the bookmark on a course to save it here.':'No courses match these filters.'} <a href="?path=web">Browse the web path</a></p>`;
+  else if (allView) html=['Web','Databases','Full-stack roadmap'].map(eco=>section(eco,byPathOrder(matches.filter(c=>c.ecosystem===eco)),{words})).join('');
+  else html=section('Matching courses',byPathOrder(matches),{words});
+  document.querySelector('#results').innerHTML=html||`<p class="empty">${savedView&&!saved.size?'Use the bookmark on a course to save it here.':'No courses match these filters.'} <a href="?view=all">See all courses</a></p>`;
 }
 function filterRow(key,name,values) {
   return `<div class="pills" role="group" aria-label="${name}">${values.map(([value,label])=>`<button data-filter="${key}" value="${value}">${label}</button>`).join('')}</div>`;
@@ -143,12 +143,19 @@ function saveFilters() {
   }
   updateList();
 }
+// The route through all courses. Search and filters on this address still list matching courses.
+function renderPath() {
+  document.title='Course path · Orbit School';
+  main.innerHTML=`<div class="catalog path-page"><h1>Course path</h1>
+    <p class="lead">Start at the top and work down. Each course uses what the one before it taught. Nothing is locked, so skip what you already know.</p>${pathMarkup()}</div>`;
+}
 function renderList() {
-  const title=savedView?'Saved courses':allView?'All courses':'Web path';
+  if(!allView&&!savedView&&!['q','eco','level'].some(key=>params.get(key)))return renderPath();
+  const title=savedView?'Saved courses':allView?'All courses':'Web courses';
   document.title=title+' · Orbit School';
-  main.innerHTML=`<div class="catalog"><div class="trail">${allView?'':backLink('All courses','?view=all')}</div>
+  main.innerHTML=`<div class="catalog"><div class="trail">${allView?'':savedView?backLink('All courses','?view=all'):backLink('Course path','?path=web')}</div>
     <h1>${title}</h1>
-    <p class="lead">${savedView?'Pick up a course you bookmarked.':allView?'Web, database and full-stack courses. Open one to see its lessons.':'Start with the web platform, choose a framework, then practice the patterns larger apps rely on.'}</p>
+    <p class="lead">${savedView?'Pick up a course you bookmarked.':allView?'Web, database and full-stack courses. Open one to see its lessons.':'Web and database courses that match your search.'}</p>
     ${typeof resumeBannerMarkup==='function'?resumeBannerMarkup():''}
     <label class="searchbar"><span aria-hidden="true">⌕</span><input id="q" aria-label="Search courses" type="search" placeholder="Search HTML, React, signals, databases…"></label>
     ${filterRow('eco','Ecosystem',[['','All ecosystems'],['web','Web'],['databases','Databases'],...(allView||savedView?[['full-stack roadmap','Full-stack roadmap']]:[])])}
@@ -180,14 +187,17 @@ function outline(c) {
     <h1>${c.index===0?'Learn Modern <br>Web Development':c.title}</h1><p class="subtitle">${subtitle}</p><p class="lead">${outcome}</p>
     <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="${planUrl(courseGoal(c.slug))}">Course plan</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
     ${overview.statsHtml}</div>
+    ${beforeCourseMarkup(c)}
     <section class="outline outline-cards" id="outline">
       <div class="outline-head" id="lessons"><h2>Course modules</h2>${overview.jumpStripHtml}</div>
       ${overview.modulesHtml}
+      ${nextCourseMarkup(c)}
       ${overview.howHtml}
       <dl class="facts"><div><dt id="prerequisites">Who it’s for</dt><dd>${audience}</dd></div><div><dt>Level</dt><dd>${c.level}</dd></div><div><dt>How it runs</dt><dd>${overview.runtimeHtml}</dd></div></dl>
       ${overview.nudgeHtml}
-      <section class="outline-further" id="resources"><h3>Where to go next</h3><ul class="further-links">${companionItem}<li><a href="?view=online">Browse courses by topic</a></li><li><a href="${planUrl(courseGoal(c.slug))}">Study plan &amp; Lead Tracker project</a></li><li><a href="?view=portfolio">Completion portfolio &amp; progress summary</a></li><li><a href="?view=sync">Sync progress to another device</a></li><li><a href="${resource}" target="_blank" rel="noopener noreferrer">${tool} documentation</a></li>${exampleRepos[c.slug]?`<li><a href="https://github.com/rickbeerendonk/${exampleRepos[c.slug]}" target="_blank" rel="noopener noreferrer">Starter examples repository</a></li>`:''}</ul></section>
+      <section class="outline-further" id="resources"><h3>More</h3><ul class="further-links">${companionItem}<li><a href="?view=online">Browse courses by topic</a></li><li><a href="${planUrl(courseGoal(c.slug))}">Study plan &amp; Lead Tracker project</a></li><li><a href="?view=portfolio">Completion portfolio &amp; progress summary</a></li><li><a href="?view=sync">Sync progress to another device</a></li><li><a href="${resource}" target="_blank" rel="noopener noreferrer">${tool} documentation</a></li>${exampleRepos[c.slug]?`<li><a href="https://github.com/rickbeerendonk/${exampleRepos[c.slug]}" target="_blank" rel="noopener noreferrer">Starter examples repository</a></li>`:''}</ul></section>
     </section></div>`;
+  bindReadyCheck(c,main);
   if(typeof bindCourseShare==='function')bindCourseShare(main,typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
 }
 function editor() {

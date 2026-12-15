@@ -15,11 +15,12 @@ function scenarioTrace(title, cases){
 }
 
 function addLessonActivities(c,unit,steps){
+  steps=addMarkedPrediction(c.roadmap?c.roadmap.slug:'course-'+c.slug,unit.title,steps);
   const cases=lessonScenarios.get(c.slug)?.get(unit.title);
   if(!cases)return steps;
   const practice=steps.findIndex(s=>s.kind==='Practice');
   return steps.map((step,i)=>{
-    if(i===1&&!step.animation)return {...step,animation:scenarioTrace(unit.title,cases)};
+    if(i===1&&!step.animation&&!step.scene&&!step.simulator)return {...step,animation:scenarioTrace(unit.title,cases)};
     if(i===practice)return {...step,scenarioCheck:cases};
     return step;
   });

@@ -88,7 +88,7 @@ function learningPlanMarkup(goal){
     <nav class="study-goals" aria-label="Learning goals">${Object.entries(learningPaths).map(([id,p])=>`<a href="${planUrl(id)}" ${id===goal?'aria-current="page"':''}>${escapeHtml(p.title)}</a>`).join('')}</nav>
     <form method="get" class="course-plan-picker"><input type="hidden" name="view" value="plan"><label for="course-goal">Study a complete course</label>
       <select name="goal" id="course-goal" required><option value="" disabled ${coursePlans.has(goal)?'':'selected'}>Choose a course</option>
-      ${[false,true].map(roadmap=>`<optgroup label="${roadmap?'Full-stack roadmap':'Web courses'}">${courses.filter(c=>Boolean(c.roadmap)===roadmap).map(c=>`<option value="${courseGoal(c.slug)}" ${goal===courseGoal(c.slug)?'selected':''}>${escapeHtml(c.title)} · ${lessons[c.slug].length} lessons</option>`).join('')}</optgroup>`).join('')}</select>
+      ${courseStages.map((stage,i)=>`<optgroup label="${i+1}. ${escapeHtml(stage.title)}">${stageCourses(stage).map(slug=>courses.find(c=>c.slug===slug)).filter(Boolean).map(c=>`<option value="${courseGoal(c.slug)}" ${goal===courseGoal(c.slug)?'selected':''}>${escapeHtml(c.title)} · ${lessons[c.slug].length} lessons</option>`).join('')}</optgroup>`).join('')}</select>
       <button class="secondary" type="submit">Open course plan</button></form>
     <h2>${escapeHtml(path.title)}</h2><p class="lead">${escapeHtml(path.outcome)}</p>
     <p>Read the idea, predict a result, then step through the animation. Change one input and explain the first step that differs. Each lesson ends with a fresh checkpoint.</p>

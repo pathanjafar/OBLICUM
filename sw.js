@@ -1,4 +1,5 @@
-const SHELL_CACHE = 'orbit-shell-v2';
+// Raise this number with every release that changes scripts. Returning visitors then get one complete set of files.
+const SHELL_CACHE = 'orbit-shell-v3';
 const VENDOR_CACHE = 'orbit-vendor-v1';
 const ACTIVE_CACHES = [SHELL_CACHE, VENDOR_CACHE];
 
@@ -17,6 +18,7 @@ const SHELL_ASSETS = [
   'workshops.js',
   'web-topics.js',
   'online-courses.js',
+  'course-path.js',
   'editor-ui.js',
   'progress.js',
   'sync.js',
@@ -35,6 +37,16 @@ const SHELL_ASSETS = [
   'python-fundamentals.js',
   'lesson-scenarios.js',
   'predict-questions.js',
+  'predict-data.js',
+  'predict-types.js',
+  'predict-react.js',
+  'predict-frameworks.js',
+  'predict-web.js',
+  'predict-web-courses.js',
+  'predict-node.js',
+  'predict-systems.js',
+  'lesson-traces.js',
+  'code-player.js',
   'lesson-activities.js',
   'teaching-notes.js',
   'lesson-teaching.js',
@@ -188,12 +200,16 @@ if (typeof swScope?.addEventListener === 'function' && swCaches) {
   swScope.addEventListener('activate', event => {
     event.waitUntil(
       swCaches.keys()
-        .then(keys => Promise.all(
-          keys
-            .filter(key => !ACTIVE_CACHES.includes(key))
-            .map(key => swCaches.delete(key))
-        ))
-        .then(() => (swClients && typeof swClients.claim === 'function' ? swClients.claim() : undefined))
+        .then(async keys => {
+          const outdated = keys.filter(key => !ACTIVE_CACHES.includes(key));
+          await Promise.all(outdated.map(key => swCaches.delete(key)));
+          if (typeof swClients?.claim === 'function') await swClients.claim();
+          // A page opened before the update still runs the old scripts and would load new ones beside them.
+          // Not awaited: the reload itself waits for this event to finish.
+          if (outdated.some(key => key.startsWith('orbit-shell-')) && typeof swClients?.matchAll === 'function') {
+            for (const client of await swClients.matchAll({ type: 'window' })) client.navigate?.(client.url)?.catch?.(() => {});
+          }
+        })
     );
   });
 

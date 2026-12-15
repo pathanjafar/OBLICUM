@@ -107,7 +107,13 @@ predictQuestion('javascript','The DOM and events',{
   answers:['Asha, in bold','An empty bullet','<b>Asha</b>, tags included'],correct:2,
   why:['innerHTML would do that. textContent never creates tags from text.',
     'The item was added to the page, and its text is visible.',
-    'textContent shows every character as plain text. That is why it is safe for names typed by visitors.']
+    'textContent shows every character as plain text. That is why it is safe for names typed by visitors.'],
+  scene:{title:'From text to page',frames:[
+    {n:1,say:'The list is empty.',d:'<ul></ul>'},
+    {n:3,say:'A new li is made. It is not on the page yet.',v:{item:'an empty li, not on the page'}},
+    {n:4,say:'textContent stores every character as text. No b element is made.',v:{item:'li with the text <b>Asha</b>'}},
+    {n:5,say:'append puts it on the page. The visitor sees the tags as ordinary text.',d:'<ul><li class="hit">&lt;b&gt;Asha&lt;/b&gt;</li></ul>',v:{item:'on the page'}},
+    {n:4,say:'For comparison: innerHTML would read the text as HTML. With text from a visitor that is dangerous.',d:'<ul><li class="hit"><b>Asha</b></li></ul>'}]}
 });
 predictQuestion('javascript','Scope and closures',{
   code:`function makeCounter() {
@@ -180,7 +186,13 @@ console.log(count);`,
   answers:['1','0','It throws, because imports are read-only'],correct:0,
   why:['An import is a live view of the exported variable, so app.js sees the new value.',
     'An import is not a copy taken at the start. It follows the variable in counter.js.',
-    'app.js cannot assign to count itself. Here counter.js changes its own variable, which is allowed.']
+    'app.js cannot assign to count itself. Here counter.js changes its own variable, which is allowed.'],
+  scene:{title:'One variable, two files',nodes:['app.js','counter.js'],frames:[
+    {n:6,say:'Before app.js runs, counter.js is loaded and run once.',m:['app.js','counter.js','import']},
+    {n:2,say:'count starts at 0. app.js gets a view of it, not a copy.',m:['counter.js','app.js','count, add'],v:{'count in counter.js':0,'count seen by app.js':0}},
+    {n:7,say:'app.js calls add.',m:['app.js','counter.js','add()']},
+    {n:3,say:'counter.js changes its own variable. app.js sees the new value at once.',m:['counter.js','counter.js','count++'],v:{'count in counter.js':1,'count seen by app.js':1}},
+    {n:8,say:'So 1 is printed.',m:['app.js','app.js','log count'],o:['1']}]}
 });
 predictQuestion('javascript','Classes',{
   code:`class Lead {
@@ -423,7 +435,13 @@ python -c "import requests"`,
   answers:['It works, because pip installs for the whole computer','It works until you close the terminal','ModuleNotFoundError'],correct:2,
   why:['With the environment active, pip installs into .venv only.',
     'deactivate switches back to the main Python at once. Closing the terminal changes nothing.',
-    'After deactivate you are using the main Python again, and requests lives only inside .venv.']
+    'After deactivate you are using the main Python again, and requests lives only inside .venv.'],
+  scene:{title:'Where does the package go?',frames:[
+    {n:1,say:'A new folder gets its own Python with its own packages.',v:{'python is':'the main Python','Packages in .venv':[],'Main packages':[]}},
+    {n:2,say:'activate makes python and pip mean the ones inside .venv.',v:{'python is':'.venv'}},
+    {n:3,say:'pip installs into the active environment.',v:{'Packages in .venv':['requests']}},
+    {n:4,say:'deactivate switches back. The package stays in .venv.',v:{'python is':'the main Python'}},
+    {n:5,say:'The main Python looks in its own packages and finds nothing.',o:["ModuleNotFoundError: No module named 'requests'"]}]}
 });
 predictQuestion('python','Comprehensions',{
   code:`numbers = [1, 2, 3, 4]
@@ -491,7 +509,13 @@ print("ready")`,
   answers:['loading report, loading report, ready','ready','loading report, ready'],correct:2,
   why:['Python remembers loaded modules. The second import reuses the first one.',
     'Importing a module runs its top-level code, and that includes the print.',
-    'The file runs once, on the first import. After that Python hands back the stored module.']
+    'The file runs once, on the first import. After that Python hands back the stored module.'],
+  scene:{title:'Import it twice',nodes:['main.py','Python','report.py'],frames:[
+    {n:5,say:'main.py asks for report.',m:['main.py','Python','import report'],v:{'Loaded modules':[]}},
+    {n:2,say:'Python has not loaded it yet, so it runs the file from top to bottom.',m:['Python','report.py','run the file'],o:['loading report']},
+    {n:5,say:'It remembers the result.',m:['report.py','Python','module report'],v:{'Loaded modules':['report']}},
+    {n:6,say:'The second import finds report in the list. The file does not run again.',m:['main.py','Python','import report']},
+    {n:7,say:'The program goes on.',m:['main.py','main.py','print'],o:['ready']}]}
 });
 predictQuestion('python','Type hints',{
   code:`def double(n: int) -> int:
@@ -513,7 +537,13 @@ print("done")`,
   answers:['Raises an exception, so done never prints','Returns the response, and done prints','Returns None, and done prints'],correct:1,
   why:['It raises for network problems and timeouts. A 404 is still an answer. Call raise_for_status() to raise for it.',
     'Any answer from the server counts as a completed request. You must check the status yourself.',
-    'You get a normal Response object. Its status_code is 404.']
+    'You get a normal Response object. Its status_code is 404.'],
+  scene:{title:'An answer is an answer',nodes:['Your code','Server'],frames:[
+    {n:3,say:'The request goes out. The program waits here, at most 10 seconds for each reply.',m:['Your code','Server','GET /leads/999']},
+    {n:3,say:'The server answers that it has no such lead.',m:['Server','Your code','404 Not Found']},
+    {n:3,say:'For requests this worked: an answer came back. You get a normal Response.',m:['Your code','Your code','status_code is 404'],v:{response:'<Response [404]>'}},
+    {n:4,say:'So the program goes on.',m:['Your code','Your code','print'],o:['done']},
+    {n:3,say:'response.raise_for_status() after line 3 would turn the 404 into an exception.',m:['Your code','Your code','raise_for_status()']}]}
 });
 predictQuestion('python','Testing with pytest',{
   file:'test_leads.py',
@@ -533,7 +563,14 @@ def test_count(leads):
   answers:['2 passed','1 passed, 1 failed','2 failed'],correct:0,
   why:['pytest calls the fixture again for every test, so each one starts with a fresh list.',
     'That would happen if both tests shared one list. By default a fixture is created again for each test.',
-    'Both start with one name. test_add adds a second, exactly as it expects.']
+    'Both start with one name. test_add adds a second, exactly as it expects.'],
+  scene:{title:'A fresh list for each test',frames:[
+    {n:7,say:'test_add has a parameter called leads. pytest looks for a fixture with that name.',v:{'Test 1':'running'}},
+    {n:5,say:'The fixture runs and returns a list.',v:{leads:['Asha']}},
+    {n:8,say:'The test adds a name.',v:{leads:['Asha','Ravi']}},
+    {n:9,say:'Two names. The test passes, and its list is thrown away.',v:{'Test 1':'passed'}},
+    {n:5,say:'For the second test the fixture runs again and makes a new list.',v:{'Test 2':'running',leads:['Asha']}},
+    {n:12,say:'One name, as expected.',v:{'Test 2':'passed'},o:['2 passed']}]}
 });
 predictQuestion('python','Data work with pandas',{
   packages:['pandas'],
@@ -642,7 +679,13 @@ def get_lead(lead_id: int):
   answers:['{"id": "abc"}','A 500 server error','A 422 error, and get_lead never runs'],correct:2,
   why:['FastAPI uses the int hint. It converts the value or rejects it, and never passes the text through.',
     'A 500 means your own code crashed. The request is rejected before it reaches your function.',
-    'FastAPI checks the value against the int hint first and explains the problem to the client.']
+    'FastAPI checks the value against the int hint first and explains the problem to the client.'],
+  scene:{title:'Before your function runs',nodes:['Client','FastAPI','get_lead'],frames:[
+    {n:5,say:'A request with a number.',m:['Client','FastAPI','GET /leads/7']},
+    {n:6,say:'The hint says int, so the text "7" becomes the number 7.',m:['FastAPI','get_lead','lead_id = 7']},
+    {n:7,say:'Your function answers.',m:['get_lead','Client','200 {"id": 7}']},
+    {n:5,say:'Now a request with letters.',m:['Client','FastAPI','GET /leads/abc']},
+    {n:6,say:'"abc" cannot become an int. FastAPI answers itself, and get_lead never runs.',m:['FastAPI','Client','422 not a valid integer','bad']}]}
 });
 predictQuestion('python','Databases with SQLAlchemy',{
   packages:['sqlite3','sqlalchemy'],
@@ -674,7 +717,12 @@ leads-report = "leads_tool.report:main"`,
   answers:['Python runs a file called leads-report.py','It calls main() in leads_tool/report.py','Nothing: you must type python first'],correct:1,
   why:['No such file is needed. The name on the left is only the command.',
     'The part before the colon is the module, and the part after it is the function to call.',
-    'pip creates a real command for each entry in project.scripts.']
+    'pip creates a real command for each entry in project.scripts.'],
+  scene:{title:'From command to function',nodes:['Terminal','leads-report','leads_tool/report.py'],frames:[
+    {n:6,say:'When the package is installed, pip reads this line and creates a small program called leads-report.',m:['leads-report','leads-report','created by pip']},
+    {n:6,say:'You type the name.',m:['Terminal','leads-report','leads-report']},
+    {n:6,say:'The part before the colon says which module to import.',m:['leads-report','leads_tool/report.py','import leads_tool.report']},
+    {n:6,say:'The part after it says which function to call.',m:['leads-report','leads_tool/report.py','main()']}]}
 });
 predictQuestion('python','Big O: count the work',{
   code:`def count_pairs(items):

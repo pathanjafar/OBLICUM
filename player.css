@@ -613,3 +613,95 @@
   .player-grid:has(.step-card[data-step-kind=predict]) .source-panel{order:-1;margin:0}
   .player-grid:has(.step-card[data-step-kind=predict]) .step-output{order:1;margin:0}
 }
+
+/* Step-by-step scenes. Blue marks what the code just did; everything else stays quiet. */
+.scene {border:1px solid var(--example-line);border-radius:var(--r2,12px);background:var(--bg);overflow:hidden;container-type:inline-size;margin-bottom:18px}
+.scene header {display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 18px;border-bottom:1px solid var(--example-line)}
+.scene h3 {margin:0;font-size:var(--t3)}
+.scene h4 {margin:0 0 8px;font-size:var(--t1);font-weight:600;color:var(--muted)}
+.scene-count {font-size:var(--t1);color:var(--muted);white-space:nowrap}
+.scene-body {display:grid;gap:0}
+.scene-code {list-style:none;margin:0;padding:12px 0;overflow:auto;max-height:420px;position:relative;background:var(--panel-soft);font:var(--t1)/1.75 var(--mono);counter-reset:line}
+.scene-code li {counter-increment:line;display:flex;padding-right:16px;border-left:4px solid transparent}
+.scene-code li::before {content:counter(line);flex:none;width:34px;padding-right:12px;text-align:right;color:var(--muted)}
+.scene-code code {font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;min-width:0;background:none;padding:0}
+.scene-code .is-now {background:var(--example-bg);border-left-color:var(--lesson-accent);color:var(--example-ink)}
+.scene-views {padding:16px 18px;display:grid;gap:18px;align-content:start;min-width:0}
+.scene-views p,.scene-views ul {margin:0}
+.scene-part {min-width:0}
+.scene-scope+.scene-scope {margin-top:12px;padding:12px;border:1px solid var(--example-line);border-radius:var(--r1)}
+.scene-var {display:grid;grid-template-columns:minmax(64px,max-content) minmax(0,1fr);gap:6px 14px;align-items:start;padding:5px 0}
+.scene-names {display:flex;flex-wrap:wrap;gap:4px;padding-top:4px;max-width:180px}
+.scene-names.is-plain {font-size:var(--t1);color:var(--muted)}
+.scene-names code {font:600 var(--t1)/1.4 var(--mono);background:var(--example-bg);color:var(--example-ink);border-radius:4px;padding:2px 7px}
+.scene-value {display:inline-block;font:var(--t1)/1.5 var(--mono);padding:3px 7px;border-radius:4px;overflow-wrap:anywhere;color:var(--ink)}
+.scene-value del {color:var(--muted);margin-right:4px}
+.scene .scene-cells,.scene .scene-fields {list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.scene-cell {font:var(--t1)/1.5 var(--mono);border:1px solid var(--example-line);border-radius:4px;padding:3px 9px;background:var(--bg);overflow-wrap:anywhere;min-width:34px;text-align:center}
+.scene .scene-fields {display:grid;gap:0;border:1px solid var(--example-line);border-radius:6px;width:max-content;max-width:100%}
+.scene-pair {display:flex;gap:10px;align-items:baseline;padding:3px 8px;min-width:0}
+.scene-pair+.scene-pair {border-top:1px solid var(--example-line)}
+.scene-pair>span:first-child {font:var(--t1)/1.5 var(--mono);color:var(--muted);flex:none}
+.scene-badge {display:inline-grid;place-items:center;width:22px;height:22px;margin:0 6px 4px 0;border-radius:50%;font-size:var(--t1);background:var(--lesson-accent);color:var(--bg)}
+.scene-value.is-changed,.scene-cell.is-changed {background:var(--example-bg);color:var(--example-ink);box-shadow:inset 0 0 0 2px var(--lesson-accent);font-weight:600}
+.scene-empty {font-size:var(--t1);color:var(--muted)}
+.scene pre {margin:0;padding:10px 12px;background:var(--panel-soft);border-radius:var(--r1);font:var(--t1)/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.scene pre .is-changed {font-weight:700;color:var(--lesson-accent)}
+.scene-table-wrap {overflow-x:auto}
+.scene-table-wrap+.scene-table-wrap {margin-top:14px}
+.scene-table {border-collapse:collapse;font-size:var(--t1);width:max-content;max-width:none}
+.scene-table caption {text-align:left;font:600 var(--t1)/1.5 var(--mono);padding-bottom:5px}
+.scene-table th,.scene-table td {text-align:left;padding:5px 12px;border:1px solid var(--example-line);font-variant-numeric:tabular-nums}
+.scene-table th {background:var(--panel-soft);color:var(--muted);font-weight:600}
+.scene-table .is-null {color:var(--muted);font-style:italic}
+.scene-table .is-arriving td {background:var(--example-bg);color:var(--example-ink)}
+.scene-table .is-leaving td {color:var(--muted);text-decoration:line-through}
+.scene-table td.scene-mark {border:0;background:none;color:var(--muted);text-decoration:none;font-weight:600}
+.scene-types .is-ruled-out {color:var(--muted);text-decoration:line-through;border-style:dashed;background:none}
+.scene-var.is-bad .scene-cell {border-color:var(--lesson-accent);border-width:2px;text-align:left}
+.trip-nodes,.scene-trip li {display:grid;grid-template-columns:repeat(var(--nodes),minmax(0,1fr))}
+.scene-trip {position:relative;background:repeating-linear-gradient(90deg,transparent 0 calc(50%/var(--nodes) - 1px),var(--example-line) calc(50%/var(--nodes) - 1px) calc(50%/var(--nodes)),transparent calc(50%/var(--nodes)) calc(100%/var(--nodes)))}
+.trip-nodes strong {justify-self:center;max-width:96%;text-align:center;font-size:var(--t1);line-height:1.3;padding:6px 10px;border:1px solid var(--example-line);border-radius:var(--r1);background:var(--panel-soft);overflow-wrap:anywhere}
+.scene-trip ol {list-style:none;margin:0;padding:14px 0 4px;display:grid;gap:12px}
+.scene-trip li span {font-size:var(--t1);line-height:1.4;overflow-wrap:anywhere}
+.trip-message span {grid-column:var(--from)/span var(--span);justify-self:center;text-align:center;background:var(--bg);padding:0 6px;max-width:100%}
+.trip-message i {grid-column:var(--from)/span var(--span);height:2px;margin:3px calc(50%/var(--steps)) 4px;background:var(--muted);position:relative}
+.trip-message i::after {content:"";position:absolute;right:0;top:-4px;border:5px solid transparent;border-left:8px solid var(--muted);border-right:0}
+.trip-message.is-back i::after {right:auto;left:0;border:5px solid transparent;border-right:8px solid var(--muted);border-left:0}
+.trip-message.is-current i {background:var(--lesson-accent)}
+.trip-message.is-current i::after {border-left-color:var(--lesson-accent)}
+.trip-message.is-back.is-current i::after {border-left-color:transparent;border-right-color:var(--lesson-accent)}
+.scene-trip .is-current span {font-weight:600;color:var(--ink)}
+.trip-message.is-lost i {background:repeating-linear-gradient(90deg,var(--muted) 0 6px,transparent 6px 11px)}
+.trip-message.is-lost i::after {content:"✕";border:0!important;top:-12px;right:-2px;font:700 16px/24px var(--font);color:var(--ink)}
+.trip-note span {grid-column:var(--from);justify-self:center;text-align:center;padding:5px 9px;border:1px solid var(--example-line);border-radius:var(--r1);background:var(--bg)}
+.trip-note.is-current span {border-color:var(--lesson-accent);background:var(--example-bg);color:var(--example-ink)}
+.trip-note.is-bad span,.trip-message.is-bad span {font-weight:700}
+.trip-note.is-bad span::before,.trip-message.is-bad span::before {content:"!";content:"!" / "Problem: ";display:inline-block;width:16px;margin-right:5px;border-radius:50%;background:var(--ink);color:var(--bg);font:700 12px/16px var(--font);text-align:center}
+[data-view=layout] {border:1px dashed var(--example-line);border-radius:var(--r1);padding:12px;background:#fff;color:#1b1b20;color-scheme:light;overflow:auto}
+[data-view=page] {border:1px solid var(--example-line);border-radius:var(--r1);padding:12px;min-height:48px}
+[data-view=page] .hit {background:var(--example-bg);color:var(--example-ink);box-shadow:0 0 0 2px var(--lesson-accent);border-radius:3px}
+[data-view=page] button {min-height:32px}
+.scene-say {margin:0;padding:12px 18px 14px;min-height:4.6em;line-height:1.55;border-top:1px solid var(--example-line);overflow-wrap:anywhere}
+.scene-pause {padding:0 18px 12px}
+.scene-controls {display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--example-line);background:var(--panel-soft)}
+.scene-controls button {min-height:44px;padding:6px 16px;border-radius:var(--r1)}
+.scene-controls .primary {min-width:104px}
+.scene-controls button:disabled {opacity:.45;cursor:default}
+.scene-controls input {flex:1 1 120px;min-width:100px;accent-color:var(--lesson-accent);height:44px}
+@container (min-width:620px) {
+  .scene-body.has-code {grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .scene-body.has-code .scene-code {border-right:1px solid var(--example-line)}
+}
+@container (max-width:460px) {
+  .scene-var {grid-template-columns:minmax(0,1fr);gap:2px}
+  .scene-trip li span,.trip-nodes strong {font-size:.78rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .is-moving .is-changed,.is-moving .is-arriving td {animation:scene-flash .7s ease-out}
+  .is-moving .trip-message.is-current i {animation:trip-send .55s cubic-bezier(.2,.8,.2,1);transform-origin:left}
+  .is-moving .trip-message.is-back.is-current i {transform-origin:right}
+  .is-moving .trip-message.is-lost.is-current i {animation:none}
+}
+@keyframes scene-flash {from{background:var(--lesson-accent);color:var(--bg)}}
+@keyframes trip-send {from{transform:scaleX(0)}}

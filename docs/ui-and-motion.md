@@ -9,7 +9,7 @@ Orbit School is an original static site. It was **inspired by [Oblicum Training]
 **What REA reverse-engineered: catalog behaviour only.** The REA evidence (`rea-catalog-evidence.json`, summarised in `course-catalog-analysis.md`) covers Oblicum's course catalog logic:
 
 - the URL parameters `path`, `eco`, `level` and `q`;
-- path-ordered "Recommended" courses, followed by "Also for this path";
+- path-ordered "Recommended" courses (Orbit has since replaced this list with its own course path);
 - exact ecosystem and level filters;
 - whitespace-split, all-words search across several text fields;
 - a 250 ms debounce before `q` is written to the URL;
@@ -39,9 +39,11 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 
 ### 1. Arrive and choose a direction
 
-- **Home** opens with a short piece of code and one question. Answering shows what the visitor predicted beside what happens, then runs the code. Three links below it lead to the web path, the roadmap and the courses by topic.
+- **Home** opens with a short piece of code and one question. Answering shows what the visitor predicted beside what happens, then runs the code. Its main button opens the first lesson of the course path. Three links below it lead to the path, the roadmap and the courses by topic.
+- The **course path** (`?path=web`) is one route through all 32 courses in seven stages. It marks finished courses and where you are, and branches where you choose a framework. The order, what each course builds on and how many lessons are enough to move on live in `course-path.js`. Nothing is locked. Adding a search or filter to the address lists matching courses instead.
+- A **course page** says what to know first, offers three questions to check it, and names the next course. Finishing the last lesson, or enough lessons to move on, shows the next course in the lesson itself.
 - The **catalog pages** use the rules described above. Each course is one compact row. Progress and a Continue link appear only once a course is started, and a search names the lessons it matched.
-- The header has Courses, Learning plan, Roadmap, Progress and Review, plus a More menu (Courses by topic, Web path, Saved). A course and its lessons stay under Courses, or under Roadmap for roadmap tracks, however the learner reached them. The Review link carries a badge with the number of due checkpoints.
+- The header has Courses, Learning plan, Roadmap, Progress and Review, plus a More menu (Courses by topic, Course path, Saved). A course and its lessons stay under Courses, or under Roadmap for roadmap tracks, however the learner reached them. The Review link carries a badge with the number of due checkpoints.
 - At 1200 px and below, the nav collapses into a menu button and controls grow to at least 44 px high.
 - If a lesson is in progress, a **resume banner** at the top of the list and plan pages links straight back to it.
 
@@ -49,7 +51,9 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 
 `router.js` intercepts internal links and updates the URL with `history.pushState`. It then re-renders `#main`, scrolls to the top and moves focus to `<main>`, so keyboard and screen-reader users land on the new content.
 
-Curriculum-heavy views load 29 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
+Curriculum-heavy views load 39 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
+
+Before a release that changes scripts, raise the number in `SHELL_CACHE` in `sw.js`. Pages opened with the old version then reload once, so they never mix old and new files.
 
 ### 3. Learn a topic: the lesson player
 
@@ -58,13 +62,28 @@ Most lessons have five or six steps. A segmented progress bar sits above the ste
 | Step | What the learner does | What they see |
 | --- | --- | --- |
 | Theory | Reads the idea and a worked example | Text beside a diagram of two cases: one column per stage, one row per case. The cases share a box while they are identical, so the fork shows where they part. SQL row lessons draw real tables and highlight rows found in only one case. 25 lessons also have a diagram of their own |
-| Predict | Chooses or writes a prediction before seeing anything run | Choices marked "Correct" or "Not quite", or a textarea. The first answer is saved locally as the prediction. In the JavaScript and Python roadmaps (`predict-questions.js`) the output and a Run button appear after the answer, and a test runs each snippet that prints something to confirm the marked option |
-| Observe | Watches the behaviour | Execution trace, browser preview, or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
+| Predict | Chooses a prediction before seeing anything run | Choices marked "Correct" or "Not quite", with a reason for each option. All 309 lessons have one. The first answer is saved locally as the prediction. The questions are in the `predict-*.js` files. Where a snippet can run on the page, its output and a Run button appear after the answer |
+| Observe | Watches the code they just predicted, one step at a time | A **scene** (265 lessons, see below), a data-structure animation (17 lessons), or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
 | Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide), three-tier hints, and a diff against one working solution (unified or side by side) |
 | Review | Compares the saved prediction with what happens, then answers a new case | "You predicted" beside "What happens"; the checkpoint answer is scheduled for spaced review |
 
 The last step has one main button, "Complete and continue", which records the lesson and opens the next one. "Skip for now" leaves without recording it.
+
+**Scenes.** `code-player.js` draws every scene with the same controls: Play, Back, Next, a slider and the arrow keys. A frame holds only what changed. The parts are:
+
+| Part | Shows | Used by |
+| --- | --- | --- |
+| Variables | Each variable and object. Two names for one object sit on the same box | JavaScript, Python |
+| Tables | Rows arriving and leaving | Databases, PostgreSQL |
+| Types | The possible types of a value at this line | TypeScript |
+| Page | The page after each action, with the changed part marked | React and other frameworks |
+| Layout | Real boxes with real CSS, in a shadow root | HTML, CSS |
+| Messages | What each part of a system sends to the others, including what gets lost | Node.js, System Design, Engineering |
+
+Some recorded scenes stop once and ask what a variable will be next. Both options are values the program really had.
+
+JavaScript, Python, SQL, TypeScript and React scenes are recorded from real runs into `lesson-traces.js`. After changing one of those questions, run `node tools/record-traces.mjs`. It needs Python with pandas and SQLAlchemy, and a browser. It also measures the layout scenes in that browser. Angular, Vue, Svelte, SolidJS, Lit and server scenes are written by hand.
 
 HTML lessons run in a sandboxed iframe (`allow-scripts allow-forms`, no `allow-same-origin`). A strict CSP includes `form-action 'none'`, so form `submit` events fire but can never navigate away. The accessibility course injects an `auditAccessibility()` helper only when the lesson code calls it.
 
@@ -104,7 +123,8 @@ Motion follows three rules:
 | Course card progress | Bar width eases in over 600 ms | `styles.css` |
 | Worked example | "Play walkthrough" reveals one stage at a time; later stages fade to 20% until reached (250 ms) | `player.css`, `lesson-teaching.js` |
 | Python playback | Current row fades up 5 px (`worked-appear`) | `player.css`, `python-playback.js` |
-| Data-structure traces | Cells slide from their old position to the new one (FLIP with the Web Animations API, 340 ms) | `dsa-traces.js` |
+| Data-structure traces | Cells slide from their old position to the new one (FLIP with the Web Animations API, 340 ms). Starts only when the learner presses Play | `dsa-traces.js` |
+| Lesson scenes | Changed values, table rows and layout boxes move from their old place to the new one (420 ms); a message's arrow grows in its direction (550 ms). Starts only when the learner presses Play | `code-player.js`, `player.css` |
 | Simulator output | Newest result fades up 6 px (`sim-enter`); meter bars cross-fade colour | `player.css` |
 | Capstone checks | Results appear one by one, 40 ms apart (`cap-in`); the running marker spins | `player.css` |
 | Buttons | 1 px press on `:active` | `player.css` |
@@ -113,13 +133,16 @@ Colour changes (borders, the diff highlight, dark theme) use plain transitions a
 
 ## Verification
 
-- `node --test tests/*.test.mjs`: 116 tests pass. They cover:
+- `node --test tests/*.test.mjs`: 123 tests pass. They cover:
+  - every lesson: a marked question, something to watch, and correct answers spread over the positions;
+  - the marked answers: JavaScript, Python, SQL and TypeScript snippets are run or compiled, and 144 questions that cannot be run are listed as checked by hand;
+  - every scene: real line numbers, known parts, and recordings that still match their snippet;
   - the ZIP output, checked with Python's `zipfile`;
   - the Phase 5 importer, run under real Python 3;
   - the Phase 4 API, run in the Node sandbox;
   - portfolio XSS escaping;
   - the review scheduling rules.
-- `node tests/e2e-smoke.mjs` builds `dist/`, serves it and checks that 78 URLs return 200. If Playwright is installed, it also opens the views in Chromium and checks the header at nine widths, the prediction and completion flow, and phone overflow.
+- `node tests/e2e-smoke.mjs` builds `dist/`, serves it and checks that 90 URLs return 200. If Playwright is installed, it also opens the views in Chromium and checks the header at nine widths, the prediction and completion flow, and phone overflow.
 - Manual browser pass:
   - dashboard, review, online, plan, simulators, diff, hints, capstone (all seven reference solutions pass, all starters fail) and portfolio;
   - light and dark themes;

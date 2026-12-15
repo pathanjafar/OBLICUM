@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import {
   ALL_CURRICULUM_FILES,
@@ -14,6 +15,8 @@ import {
   SITE_RUNTIME_ASSETS,
   getBuildAssets
 } from '../build-site.mjs';
+import { codeHash } from '../tools/record-traces.mjs';
+import { checkTypes, runTypes } from '../tools/record-types.mjs';
 
 const execFileAsync = promisify(execFile);
 const ROOT = new URL('../', import.meta.url);
@@ -28,7 +31,7 @@ test('index.html loads only eager boot scripts while LAZY_CURRICULUM_SCRIPTS com
     'lessons.js',
     'workshops.js',
     'web-topics.js',
-    'online-courses.js',
+    'online-courses.js', 'course-path.js',
     'editor-ui.js',
     'progress.js',
     'sync.js',
@@ -241,7 +244,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v2'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v3'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -945,9 +948,9 @@ test('UX audit passes 1-3: clean Practice focus, deduplicated Review gate, step 
   const pyTheoryHtml = run('params = new URLSearchParams("course=roadmap-python&lesson=1"); renderLesson(courses.find(c => c.slug === "roadmap-python"), 0); main.innerHTML;');
   assert.ok(pyTheoryHtml.includes('class="diagram-card"') || pyTheoryHtml.includes('class="worked-demo"') || pyTheoryHtml.includes('trace-'), 'Theory shows a visual of its own topic');
 
-  // Predict step keeps #notes for saving initial predictions, while upgraded Practice (309/309) renders interactive lab
+  // Predict is a marked question with choices, while upgraded Practice (309/309) renders interactive lab
   const predHtml = run('params = new URLSearchParams("course=roadmap-engineering&lesson=17&step=1"); renderLesson(courses.find(c => c.slug === "roadmap-engineering"), 16); main.innerHTML;');
-  assert.ok(predHtml.includes('id="notes"'), 'Predict step keeps #notes textarea');
+  assert.ok(predHtml.includes('data-choice=') && !predHtml.includes('id="notes"'), 'Predict step shows choices, not an unmarked text box');
   const upgradedPracticeHtml = run('params = new URLSearchParams("course=roadmap-engineering&lesson=17&step=4"); renderLesson(courses.find(c => c.slug === "roadmap-engineering"), 16); main.innerHTML;');
   assert.ok(upgradedPracticeHtml.includes('JavaScript playground') && upgradedPracticeHtml.includes('id="lab-code"'), 'Upgraded engineering Practice renders interactive lab');
 
@@ -1093,32 +1096,129 @@ test('every lesson opens with a visual built from its own content', () => {
   assert.equal(report.generic, null, 'Lessons no longer fall back to one diagram per course');
 });
 
-test('marked predictions: the correct option is what the code really prints', async () => {
+// Every question, joined with the steps a learner really gets.
+function readQuestions() {
   const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
-  const questions = JSON.parse(run(`JSON.stringify([...predictQuestions].flatMap(([track, entries]) => [...entries].map(([title, question]) => {
-    const course = courses.find(c => c.slug === 'roadmap-' + track);
-    const unit = lessons[course.slug].find(u => u.title === title);
-    return { track, title, ...question, wired: unit?.steps[0].quiz?.challenge === question.ask };
-  })))`));
-  const unmarked = run(`['javascript', 'python'].flatMap(track => lessons['roadmap-' + track].filter(u => !u.steps[0].quiz).map(u => track + ': ' + u.title)).join(', ')`);
-  assert.equal(unmarked, '', 'Lessons without a marked prediction');
+  return JSON.parse(run(`(() => {
+    const questions = [], bare = [];
+    for (const course of courses) lessons[course.slug].forEach((unit, i) => {
+      const track = course.roadmap ? course.roadmap.slug : 'course-' + course.slug;
+      const steps = addLessonActivities(course, unit, lessonSteps(course, i, unit));
+      const at = steps.findIndex(s => s.kind === 'Predict'), predict = steps[at], observe = steps[at + 1];
+      const q = predictQuestions.get(track)?.get(unit.title);
+      const own = Boolean(dsaTraces[unit.title]);
+      const visual = observe?.scene ? 'scene' : observe?.simulator ? 'simulator' : own ? 'algorithm' : '';
+      if (!predict?.quiz || !visual) bare.push(track + ': ' + unit.title);
+      questions.push({ track, title: unit.title, ...q, own: own || Boolean(observe?.simulator), quiz: predict?.quiz && { ...predict.quiz, heading: predict.heading }, shown: observe?.scene, trace: lessonTraces[track]?.[unit.title] });
+    });
+    const used = new Set(questions.map(q => q.track + q.title)), unused = [];
+    for (const [track, entries] of predictQuestions) for (const title of entries.keys()) if (!used.has(track + title)) unused.push(track + ': ' + title);
+    return JSON.stringify({ questions, bare, unused });
+  })()`));
+}
 
-  const notPrinted = [];
+test('every lesson has a marked prediction and shows it happening', () => {
+  const { questions, bare, unused } = readQuestions();
+  assert.equal(questions.length, 309);
+  assert.deepEqual(bare, [], 'Lessons without a marked prediction, scene, simulator or algorithm animation');
+  assert.deepEqual(unused, [], 'Questions that match no lesson title');
+  for (const { track, title, quiz, answers } of questions) {
+    const name = `${track}: ${title}`;
+    assert.ok(quiz.challenge || quiz.heading, `${name} has no question`);
+    assert.ok(quiz.answers.length >= (answers ? 3 : 2) && new Set(quiz.answers).size === quiz.answers.length, `${name} needs different options`);
+    assert.ok(Number.isInteger(quiz.correct) && quiz.correct >= 0 && quiz.correct < quiz.answers.length, name);
+    if (Array.isArray(quiz.feedback)) assert.equal(quiz.feedback.length, quiz.answers.length, `${name} must explain every option`);
+  }
+  // Nobody should be able to pass by always choosing the same place.
+  for (const at of [0, 1, 2]) {
+    const share = questions.filter(q => q.quiz.correct === at).length / questions.length;
+    assert.ok(share < 0.45, `${Math.round(share * 100)}% of the correct answers are option ${at + 1}`);
+  }
+});
+
+test('scenes: every frame points at a real line and real parts', () => {
+  for (const { track, title, shown } of readQuestions().questions.filter(q => q.shown)) {
+    const name = `${track}: ${title}`, lines = shown.code ? shown.code.split('\n').length : 0;
+    assert.ok(shown.frames.length >= 2, `${name} has fewer than two steps`);
+    shown.frames.forEach((f, i) => {
+      const at = `${name}, step ${i + 1}`;
+      assert.ok(f.say?.trim(), `${at} says nothing`);
+      if (f.n !== undefined) assert.ok(Number.isInteger(f.n) && f.n >= 0 && f.n <= lines, `${at} points at line ${f.n} of ${lines}`);
+      if (f.m) for (const node of f.m.slice(0, 2)) assert.ok(shown.nodes?.includes(node), `${at} uses the unknown part "${node}"`);
+      if (f.m?.[3]) assert.ok(['bad', 'lost'].includes(f.m[3]), `${at} has the unknown kind ${f.m[3]}`);
+    });
+    if (shown.pause) {
+      assert.ok(shown.pause.at >= 0 && shown.pause.at < shown.frames.length - 1, `${name} pauses with nothing left to show`);
+      assert.notEqual(shown.pause.right, shown.pause.wrong, name);
+    }
+  }
+});
+
+test('scenes: every step can be drawn', () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  const broken = JSON.parse(run(`(() => {
+    const broken = [];
+    for (const [track, entries] of predictQuestions) for (const title of entries.keys()) {
+      const scene = lessonScene(track, title);
+      if (!scene) continue;
+      try {
+        const frames = unpackScene(scene);
+        let html = sceneMarkup(scene);
+        frames.forEach((frame, i) => {
+          const before = frames[i - 1];
+          if (frame.s) html += sceneState(frame, before);
+          if (frame.v) html += sceneValues(frame.v, before?.v);
+          for (const t of frame.t || []) html += sceneTable(t, before?.t?.find(x => x[0] === t[0]));
+          if (frame.y) html += sceneTypes(frame.y, before?.y);
+          if (scene.nodes) html += sceneTrip(scene.nodes, frames, i);
+        });
+        if (html.includes('[object Object]')) broken.push(track + ': ' + title);
+      } catch (error) { broken.push(track + ': ' + title + ': ' + error.message); }
+    }
+    return JSON.stringify(broken);
+  })()`));
+  assert.deepEqual(broken, []);
+});
+
+test('recordings belong to the code on the page and print what the question says', () => {
+  const { questions } = readQuestions();
+  const recorded = questions.filter(q => q.trace);
+  assert.ok(recorded.length >= 100);
+  for (const q of recorded) {
+    const name = `${q.track}: ${q.title}`;
+    assert.equal(q.trace.hash, codeHash(q.code), `${name} changed. Run: node tools/record-traces.mjs`);
+    const printed = q.trace.frames.flatMap(f => f.o || []);
+    if (q.prints) assert.deepEqual(printed, q.prints, `${name} recorded another output`);
+  }
+  // A question that prints something is either recorded or has its own scene or animation.
+  const missing = questions.filter(q => q.prints && !q.trace && !q.scene && !q.own).map(q => q.title);
+  assert.deepEqual(missing, []);
+});
+
+test('marked predictions: the correct option is what the code really does', async () => {
+  const { questions: all } = readQuestions();
+  const questions = all.filter(q => q.answers);
+  const byHand = {};
   for (const q of questions) {
     const name = `${q.track}: ${q.title}`;
-    assert.ok(q.wired, `${name} does not match a lesson title`);
-    assert.ok(q.answers.length >= 3 && new Set(q.answers).size === q.answers.length, `${name} needs three different options`);
-    assert.equal(q.why.length, q.answers.length, `${name} must explain every option`);
-    assert.ok(Number.isInteger(q.correct) && q.correct >= 0 && q.correct < q.answers.length, name);
-    if (!q.prints) { notPrinted.push(q.title); continue; }
-    assert.equal(q.answers[q.correct], q.prints.join(', '), `${name} marks the wrong option`);
-    if (q.track === 'python') continue;
-    const lines = [];
-    const context = vm.createContext({ setTimeout, clearTimeout, console: { log: (...args) => lines.push(args.map(String).join(' ')) } });
-    vm.runInContext(q.code, context);
-    await new Promise(done => setTimeout(done, 90));
-    assert.deepEqual(lines, q.prints, `${name} prints something else`);
+    // React answers describe the page, and the recorder compares them with it.
+    if (q.prints && !q.react) assert.equal(q.answers[q.correct], q.shows ?? q.prints.join(', '), `${name} marks the wrong option`);
+    if (q.types) {
+      assert.deepEqual(checkTypes(q.code).errors.map(e => e.line), q.errors, `${name} has other type errors`);
+      if (q.prints) assert.deepEqual(runTypes(q.code), q.prints, name);
+    } else if (q.prints && (q.track === 'javascript' || q.runs === 'js' || q.hand)) {
+      const lines = [];
+      const context = vm.createContext({ setTimeout, clearTimeout, URL, queueMicrotask, AbortController, EventTarget, Event, structuredClone, console: { log: (...args) => lines.push(args.map(String).join(' ')) } });
+      vm.runInContext(q.code, context);
+      await new Promise(done => setTimeout(done, 90));
+      assert.deepEqual(lines, q.prints, `${name} prints something else`);
+    } else if (!q.prints && !q.sql && !q.react && !q.measure) byHand[q.track] = (byHand[q.track] || 0) + 1;
   }
+
+  // SQL answers come from SQLite, through the same script that records the scenes.
+  const sql = all.filter(q => q.sql);
+  const replies = JSON.parse(execFileSync('python', [fileURLToPath(new URL('../tools/record_sql.py', import.meta.url))], { input: JSON.stringify(sql.map(q => q.sql)), encoding: 'utf8' }));
+  replies.forEach((reply, i) => assert.ok(!reply.error, `${sql[i].track}: ${sql[i].title}: ${reply.error}`));
 
   // Python snippets run together in one process, each with its own variables and a temporary folder.
   const python = questions.filter(q => q.track === 'python' && q.prints);
@@ -1144,10 +1244,13 @@ print(json.dumps(results))`;
     assert.deepEqual(lines, python[i].prints, `python: ${python[i].title} prints something else`);
   });
 
-  // These need a page, several files, a server or another tool, so they were checked by hand.
-  assert.deepEqual(notPrinted, ['The DOM and events', 'Modules: import and export',
-    'Virtual environments and pip', 'Modules and packages', 'Calling APIs with requests', 'Testing with pytest',
-    'Building APIs with FastAPI', 'Packaging a project']);
+  // These are about pages, servers, networks, tools or teamwork. A person checked them, and nothing here proves them.
+  // A new one should be added on purpose, so the numbers are written down.
+  assert.deepEqual(byHand, {
+    foundations: 11, html: 11, css: 5, javascript: 2, typescript: 1, react: 8, node: 20, python: 6, databases: 10, 'system-design': 32, engineering: 17,
+    'course-modern-web-development': 5, 'course-nodejs': 1, 'course-react': 1, 'course-angular': 2, 'course-angular-advanced': 2, 'course-vue': 2,
+    'course-svelte': 2, 'course-solidjs': 2, 'course-lit': 2, 'course-web-frameworks-seminar': 2
+  });
 });
 
 test('a marked prediction shows its output only after an answer', () => {
@@ -1159,4 +1262,73 @@ test('a marked prediction shows its output only after an answer', () => {
   assert.ok(predict.includes('data-step-run="js"'));
   assert.ok(!predict.includes('id="notes"'), 'No unmarked text box beside the choices');
   assert.ok(html(5).includes('Make one now'), 'Review points back to the question when it was skipped');
+});
+
+test('course path: every course once, in an order that respects what each one builds on', () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  const order = JSON.parse(run('JSON.stringify(pathOrder)'));
+  const all = JSON.parse(run('JSON.stringify(courses.map(c => c.slug))'));
+  assert.deepEqual([...order].sort(), [...all].sort());
+  assert.equal(new Set(order).size, order.length);
+  const titles = JSON.parse(run('JSON.stringify(courses.map(c => c.title))'));
+  assert.equal(new Set(titles).size, titles.length, 'two courses share a title');
+
+  // A course always comes after the ones it needs, which also rules out loops.
+  const needs = JSON.parse(run('JSON.stringify(courseNeeds)'));
+  for (const [slug, list] of Object.entries(needs)) {
+    assert.ok(order.includes(slug), slug);
+    for (const need of list) assert.ok(order.indexOf(need) >= 0 && order.indexOf(need) < order.indexOf(slug), `${slug} comes before ${need}`);
+  }
+
+  // The path keeps its own copy of track titles and sizes because it shows before the lessons load.
+  const tracks = JSON.parse(run('JSON.stringify(pathTracks)'));
+  const real = JSON.parse(run('JSON.stringify(Object.fromEntries(roadmapTracks.map(t => [t.slug, { title: t.title, lessons: lessons[t.slug].length }])))'));
+  assert.deepEqual(Object.fromEntries(Object.entries(tracks).map(([slug, t]) => [slug, { title: t.title, lessons: t.lessons }])), real);
+  // "Enough to move on" always ends where a level ends, so the advanced lessons are the ones left over.
+  for (const [slug, t] of Object.entries(tracks)) {
+    const levels = run(`lessons['${slug}'].slice(${t.core - 1}, ${t.core + 1}).map(u => u.level + (u.section || '')).join('|')`).split('|');
+    assert.notEqual(levels[0], levels[1], `${slug} stops in the middle of a level`);
+  }
+
+  // Following "next course" from the start visits the main path and ends at the project.
+  const walked = JSON.parse(run(`JSON.stringify((() => { const seen = []; for (let s = pathOrder[0]; s && !seen.includes(s); s = nextCourse(s)) seen.push(s); return seen; })())`));
+  assert.deepEqual(walked, JSON.parse(run('JSON.stringify(courseStages.flatMap(mainCourses))')));
+  for (const slug of all) assert.ok(run(`(() => { let s = '${slug}', n = 0; while (s && n++ < 40) s = nextCourse(s); return n; })()`) < 40, `${slug} leads in a circle`);
+});
+
+test('ready check: three real questions per course, each linked to its lesson', () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  for (const slug of JSON.parse(run('JSON.stringify(Object.keys(courseNeeds))'))) {
+    const questions = JSON.parse(run(`JSON.stringify(readyQuestions('${slug}'))`));
+    assert.equal(questions.length, 3, slug);
+    for (const q of questions) {
+      assert.ok(q.ask && q.right && q.wrong && q.why, `${slug}: ${q.title}`);
+      assert.equal(run(`lessons['${q.need}'][${q.index}].title`), q.title);
+      assert.ok(q.index < run(`pathCourse('${q.need}').core`), `${slug} asks about an advanced lesson: ${q.title}`);
+    }
+  }
+});
+
+test('course path follows saved progress, and finishing a course points to the next one', () => {
+  const stubs = createBrowserStubs();
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
+  const finish = (slug, n) => stubs.localStorage.setItem('orbit-school.completed.' + slug, JSON.stringify([...Array(n).keys()]));
+  assert.equal(run('pathPosition()'), 'roadmap-foundations');
+  finish('roadmap-foundations', 5);
+  assert.equal(run('pathPosition()'), 'online-html', 'five Foundations lessons are enough to move on');
+  for (const slug of JSON.parse(run('JSON.stringify(courseStages.slice(0, 4).flatMap(mainCourses))'))) finish(slug, run(`pathCourse('${slug}').core`));
+  finish('web-frameworks-seminar', 3);
+  finish('vue', 1);
+  assert.equal(run('pathPosition()'), 'vue', 'the framework with progress is the chosen one');
+  finish('vue', 3);
+  assert.equal(run('pathPosition()'), 'roadmap-node');
+  assert.match(run('pathMarkup()'), /aria-current="step">Node\.js</);
+
+  const course = slug => `courses.find(c => c.slug === '${slug}')`;
+  assert.match(run(`courseFinishMarkup(${course('vue')}, 2)`), /You finished Vue.*Next course: Node\.js/s);
+  assert.equal(run(`courseFinishMarkup(${course('vue')}, 0)`), '');
+  assert.match(run(`courseFinishMarkup(${course('roadmap-foundations')}, 4)`), /You know enough Foundations.*Next course: HTML Foundations/s);
+  finish('svelte', 1);
+  assert.match(run(`courseFinishMarkup(${course('svelte')}, 2)`), /2 earlier lessons are still open/);
+  assert.match(run(`nextCourseMarkup(${course('roadmap-system-design')})`), /Lead Tracker project/);
 });

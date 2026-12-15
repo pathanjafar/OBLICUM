@@ -344,7 +344,7 @@ function applyBackupImport(payload, mode = 'merge', storage) {
 function buildProgressSummaryMarkup() {
   const stats = typeof getOverallProgress === 'function' ? getOverallProgress() : null;
   if (!stats) return '';
-  return `<div class="sync-stat"><dt>Web path</dt><dd>${stats.webCompleted} / ${stats.webTotal}</dd></div>` +
+  return `<div class="sync-stat"><dt>Web courses</dt><dd>${stats.webCompleted} / ${stats.webTotal}</dd></div>` +
     `<div class="sync-stat"><dt>Online courses</dt><dd>${stats.onlineCompleted} / ${stats.onlineTotal}</dd></div>` +
     `<div class="sync-stat"><dt>Roadmap</dt><dd>${stats.roadmapCompleted} / ${stats.roadmapTotal}</dd></div>` +
     `<div class="sync-stat"><dt>Milestones</dt><dd>${stats.milestonesDone} / ${stats.milestonesTotal}</dd></div>`;
@@ -622,8 +622,8 @@ function renderSyncView(options = {}) {
 
   document.title = 'Sync & offline · Orbit School';
   const trailHtml = typeof backLink === 'function'
-    ? backLink('Web learning path', '?path=web')
-    : '<a class="back" href="?path=web"><span aria-hidden="true">←</span> Web learning path</a>';
+    ? backLink('Course path', '?path=web')
+    : '<a class="back" href="?path=web"><span aria-hidden="true">←</span> Course path</a>';
 
   mainEl.innerHTML = `<div class="sync-view">
     <div class="trail">${trailHtml}</div>

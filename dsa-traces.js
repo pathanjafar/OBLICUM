@@ -165,10 +165,9 @@ function bindTracePanel(trace, options = {}) {
     if(index === frames.length-1){index=0;answered.clear();draw();}
     schedule();
   };
-  let autoStart = !reduced.matches;
-  form.onfocusin=()=>{autoStart=false;stop();};
+  form.onfocusin=stop;
   form.onsubmit=event=>{
-    event.preventDefault();autoStart=false;stop();
+    event.preventDefault();stop();
     try{
       requireInput(input.value.length<=1100,'Use a smaller example.');
       let updated;
@@ -187,17 +186,14 @@ function bindTracePanel(trace, options = {}) {
   const observer = typeof IntersectionObserver === 'function'
     ? new IntersectionObserver(entries=>{
         if(signal?.aborted)return;
-        if(!entries[0].isIntersecting){stop();return;}
-        if(autoStart && !document.hidden){autoStart=false;schedule();}
+        if(!entries[0].isIntersecting)stop();
       },{threshold:0.25})
     : null;
-  // An explicit control interaction takes precedence over the first visible autoplay.
   const listenerOpts = signal ? { signal } : undefined;
-  panel.addEventListener('click',()=>{autoStart=false;},listenerOpts);
   observer?.observe(panel);
   document.addEventListener('visibilitychange',()=>{if(!signal?.aborted&&document.hidden)stop();},listenerOpts);
-  reduced.addEventListener('change',()=>{if(!signal?.aborted&&reduced.matches){autoStart=false;stop();}},listenerOpts);
-  function cleanup(){autoStart=false;clearTimeout(timer);timer=null;observer?.disconnect();}
+  reduced.addEventListener('change',()=>{if(!signal?.aborted&&reduced.matches)stop();},listenerOpts);
+  function cleanup(){clearTimeout(timer);timer=null;observer?.disconnect();}
   window.addEventListener('pagehide',cleanup,signal?{once:true,signal}:{once:true});
   signal?.addEventListener('abort',cleanup,{once:true});
   draw();

@@ -10,6 +10,16 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'python-fundamentals.js',
   'lesson-scenarios.js',
   'predict-questions.js',
+  'predict-data.js',
+  'predict-types.js',
+  'predict-react.js',
+  'predict-frameworks.js',
+  'predict-web.js',
+  'predict-web-courses.js',
+  'predict-node.js',
+  'predict-systems.js',
+  'lesson-traces.js',
+  'code-player.js',
   'lesson-activities.js',
   'teaching-notes.js',
   'lesson-teaching.js',
@@ -30,6 +40,8 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'player.js'
 ];
 
+const predictReady = track => typeof predictQuestions !== 'undefined' && predictQuestions.has(track);
+
 const SCRIPT_LOADED_PROBES = {
   'roadmap-content.js': () => typeof roadmapContent !== 'undefined',
   'python-dsa.js': () => typeof pythonDsaLessons !== 'undefined',
@@ -42,6 +54,16 @@ const SCRIPT_LOADED_PROBES = {
   'python-fundamentals.js': () => typeof pythonFundamentals !== 'undefined',
   'lesson-scenarios.js': () => typeof lessonScenarios !== 'undefined',
   'predict-questions.js': () => typeof predictQuestions !== 'undefined',
+  'predict-data.js': () => predictReady('databases'),
+  'predict-types.js': () => predictReady('typescript'),
+  'predict-react.js': () => predictReady('react'),
+  'predict-frameworks.js': () => predictReady('course-vue'),
+  'predict-web-courses.js': () => predictReady('course-online-html'),
+  'predict-web.js': () => predictReady('html'),
+  'predict-node.js': () => predictReady('node'),
+  'predict-systems.js': () => predictReady('foundations'),
+  'lesson-traces.js': () => typeof lessonTraces !== 'undefined',
+  'code-player.js': () => typeof bindScene === 'function',
   'lesson-activities.js': () => typeof addLessonActivities === 'function',
   'teaching-notes.js': () => typeof teachingNotes !== 'undefined',
   'lesson-teaching.js': () => typeof teachingStep === 'function',
