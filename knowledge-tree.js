@@ -33,13 +33,13 @@ function buildKnowledgeTree(item, changes = []) {
       const samples = parts.filter(p => p.kind === 'code').map(p => p.text);
       const explanation = paragraphs([theory.definition, theory.context,
         ...parts.filter(p => p.kind !== 'code').map(p => p.text),
-        unit.reasoning, unit.explanation, theory.application?.answer]);
+        unit.reasoning, unit.explanation, theory.application?.answer, theoryNote(item,index)]);
       const code = samples.length ? paragraphs(samples) :
         theory.source?.text || theory.exampleLab?.solution || unit.code || steps.find(s => s.code)?.code;
       const topic = add(group, 'lesson-' + index, 'Lesson', unit.title, explanation, code,
         courseUrl + '&lesson=' + (index + 1));
       for (const x of extras.filter(x => x.lesson === index + 1)) {
-        add(topic, 'exercise-' + x.id, 'Exercise', x.title, paragraphs([x.goal, x.reason]),
+        add(topic, 'exercise-' + x.id, 'Exercise', x.title, paragraphs([x.principle, x.walkthrough, x.goal, x.reason, x.contrast]),
           x.code, studyUrl(item.slug, x.id));
       }
     }

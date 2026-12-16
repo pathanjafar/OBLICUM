@@ -322,6 +322,25 @@ try {
     await page.click('#next-lesson');
     await page.waitForSelector('.step-card[data-step-kind=theory]');
     if (new URL(page.url()).searchParams.get('lesson') !== '2') failures.push('First lesson did not advance');
+    // Extra theory and scenario checks save independent progress, including on a cold visit.
+    await page.evaluate(() => localStorage.clear());
+    await page.goto(base + '?course=react', {waitUntil:'networkidle'});
+    await page.click('.theory-outline a[href*="exercise=theory-snapshot"]');
+    await page.waitForSelector('.concept-layout pre');
+    const answer = text => page.locator('.concept-check .choice').filter({hasText:text}).click();
+    await answer('3');
+    await page.waitForSelector('#study-feedback[data-result=wrong]');
+    if (await page.evaluate(()=>localStorage.getItem('orbit.study.react.theory-snapshot.check'))) failures.push('Incorrect theory answer marked as solved');
+    await answer('2');
+    await page.waitForSelector('#study-next.primary[href*="theory-pure"]');
+    await page.goto(base, {waitUntil:'networkidle'});
+    await page.waitForSelector('.resume-home a[href*="theory-pure"]');
+    await page.goto(base + '?view=study&track=react', {waitUntil:'networkidle'});
+    await page.click('#topic-1 a[href*="exercise=case-"]');
+    await page.waitForSelector('.concept-check');
+    await page.locator('[data-snippet]').first().click();
+    if (!await page.locator('#study-feedback').innerText().then(text=>text.includes('Compare the other case'))) failures.push('Case feedback is missing');
+    if (await page.evaluate(()=>localStorage.getItem('orbit-school.completed.react'))) failures.push('Practice awarded core completion');
     await browser.close();
     console.log(`Browser: ${VIEWS.length} views + interactive Track 1-3 & mobile checks passed in Chromium`);
   }

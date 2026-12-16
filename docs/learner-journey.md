@@ -20,7 +20,8 @@ A new learner should be able to answer three questions on arrival. What will I l
 | Learner intent | Entry and next action | What counts |
 | --- | --- | --- |
 | I know the subject | Choose a subject on Home or open [Courses](https://pathanjafar.github.io/OBLICUM/?view=all). Search for a topic, open a lesson or jump to practice. | One completion per lesson across all routes. |
-| I only have a few minutes | Open a quick exercise in HTML, CSS, JavaScript, TypeScript or Python. Fill the gap, run or preview the result and experiment. | Solved exercises have separate totals. They do not earn course certificates. |
+| I only have a few minutes | Open a quick exercise in any course. Fill a code gap, identify what caused a result or apply an idea from a worked example. | Solved exercises have separate totals. They do not earn course certificates. |
+| I want more theory | Open **Go deeper** on a short course’s overview or follow an example from Theory. Pick a beginner, intermediate or advanced lesson. | Passing its question earns independent exercise progress. |
 | I need a sequence | Open [Learning path](https://pathanjafar.github.io/OBLICUM/?path=web) for seven stages. Choose a shorter plan for a specific goal, or browse full-stack topics by level from Courses. | Required and optional routes are visible. Learners can skip ahead. |
 | I got stuck | Revisit the example or open Review. Try the missed question again. | A correct retry also completes the lesson. Later misses do not erase completed lessons. |
 | I want to keep my work | Use More for saved courses and [Sync & offline](https://pathanjafar.github.io/OBLICUM/?view=sync). Back up progress before changing devices and download runtimes before going offline. | Progress is stored in the browser. A saved course is a bookmark. |
@@ -35,7 +36,7 @@ A new learner should be able to answer three questions on arrival. What will I l
 | Navigation mixed destinations with several ways of browsing courses | Keep Courses, Learning path, Review and Progress visible. Put less frequent actions under More. Retain existing addresses. |
 | Intros, predictions and tools repeated across steps | Put the goal at the start, group utilities and keep earlier work available on demand. |
 | A quiz, a separate checkpoint and a finish button could disagree | Use a single final question and the same completion record for the plan and progress screens. |
-| Exercise success was hard to find later | Show five subject totals and links to unfinished exercises in Progress. |
+| Exercise success was hard to find later | Show progress in the courses started, with the remaining courses available under Browse. |
 
 ## How to evaluate the release
 

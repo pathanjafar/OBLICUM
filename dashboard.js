@@ -52,10 +52,11 @@ function currentStudyTarget(storage) {
       const href = '?view=study&track='+last.courseSlug;
       const solved = readStorageItem(store,'orbit.study.'+last.courseSlug+'.'+last.exercise+'.check') === 'passed';
       const id = solved ? last.nextId : last.exercise;
-      return {course:last.courseTitle, exercise:true, href:id ? href+'&exercise='+encodeURIComponent(id) : href,
+      const kind = solved ? last.nextKind : last.kind;
+      return {course:last.courseTitle, exercise:true, summary:kind==='theory'?'Extra theory':'Quick exercise', href:id ? href+'&exercise='+encodeURIComponent(id) : href,
         title:solved ? last.nextTitle || 'Review your exercises' : last.title,
-        action:solved ? (id ? 'Start next exercise' : 'Open subject') : 'Continue exercise',
-        prompt:solved ? 'Your last exercise is solved. Keep practicing or choose a different topic below.' : 'Choose the missing code, then change it and run the example.'};
+        action:kind==='theory' ? (solved?'Start next theory lesson':'Continue theory lesson') : solved ? (id ? 'Start next exercise' : 'Open subject') : 'Continue exercise',
+        prompt:solved ? 'Your last exercise is solved. Keep practicing or choose a different topic below.' : kind==='theory'?'Read the example, then apply the idea to a new question.':kind==='case'?'Connect the starting condition to its outcome and compare the two cases.':'Choose the missing code, then change it and run the example.'};
     }
     if (!Number.isInteger(last.lessonIndex) || last.lessonIndex < 0 || !last.goal ||
         last.key !== readStorageItem(store,'orbit.plan.' + last.goal + '.last')) return fallback();
@@ -90,6 +91,20 @@ function resumeBannerMarkup(storage) {
     <a class="resume-dash" href="?view=dashboard">Progress</a></aside>`;
 }
 
+function exerciseProgressMarkup() {
+  const rows = studySubjects.map(slug=>{
+    const items=exercisesFor(slug), next=items.find(x=>!x.done), count=items.filter(x=>x.done).length;
+    return {count,total:items.length,html:`<a href="${studyUrl(slug,next?.id)}"><strong>${dashEscape(pathCourse(slug).title)}</strong><span>${count} / ${items.length} solved</span><progress aria-label="${dashEscape(pathCourse(slug).title)} exercises" value="${count}" max="${items.length}"></progress></a>`};
+  });
+  const started=rows.filter(r=>r.count), remaining=rows.filter(r=>!r.count);
+  const visible=started.length?started:remaining.splice(0,5);
+  return `<section class="exercise-progress"><h2>Quick exercises</h2>
+    <p>${rows.reduce((n,x)=>n+x.count,0)} of ${rows.reduce((n,x)=>n+x.total,0)} solved, including extra theory questions.</p>
+    <div>${visible.map(r=>r.html).join('')}</div>
+    ${remaining.length?`<details><summary>Browse ${remaining.length} more courses</summary><div>${remaining.map(r=>r.html).join('')}</div></details>`:''}
+  </section>`;
+}
+
 function renderDashboard(options = {}) {
   if (options?.signal?.aborted) return;
   document.title = 'Your progress · Orbit School';
@@ -109,10 +124,7 @@ function renderDashboard(options = {}) {
       <span class="dash-ring" aria-hidden="true"><b>${c.percent}%</b></span><span><strong>${dashEscape(c.label)}</strong><small>${c.done} of ${c.total} ${c.unit}</small>
       <progress value="${c.done}" max="${c.total || 1}" aria-label="${dashEscape(c.label)}: ${c.done} of ${c.total} ${c.unit}"></progress></span></a>`).join('')}</section>
     <section class="dash-actions"><a class="primary" href="?view=review">Review queue${data.dueReviews ? ` · ${data.dueReviews} due` : ''}</a><a class="secondary" href="?view=portfolio">Export completion portfolio</a><a class="secondary" href="?view=sync">Back up progress</a></section>
-    ${typeof studySubjects !== 'undefined' ? `<section class="exercise-progress"><h2>Quick exercises</h2><div>${studySubjects.map(slug=>{
-      const items=exercisesFor(slug), next=items.find(x=>!x.done), count=items.filter(x=>x.done).length;
-      return `<a href="${studyUrl(slug,next?.id)}"><strong>${dashEscape(pathCourse(slug).title)}</strong><span>${count} / ${items.length} solved</span><progress value="${count}" max="${items.length}"></progress></a>`;
-    }).join('')}</div></section>` : ''}
+    ${typeof studySubjects !== 'undefined' ? exerciseProgressMarkup() : ''}
     ${inProgress.length ? `<section><h2>In progress</h2><ul class="dash-list">${inProgress.map(({ c }) => link(c)).join('')}</ul></section>` : ''}
     ${saved.length ? `<section><h2>Saved courses</h2><ul class="dash-list">${saved.map(link).join('')}</ul></section>` : ''}</div>`;
 }

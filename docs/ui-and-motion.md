@@ -51,18 +51,22 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 
 `router.js` intercepts internal links and updates the URL with `history.pushState`. It then re-renders `#main`, scrolls to the top and moves focus to `<main>`, so keyboard and screen-reader users land on the new content.
 
-Curriculum-heavy views load 39 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
+Curriculum-heavy views load 45 lazy scripts on first use. If loading takes more than 150 ms, a "Loading lessons…" status appears. Faster loads show nothing, to avoid flashing a spinner.
 
 Before a release that changes scripts, raise the number in `SHELL_CACHE` in `sw.js`. Pages opened with the old version then reload once, so they never mix old and new files.
 
 ### 3. Learn a topic: the lesson player
+
+The 330 core lessons include a topic-specific explanation in the Theory step. The 20 short courses also offer three optional lessons each in **Go deeper**. Each includes a principle, a worked example, a walkthrough and a question with feedback. See `theory-extensions.js` for the authored material.
+
+The guide offers 200 runnable code exercises, 218 questions drawn from pairs of lesson scenarios and 60 extra theory questions. The latter two formats use answer choices and feedback. Only the code exercises open a live editor. All three formats use the same exercise progress keys and leave the core completion and review schedule unchanged.
 
 Most lessons have five or six steps. A segmented progress bar sits above the step card.
 
 | Step | What the learner does | What they see |
 | --- | --- | --- |
 | Theory | Reads the idea and a worked example | Text beside a diagram of two cases: one column per stage, one row per case. The cases share a box while they are identical, so the fork shows where they part. SQL row lessons draw real tables and highlight rows found in only one case. 25 lessons also have a diagram of their own |
-| Predict | Chooses a prediction before seeing anything run | Choices marked "Correct" or "Not quite", with a reason for each option. All 309 lessons have one. The first answer is saved locally as the prediction. The questions are in the `predict-*.js` files. Where a snippet can run on the page, its output and a Run button appear after the answer |
+| Predict | Chooses a prediction before seeing anything run | Choices marked "Correct" or "Not quite", with a reason for each option. All 330 core lessons have one. The first answer is saved locally as the prediction. The questions are in the `predict-*.js` files. Where a snippet can run on the page, its output and a Run button appear after the answer |
 | Observe | Watches the code they just predicted, one step at a time | A **scene** (265 lessons, see below), a data-structure animation (17 lessons), or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
 | Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide) or gaps with recorded runs (Java), hints, and a diff against one working solution (unified or side by side) |

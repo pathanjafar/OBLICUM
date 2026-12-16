@@ -244,7 +244,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v8'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v9'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -1328,7 +1328,7 @@ test('course path follows saved progress, and finishing a course points to the n
   assert.match(run(`nextCourseMarkup(${course('roadmap-system-design')})`), /Lead Tracker project/);
 });
 
-test('study guides link each lesson to its actual Practice step and cover all five subject tracks', () => {
+test('study guides link every core lesson to its Practice step and at least one exercise', () => {
   const {run} = loadCurriculumContext(['router.js','player.js','app.js']);
   const summary = run(`courses.map(c => ({
     slug:c.slug, topics:studyTopics(c).map(t => ({
@@ -1342,7 +1342,7 @@ test('study guides link each lesson to its actual Practice step and cover all fi
     topics.forEach((topic,i) => {
       assert.equal(topic.href, '?course=' + slug + '&lesson=' + (i+1));
       assert.equal(topic.practice, 'Practice', topic.href);
-      if (subjects.includes(slug)) assert.ok(topic.extras > 0, topic.href);
+      assert.ok(topic.extras > 0, topic.href);
     });
   }
   let count = 0;
@@ -1361,6 +1361,31 @@ test('study guides link each lesson to its actual Practice step and cover all fi
     }
   }
   assert.ok(count >= 200);
+});
+
+test('every course includes theory and independent practice, with three extra lessons per short course', () => {
+  const {run} = loadCurriculumContext(['player.js']);
+  const catalog = run(`studySubjects.map(slug=>{
+    const c = courses.find(item=>item.slug===slug);
+    return {slug, exercises:exercisesFor(slug), notes:lessons[slug].map((u,i)=>theoryNote(c,i))};
+  })`);
+  assert.equal(new Set(catalog.map(c=>c.slug)).size,33);
+  assert.equal(new Set(catalog.flatMap(c=>c.notes)).size,330);
+  const counts = {code:0, case:0, theory:0};
+  for (const {slug,exercises,notes} of catalog) {
+    assert.ok(notes.every(text=>text && text.length>50),slug);
+    assert.equal(new Set(exercises.map(x=>x.id)).size,exercises.length,slug);
+    const extra = exercises.filter(x=>x.kind==='theory');
+    if (notes.length===3) assert.deepEqual(Array.from(extra,x=>x.level),['Beginner','Intermediate','Advanced'],slug);
+    for (const x of exercises) {
+      counts[x.kind]++;
+      assert.match(x.id,/^[a-z0-9-]+$/);
+      assert.ok(x.answer && x.alternative && x.answer!==x.alternative && x.reason && x.goal,slug+' '+x.id);
+      if (x.kind==='case') assert.ok(x.contrast && x.start && x.detail && x.principle);
+      if (x.kind==='theory') assert.ok(x.code && x.walkthrough && x.principle && x.reason!==x.principle);
+    }
+  }
+  assert.deepEqual(counts,{code:200,case:218,theory:60});
 });
 
 test('quick exercise saves survive backup merge without awarding a lesson or scheduling a recall', () => {

@@ -1,13 +1,69 @@
 // Study guides extend the original lesson order. Extra practice never awards a course certificate.
-const studySubjects = ['roadmap-html', 'roadmap-css', 'roadmap-javascript', 'roadmap-typescript', 'roadmap-python'];
+// Keep the existing interactive code exercises first and retain their IDs.
+const studySubjects = [...Object.keys(topicExercises), ...courses.map(c=>c.slug).filter(slug=>!topicExercises[slug])];
 const studyUrl = (slug, id = '') => '?view=study&track=' + encodeURIComponent(slug) + (id ? '&exercise=' + encodeURIComponent(id) : '');
 const studyDoneKey = (slug, id) => 'orbit.study.' + slug + '.' + id + '.check';
 
+function theoryExtension(c, index) {
+  const unit = lessons[c.slug][index];
+  const row = theoryExtensions[c.slug]?.[unit.title];
+  if (!row) return null;
+  const [id, title, principle, code, walkthrough, goal, answer, alternative, reason] = row;
+  return {kind:'theory', lesson:index+1, id:'theory-'+id, level:['Beginner','Intermediate','Advanced'][index],
+    title, principle, code, walkthrough, goal, answer, alternative, reason};
+}
+
+function theoryNote(c, index) {
+  return theoryNotesByCourse[c.slug]?.[lessons[c.slug][index].title] || theoryExtension(c,index)?.principle;
+}
+
+function lessonTheoryMarkup(c, index) {
+  const extra = theoryExtension(c,index);
+  const note = theoryNote(c,index);
+  if (!note) return '';
+  return `<section class="lesson-insight"><h3>${extra ? escapeHtml(extra.title) : 'A closer look'}</h3>
+    <p>${escapeHtml(note)}</p>${extra ? `<a href="${studyUrl(c.slug,extra.id)}">Explore the example &amp; try a question →</a>` : ''}</section>`;
+}
+
+function extensionOutline(c) {
+  if (!theoryExtensions[c.slug]) return '';
+  const rows = exercisesFor(c.slug).filter(x=>x.kind==='theory');
+  return `<section class="theory-outline" aria-label="Extra theory lessons"><h2>Go deeper</h2>
+    <p>Three optional theory lessons with worked examples. Try the question at the end of each one.</p>
+    <ol>${rows.map(x=>`<li><a href="${studyUrl(c.slug,x.id)}"><small>${x.level} · ${x.done?'✓ Solved':'Theory'}</small>
+      <strong>${escapeHtml(x.title)} →</strong></a></li>`).join('')}</ol></section>`;
+}
+
+// A case asks for the missing explanation between an input and an outcome.
+// Both alternatives come from the lesson's paired scenarios.
+function caseExercise(c,unit,index) {
+  const pair = lessonScenarios.get(c.slug)?.get(unit.title);
+  if (!pair) return null;
+  const which = index % 2;
+  const [start, middle, end] = pair[which], other = pair[1-which];
+  const sameRule = middle === other[1];
+  const id = 'case-' + unit.title.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/-$/,'');
+  return {kind:'case', lesson:index+1, id, title:unit.title+' · Explain the result',
+    goal:sameRule ? 'Which result follows from this calculation?' : 'Which explanation connects the starting condition to the result?',
+    code:start+'\n'+(sameRule ? middle : end), start, detail:sameRule ? middle : end,
+    answer:sameRule ? end : middle, alternative:sameRule ? other[2] : other[1],
+    principle:theoryNote(c,index), resultLabel:sameRule?'Calculation':'Result',
+    reason:`${start} → ${middle} → ${end}`, contrast:other.join(' → ')};
+}
+
+function studyItems(slug) {
+  const c = courses.find(course=>course.slug===slug);
+  if (!c) return [];
+  const items = topicExercises[slug]
+    ? topicExercises[slug].map(([lesson,id,title,goal,code,answer,alternative,reason])=>({kind:'code',lesson,id,title,goal,code,answer,alternative,reason}))
+    : lessons[slug].flatMap((unit,i)=>[caseExercise(c,unit,i),theoryExtension(c,i)].filter(Boolean));
+  return items;
+}
+
 function exercisesFor(slug) {
-  return (topicExercises[slug] || []).map(([lesson, id, title, goal, code, answer, alternative, reason]) => ({
-    lesson, id, title, goal, code, answer, alternative, reason,
-    done: readStorageItem(resolveStorage(), studyDoneKey(slug, id)) === 'passed'
-  }));
+  const items=studyItems(slug);
+  const store = resolveStorage();
+  return items.map(x=>({...x, done:readStorageItem(store,studyDoneKey(slug,x.id))==='passed'}));
 }
 
 function lessonStudyLinks(c, index) {
@@ -27,7 +83,7 @@ function studyTopics(c) {
     const extras = exercises.filter(x => x.lesson === index + 1);
     const href = '?course=' + encodeURIComponent(c.slug) + '&lesson=' + (index + 1);
     return { index, unit, href, practice, extras, done: done.has(index),
-      searchable: [c.title, unit.title, unit.introduction, ...extras.flatMap(x => [x.title, x.goal, x.code, x.answer, x.alternative, x.reason])].join(' ').toLowerCase() };
+      searchable: [c.title, unit.title, unit.introduction, theoryNote(c,index), ...extras.flatMap(x => [x.title, x.goal, x.code, x.answer, x.alternative, x.reason, x.principle, x.walkthrough])].join(' ').toLowerCase() };
   });
 }
 
@@ -51,7 +107,7 @@ function renderStudyGuide() {
     <div class="study-layout">
       <aside class="study-summary"><p class="study-eyebrow">Lessons and practice</p>
         <h1>${title}</h1>
-        <p>${exercises.length ? 'Learn opens the full explanation. Predict lets you guess the result. Practice takes you to the editor. For a smaller task, pick a quick exercise.' : 'Open a lesson for a worked example and a prediction, or jump straight to hands-on practice.'}</p>
+        <p>${exercises.length ? 'Learn the idea, make a prediction or jump to practice. Quick exercises let you check your understanding and see why an answer works.' : 'Open a lesson for a worked example and a prediction, or jump straight to hands-on practice.'}</p>
         <label>${completedCount} of ${topics.length} lessons complete<progress value="${completedCount}" max="${topics.length}"></progress></label>
         ${exercises.length ? `<label>${solved} of ${exercises.length} quick exercises solved<progress value="${solved}" max="${exercises.length}"></progress></label>` : ''}
         <div class="actions"><a class="primary" href="${(next || topics[0]).href}">${!next ? 'Review lessons' : completedCount ? 'Continue lessons' : 'Start first lesson'} →</a>
@@ -78,8 +134,8 @@ function renderStudyGuide() {
       <h2><a href="${t.href}">${escapeHtml(t.unit.title)}</a></h2>
       <div class="study-links"><a href="${t.href}">Learn</a><a href="${t.href}&step=1">Predict</a>
       <a href="${t.href}&step=${t.practice}">Practice</a></div>
-      ${t.extras.length ? `<p class="mini-title">Quick exercises</p><ul aria-label="Quick exercises">${t.extras.filter(x => !open.checked || !x.done).map(x =>
-        `<li><a href="${studyUrl(c.slug,x.id)}"><span>${escapeHtml(x.title)}</span><small>${x.done ? '✓ Solved' : 'Try →'}</small></a></li>`).join('')}</ul>` : ''}
+      ${t.extras.some(x=>!open.checked || !x.done) ? `<p class="mini-title">Quick exercises</p><ul aria-label="Quick exercises">${t.extras.filter(x => !open.checked || !x.done).map(x =>
+        `<li><a href="${studyUrl(c.slug,x.id)}"><span>${x.kind==='theory'?x.level+' · ':''}${escapeHtml(x.title)}</span><small>${x.done ? '✓ Solved' : 'Try →'}</small></a></li>`).join('')}</ul>` : ''}
       </div></article>`).join('') || '<p class="empty">No topics match. <button type="button" class="secondary" id="study-reset">Show all topics</button></p>';
     const reset = list.querySelector('#study-reset');
     if (reset) reset.onclick = () => { search.value = ''; open.checked = false; update(); search.focus(); };
@@ -121,12 +177,75 @@ async function runStudyCode(slug, source, signal, output) {
   }
 }
 
+function renderConceptExercise(c, x, next, related) {
+  const extended = x.kind === 'theory';
+  const title = escapeHtml(x.title);
+  const choices = [x.answer,x.alternative];
+  if ([...x.id].reduce((n,ch)=>n+ch.charCodeAt(0),0)%2) choices.reverse();
+  document.title = x.title+' · '+c.title+' · Orbit School';
+  main.innerHTML = `<div class="study-page concept-page">
+    <div class="study-switch"><a class="back" href="${studyUrl(c.slug)}#topic-${x.lesson}">← ${escapeHtml(c.title)} topics</a>
+      <span>${extended ? x.level+' · Theory' : 'Quick exercise'}</span></div>
+    <div class="study-layout concept-layout">
+      <article>
+        <h1>${title}</h1>
+        ${extended ? `<p>${escapeHtml(x.principle)}</p><h2>Worked example</h2>
+          <pre><code>${escapeHtml(x.code)}</code></pre><p>${escapeHtml(x.walkthrough)}</p>` :
+          `<dl><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
+            <dt>${x.resultLabel}</dt><dd>${escapeHtml(x.detail)}</dd></dl>
+            <details class="study-help"><summary>Explain the idea first</summary><p>${escapeHtml(x.principle)}</p></details>`}
+        <a class="study-text-link" href="?course=${c.slug}&amp;lesson=${x.lesson}">Core lesson · ${escapeHtml(related.title)}</a>
+      </article>
+      <section class="concept-check">
+        <p class="study-eyebrow" id="study-state">${x.done?'✓ Solved · Try again':'Check your understanding'}</p>
+        <fieldset class="choices"><legend>${escapeHtml(x.goal)}</legend>
+          ${choices.map((a,i)=>`<button class="choice" type="button" data-snippet="${i}" aria-pressed="false"><b>${i?'B':'A'}</b><span>${escapeHtml(a)}</span></button>`).join('')}
+        </fieldset>
+        <div id="study-feedback" role="status"></div>
+        <div class="actions"><button type="button" id="study-restart" class="secondary" hidden>Try again</button>
+        ${next?`<a id="study-next" class="secondary" href="${studyUrl(c.slug,next.id)}">${next.kind==='theory'?'Next theory lesson':'Next exercise'} →</a>`:
+          `<a class="secondary" href="${studyUrl(c.slug)}">Review progress →</a>`}</div>
+      </section>
+    </div></div>`;
+  const buttons = [...main.querySelectorAll('[data-snippet]')];
+  const state = main.querySelector('#study-state'), feedback = main.querySelector('#study-feedback');
+  const advance = main.querySelector('#study-next');
+  const reset = main.querySelector('#study-restart');
+  buttons.forEach((button,i)=>button.onclick=()=>{
+    const correct = choices[i]===x.answer;
+    markAnswer(buttons,button,correct);
+    feedback.dataset.result = correct?'right':'wrong';
+    feedback.innerHTML = `<strong>${correct?'Correct.':'Not quite. Try again.'}</strong> ${escapeHtml(x.reason)}
+      ${x.contrast ? `<p><strong>Compare the other case</strong><br>${escapeHtml(x.contrast)}</p>` : ''}`;
+    reset.hidden = false;
+    if (correct) recordStudySuccess(c,x,state,advance);
+  });
+  reset.onclick=()=>{
+    reset.hidden=true;
+    feedback.textContent='';
+    markAnswer(buttons,null,false);
+    state.textContent=x.done?'✓ Solved · Try again':'Check your understanding';
+    buttons[0].focus();
+  };
+}
+
+function recordStudySuccess(c,x,state,advance) {
+  try {
+    localStorage.setItem(studyDoneKey(c.slug,x.id),'passed');
+    x.done = true;
+    state.textContent = '✓ Solved';
+  } catch { state.textContent = 'Solved · Could not save on this device'; }
+  if (advance) advance.className = 'primary';
+}
+
 function renderStudyExercise(c, exercises, x) {
   const position = exercises.indexOf(x);
-  const next = exercises.slice(position + 1).find(item=>!item.done) || exercises.slice(0,position).find(item=>!item.done);
+  const remaining = [...exercises.slice(position+1), ...exercises.slice(0,position)].filter(item=>!item.done);
+  const next = remaining.find(item=>item.kind===x.kind) || remaining[0];
   const related = lessons[c.slug][x.lesson - 1];
   savePlanValue('orbit.study.resume', JSON.stringify({courseSlug:c.slug, courseTitle:c.title,
-    exercise:x.id,title:x.title,nextId:next?.id,nextTitle:next?.title}));
+    exercise:x.id,kind:x.kind,title:x.title,nextId:next?.id,nextKind:next?.kind,nextTitle:next?.title}));
+  if (x.kind !== 'code') return renderConceptExercise(c,x,next,related);
   const courseUrl = studyUrl(c.slug);
   const title = escapeHtml(x.title);
   const choices = [x.answer, x.alternative];
@@ -199,14 +318,7 @@ function renderStudyExercise(c, exercises, x) {
     explanation.hidden = true;
     feedback.dataset.result = correct ? 'right' : 'wrong';
     feedback.textContent = (correct ? 'Correct. ' : 'Not quite. ') + x.reason;
-    if (correct) {
-      try {
-        localStorage.setItem(studyDoneKey(c.slug,x.id), 'passed');
-        x.done = true;
-        state.textContent = '✓ Solved';
-      } catch { state.textContent = 'Solved · Could not save on this device'; }
-      if (advance) advance.className = 'primary';
-    }
+    if (correct) recordStudySuccess(c,x,state,advance);
     execute();
   });
   code.oninput = () => {

@@ -41,6 +41,7 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'course-checkpoints.js',
   'learning-plan.js',
   'topic-exercises.js',
+  'theory-extensions.js',
   'study-guide.js',
   'player.js'
 ];
@@ -90,6 +91,7 @@ const SCRIPT_LOADED_PROBES = {
   'course-checkpoints.js': () => typeof courseCheckpoints !== 'undefined',
   'learning-plan.js': () => typeof activePlan === 'function',
   'topic-exercises.js': () => typeof topicExercises !== 'undefined',
+  'theory-extensions.js': () => typeof theoryExtensions !== 'undefined',
   'study-guide.js': () => typeof renderStudyGuide === 'function',
   'player.js': () => typeof renderLesson === 'function'
 };

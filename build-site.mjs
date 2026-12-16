@@ -69,6 +69,7 @@ export const SITE_RUNTIME_ASSETS = [
   'course-checkpoints.js',
   'learning-plan.js',
   'topic-exercises.js',
+  'theory-extensions.js',
   'study-guide.js',
   'player.js'
 ];

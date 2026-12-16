@@ -57,6 +57,7 @@ export const ALL_CURRICULUM_FILES = [
   'course-checkpoints.js',
   'learning-plan.js',
   'topic-exercises.js',
+  'theory-extensions.js',
   'study-guide.js'
 ];
 

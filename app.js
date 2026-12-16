@@ -193,6 +193,7 @@ function outline(c) {
     <section class="outline outline-cards" id="outline">
       <div class="outline-head" id="lessons"><h2>Course modules</h2>${overview.jumpStripHtml}</div>
       ${overview.modulesHtml}
+      ${extensionOutline(c)}
       ${nextCourseMarkup(c)}
       ${overview.howHtml}
       <dl class="facts"><div><dt id="prerequisites">Who it’s for</dt><dd>${audience}</dd></div><div><dt>Level</dt><dd>${c.level}</dd></div><div><dt>How it runs</dt><dd>${overview.runtimeHtml}</dd></div></dl>
@@ -576,16 +577,16 @@ function searchSite() {
     const courseText=[c.title,c.description,...c.topics,guides[c.slug][0]].join(' ').toLowerCase();
     if(terms.every(t=>courseText.includes(t)))found.push([c,undefined,c.title,c.roadmap?'Roadmap track':'Course overview']);
     if(trimmed)lessons[c.slug].forEach((u,i)=>{
-      const lessonText=[c.title,u.section,u.title,u.introduction,u.task||u.challenge].join(' ').toLowerCase();
+      const lessonText=[c.title,u.section,u.title,u.introduction,theoryNote(c,i),u.task||u.challenge].join(' ').toLowerCase();
       if(terms.every(t=>lessonText.includes(t)))found.push([c,i,u.title,c.roadmap?'Roadmap · '+c.title:c.title]);
     });
   }
   if(trimmed && typeof studySubjects!=='undefined'){
     for(const slug of studySubjects){
       const subject=courses.find(c=>c.slug===slug);
-      for(const [,id,title,goal,code,answer,alternative,reason] of topicExercises[slug]){
-        const text=[subject.title,title,goal,code,answer,alternative,reason].join(' ').toLowerCase();
-        if(terms.every(t=>text.includes(t)))found.push([subject,undefined,title,subject.title+' · Quick exercise',studyUrl(slug,id)]);
+      for(const x of studyItems(slug)){
+        const text=[subject.title,x.title,x.goal,x.code,x.answer,x.alternative,x.reason,x.principle,x.walkthrough].join(' ').toLowerCase();
+        if(terms.every(t=>text.includes(t)))found.push([subject,undefined,x.title,subject.title+(x.kind==='theory'?' · Extra theory':' · Quick exercise'),studyUrl(slug,x.id)]);
       }
     }
   }
