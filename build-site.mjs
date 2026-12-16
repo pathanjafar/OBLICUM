@@ -23,6 +23,7 @@ export const SITE_RUNTIME_ASSETS = [
   'progress.js',
   'sync.js',
   'router.js',
+  'knowledge-tree.js',
   'offline-cache.js',
   'sw.js',
   'manifest.webmanifest',

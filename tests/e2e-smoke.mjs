@@ -14,7 +14,7 @@ import { buildSite, getBuildAssets } from '../build-site.mjs';
 const ROOT = new URL('../', import.meta.url);
 const DIST = fileURLToPath(new URL('dist/', ROOT));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.wasm': 'application/wasm', '.woff2': 'font/woff2', '.png': 'image/png', '.py': 'text/plain', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
-const VIEWS = ['?', '?path=web', '?view=all', '?view=online', '?view=roadmap', '?view=plan', '?view=dashboard', '?view=review', '?view=portfolio', '?view=sync',
+const VIEWS = ['?', '?path=web', '?view=all', '?view=online', '?view=roadmap', '?view=tree', '?view=plan', '?view=dashboard', '?view=review', '?view=portfolio', '?view=sync',
   '?view=study&track=roadmap-html', '?view=study&track=roadmap-javascript&exercise=bindings',
   '?course=online-accessibility&lesson=1&step=2', '?course=roadmap-system-design&lesson=21&step=2', '?course=online-react&lesson=1&step=3'];
 
@@ -69,6 +69,42 @@ try {
       if (errors.length) failures.push(`page error on ${view}: ${errors[0]}`);
     }
 
+    // Exercise the lazy tree route from the navbar and edit a preloaded topic.
+    errors.length = 0;
+    await page.click('#tree-link');
+    await page.waitForSelector('#tree-link[aria-current="page"]');
+    await page.click('.kt-card:not(.kt-root) .kt-topic');
+    await page.click('.kt-related');
+    await page.waitForSelector('.kt-panel pre');
+    if (await page.locator('.kt [data-action="add"]').count()) failures.push('Unexpected topic creation action');
+    await page.click('.kt-panel [data-action="edit"]');
+    await page.fill('.kt-dialog [name="title"]', 'Updated child');
+    await page.fill('.kt-dialog [name="explanation"]', 'Nested explanation');
+    await page.fill('.kt-dialog [name="code"]', '<example>');
+    await page.click('.kt-dialog [type="submit"]');
+    await page.reload();
+    await page.fill('.kt-search input', 'Updated child');
+    await page.click('.kt-current .kt-topic');
+    if (await page.textContent('.kt-panel code') !== '<example>' ||
+        !(await page.textContent('.kt-explanation')).includes('Nested explanation')) {
+      failures.push('Knowledge Tree lost topic data after reload');
+    }
+    await page.click('.kt [data-action="collapse"]');
+    await page.waitForSelector('.kt-card:not(.kt-root)', { state: 'detached' });
+    await page.selectOption('.kt-picker select', 'roadmap-python');
+    await page.waitForURL('**/?view=tree&track=roadmap-python');
+    await page.click('.kt [data-action="expand"]');
+    await page.waitForSelector('.kt-card[data-node^="exercise-"]');
+    await page.click('.kt [data-action="in"]');
+    await page.click('.kt [data-action="fit"]');
+    if (errors.length) failures.push('Knowledge Tree: ' + errors[0]);
+    // Keep the small QR transfer fixture below independent of tree edits.
+    await page.evaluate(() => {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('orbit.knowledge-tree.')) localStorage.removeItem(key);
+      }
+    });
+
     // 1. Live syntax highlight + editor + split resizer check
     errors.length = 0;
     await page.goto(base + '?course=roadmap-javascript&lesson=1&step=4', { waitUntil: 'networkidle' });
@@ -111,7 +147,7 @@ try {
 
     // 5. Mobile 375x812 horizontal overflow audit across key routes
     await page.setViewportSize({ width: 375, height: 812 });
-    for (const mobView of ['?view=online', '?course=roadmap-javascript&lesson=1', '?view=portfolio', '?view=sync']) {
+    for (const mobView of ['?view=online', '?view=tree', '?course=roadmap-javascript&lesson=1', '?view=portfolio', '?view=sync']) {
       await page.goto(base + mobView, { waitUntil: 'networkidle' });
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       if (overflow > 2) failures.push(`Mobile horizontal overflow (${overflow}px) on ${mobView}`);

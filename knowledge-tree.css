@@ -1,0 +1,197 @@
+/* The map owns its viewport. All other routes retain the normal page flow. */
+.kt {
+  --kt-shadow: 0 3px 10px #24202b0c, 0 1px 2px #24202b0b;
+  --kt-paper: color-mix(in srgb, var(--surface) 62%, var(--bg));
+  --kt-dot: color-mix(in srgb, var(--muted) 23%, transparent);
+}
+.kt [hidden] { display: none }
+.kt svg { flex: none }
+.kt-heading, .kt-toolbar, .kt-panel-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 14px;
+}
+.kt-heading { padding: 26px 0 22px }
+.kt-heading h1 { font-size: clamp(28px, 2.6vw, 42px); font-weight: 700; letter-spacing: -.045em }
+.kt-picker, .kt-search, .kt-tools, .kt-actions, .kt-dock, .kt-guide, .kt-kind, .kt button:not(.kt-topic) {
+  display: flex; align-items: center; gap: 8px;
+}
+.kt button:not(.kt-topic) { justify-content: center }
+.kt-picker { position: relative; width: min(100%, 340px); min-width: 0 }
+.kt-picker svg { position: absolute; pointer-events: none; right: 14px }
+.kt-picker svg:first-child { left: 15px; color: var(--accent) }
+.kt-picker select {
+  width: 100%; text-overflow: ellipsis; appearance: none; cursor: pointer;
+  font: 600 var(--t1)/1.5 var(--font); color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: 11px 40px 11px 44px;
+}
+.kt-workspace {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 16px;
+  overflow: hidden; display: flex; flex-direction: column; height: calc(100dvh - 195px); min-height: 490px;
+}
+.kt-toolbar { border-bottom: 1px solid var(--line); padding: 12px 18px }
+.kt-search {
+  width: min(380px, 48%); height: 40px; background: var(--surface); color: var(--muted);
+  padding: 0 9px 0 13px; border-radius: 9px; font-size: var(--t1); white-space: nowrap;
+}
+.kt-search:focus-within { box-shadow: 0 0 0 2px var(--accent) }
+.kt-search input { background: transparent; color: var(--ink); padding: 0; border: none; outline: none; flex: 1; min-width: 0 }
+.kt-search input::placeholder { color: var(--muted) }
+.kt-search div { display: flex }
+.kt-search button, .kt-dock button, .kt-panel-head button {
+  background: transparent; border: none; width: 36px; height: 36px; border-radius: 7px;
+}
+.kt-search button { width: 28px }
+.kt-tools button, .kt-actions button {
+  min-height: 38px; padding: 7px 13px; border-radius: 9px; font-size: var(--t1); font-weight: 600;
+}
+.kt-tools button { border-color: transparent }
+.kt-tools button + button { margin-left: 3px }
+.kt-tools svg { width: 16px }
+.kt button[data-action]:hover, .kt-related:hover { color: var(--accent); background: var(--wash) }
+.kt-board, .kt-map { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0 }
+.kt-canvas {
+  position: absolute; inset: 0; overflow: clip; user-select: none; touch-action: none;
+  cursor: grab; outline-offset: -3px; background-color: var(--kt-paper);
+  background-image: radial-gradient(circle, var(--kt-dot) 1px, transparent 1.1px);
+  background-size: 20px 20px; background-position: center;
+}
+.kt-panning, .kt-panning button { cursor: grabbing }
+.kt-stage { width: 0; height: 0; transform-origin: 0 0 }
+.kt-lines { position: absolute; overflow: visible; pointer-events: none }
+.kt-lines path { fill: none; stroke: var(--branch); stroke-width: 2.25; opacity: .72 }
+.kt-tone-0 { --branch: var(--accent) }
+.kt-tone-1 { --branch: var(--happened) }
+.kt-tone-2 { --branch: #008275 }
+.kt-tone-3 { --branch: #b65c10 }
+.kt-tone-4 { --branch: #7450bd }
+[data-theme=dark] .kt-tone-2 { --branch: #68cfbf }
+[data-theme=dark] .kt-tone-3 { --branch: #ffb976 }
+[data-theme=dark] .kt-tone-4 { --branch: #c3a2fd }
+.kt-card {
+  --edge: color-mix(in srgb, var(--branch) 42%, var(--bg));
+  --tint: color-mix(in srgb, var(--branch) 8%, var(--bg));
+  position: absolute; top: 0; left: 0; width: var(--node-width); height: var(--node-height);
+  border-radius: 15px; background: var(--bg); box-shadow: var(--kt-shadow);
+}
+.kt-card:not(.kt-root)::before {
+  content: ""; position: absolute; top: -4px; left: calc(50% - 4px);
+  width: 8px; height: 8px; border-radius: 50%; background: var(--branch); pointer-events: none;
+}
+.kt-topic {
+  width: 100%; height: 100%; padding: 12px 14px; border: 1.5px solid var(--edge); border-radius: inherit;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+  background: transparent; line-height: 1.25; color: var(--ink);
+}
+.kt-kind, .kt-panel-head span {
+  font: 600 11px/1.2 var(--mono); letter-spacing: .085em; text-transform: uppercase; color: var(--branch, var(--accent));
+}
+.kt-kind { gap: 6px }
+.kt-kind svg { width: 16px; height: 16px }
+.kt-topic strong {
+  font-size: 16px; font-weight: 700; line-height: 1.28; letter-spacing: -.025em; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+}
+.kt-count { font-size: 12px; color: var(--muted); font-weight: 600 }
+.kt-card .kt-toggle {
+  position: absolute; bottom: -15px; left: calc(50% - 15px); background: var(--tint); color: var(--branch);
+  border-radius: 50%; width: 30px; height: 30px; padding: 0; border: 1px solid var(--edge);
+}
+.kt-toggle svg { width: 16px; stroke-width: 2.3 }
+.kt-root {
+  --branch: var(--accent); --edge: var(--dark); --tint: var(--bg);
+  background: var(--dark); box-shadow: 0 6px 18px #21163126;
+}
+.kt-root .kt-topic { color: var(--on-dark) }
+.kt-root strong { font-size: 18px }
+.kt-root .kt-count { color: inherit; opacity: .8 }
+.kt-root .kt-kind { color: #f9a7e9 }
+[data-theme=dark] .kt-root .kt-kind { color: #92197d }
+.kt-card:hover, .kt-selected { box-shadow: 0 0 0 2px var(--branch), 0 6px 18px #24112b1a }
+.kt-toggle:hover { box-shadow: 0 0 0 2px var(--branch) }
+.kt-match { outline: 4px solid #e2a322; outline-offset: 3px }
+.kt-current { box-shadow: 0 0 0 10px #f6bb424d }
+.kt-dock, .kt-guide { position: absolute; bottom: 17px; font-size: 13px }
+.kt-dock {
+  left: 18px; padding: 4px; gap: 0; border-radius: var(--r2); background: var(--bg);
+  border: 1px solid var(--line); box-shadow: var(--kt-shadow);
+}
+.kt-dock output { min-width: 56px; font: 600 13px var(--mono); text-align: center }
+.kt-dock button:last-child { margin-left: 8px; position: relative }
+.kt-dock button:last-child::before { content: ""; position: absolute; left: -5px; height: 20px; border-left: 1px solid var(--line) }
+.kt-guide { background: var(--kt-paper); color: var(--muted); right: 21px; bottom: 28px; pointer-events: none }
+.kt-panel {
+  width: clamp(315px,32%,480px); overflow-y: auto; overscroll-behavior: contain; padding: 16px 22px 26px;
+  border-left: 1px solid var(--line); background: var(--bg); overflow-wrap: anywhere; font-size: var(--t1);
+}
+.kt-panel h2, .kt-dialog h2 { font-size: clamp(22px,1.7vw,30px); margin: 8px 0 16px }
+.kt-panel h3 { margin: 24px 0 10px; font-size: var(--t2) }
+.kt-panel-head { position: sticky; top: -16px; background: var(--bg); padding-block: 5px }
+.kt-panel-head span { font-size: 13px }
+.kt-actions { flex-wrap: wrap; margin-bottom: 18px }
+.kt-actions button:first-child { background: var(--dark); color: var(--on-dark); border-color: var(--dark) }
+.kt-explanation { line-height: 1.7 }
+.kt-explanation p + p { margin-top: .75em }
+.kt-explanation ul { padding-left: 20px }
+.kt-panel code, .kt-dialog [name=code] { font: 13px/1.55 var(--mono) }
+.kt-panel code { background: var(--surface) }
+.kt-panel pre {
+  overflow: auto; max-height: 320px; padding: 14px; background: var(--surface); border-radius: 10px;
+  tab-size: 2; margin: 0;
+}
+.kt-source { display: inline-block; margin-top: 16px; color: var(--accent); font-weight: 600 }
+.kt-panel button.kt-related {
+  border-width: 0 0 1px; width: 100%; text-align: left; justify-content: space-between;
+  padding: 12px 0; font-weight: 600;
+}
+.kt-related svg { transform: rotate(-90deg); color: var(--muted) }
+.kt-dialog p { color: var(--muted) }
+.kt-dialog {
+  width: min(92vw, 530px); padding: 24px; color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 16px; font-size: var(--t1); overflow-wrap: anywhere;
+}
+.kt-dialog::backdrop { background: #12101c70 }
+.kt-dialog label { display: block; font-weight: 600; margin-top: 14px }
+.kt-dialog input, .kt-dialog textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 9px; border: 1px solid var(--line);
+  background: var(--surface); border-radius: 8px; font-weight: 400; resize: vertical;
+}
+.kt-dialog .actions { margin-top: 20px }
+.kt-dialog [role=alert], .kt-warning { color: var(--wrong); margin-block: 10px }
+.kt-exit, .kt-lines path.kt-exit { pointer-events: none; opacity: 0 }
+@media (prefers-reduced-motion:no-preference) {
+  .kt-moving { transition: transform .32s ease }
+  .kt-card, .kt-lines path { animation: kt-enter .28s ease; transition: transform .32s ease, d .32s ease, opacity .17s }
+  .kt-lines path.kt-exit, .kt-card.kt-exit { animation: none; opacity: 0 }
+  .kt-panel { animation: kt-enter .2s ease }
+  @keyframes kt-enter { from { opacity: 0; translate: 0 -12px } }
+}
+@media (max-width:1200px) {
+  .kt-workspace { height: calc(100dvh - 177px) }
+}
+@media (max-width:950px) {
+  .kt-guide { display: none }
+}
+@media (max-width:760px) {
+  .kt-heading { padding: 16px 0; flex-direction: column; align-items: stretch; gap: 12px }
+  .kt-picker, .kt-search { width: 100% }
+  .kt-workspace { height: calc(100dvh - 202px); min-height: 465px }
+  .kt-toolbar { flex-direction: column; gap: 6px; padding: 10px 10px 5px }
+  .kt-tools { width: 100%; justify-content: space-around; gap: 0 }
+  .kt-tools button { padding: 7px 3px }
+  .kt-search input, .kt-dialog input, .kt-dialog textarea { font-size: 16px }
+  .kt-board { flex-direction: column }
+  .kt-panel { width: 100%; height: 50%; padding: 8px 16px 20px; border-left: 0; border-top: 1px solid var(--line) }
+  .kt-panel-head { top: -8px }
+  .kt-dock { left: 10px; bottom: 10px }
+  .kt-map:has(+ .kt-panel:not([hidden])) .kt-dock { display: none }
+}
+@media (max-width:600px) {
+  .kt-root { width: 236px; margin-left: -43px }
+  .kt-topic { padding: 14px 9px 22px; gap: 12px }
+  .kt-kind { font-size: 14px; letter-spacing: .04em }
+  .kt-kind svg { width: 20px; height: 20px }
+  .kt-topic strong { font-size: 18px; -webkit-line-clamp: 4 }
+  .kt-root strong { font-size: 23px }
+  .kt-count { font-size: 16px }
+  .kt-card .kt-toggle { width: 42px; height: 42px; bottom: -21px; left: calc(50% - 21px) }
+  .kt-toggle svg { width: 23px; height: 23px }
+}

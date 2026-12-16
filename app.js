@@ -67,7 +67,7 @@ function updateNav() {
   const navByView = {
     all: 'catalog', study: 'catalog', online: 'catalog', saved: 'saved',
     plan: location.hash === '#project' ? 'project' : 'path', roadmap: 'path',
-    review: 'review', dashboard: 'dashboard', portfolio: 'portfolio', sync: 'sync'
+    review: 'review', dashboard: 'dashboard', portfolio: 'portfolio', sync: 'sync', tree: 'tree'
   };
   const active = course ? 'catalog' : Object.hasOwn(navByView, view) ? navByView[view] :
     params.get('path') === 'web' ? 'path' : '';
@@ -655,15 +655,16 @@ async function renderRoute() {
   params=parseRouteParams(location.search,location.hash,location.protocol);
   const rawHash=typeof location!=='undefined'?(location.hash||''):'';
   const view=params.get('view')||(!params.has('course')&&rawHash.includes('sync-backup=')?'sync':null);
-  const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio'].includes(view);
-  if(needsLazy&&typeof ensureScripts==='function'&&(typeof areScriptsLoaded!=='function'||!areScriptsLoaded(LAZY_CURRICULUM_SCRIPTS))){
+  const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio','tree'].includes(view);
+  const scripts=view==='tree'?[...LAZY_CURRICULUM_SCRIPTS,'knowledge-tree.js']:LAZY_CURRICULUM_SCRIPTS;
+  if(needsLazy&&typeof ensureScripts==='function'&&(typeof areScriptsLoaded!=='function'||!areScriptsLoaded(scripts))){
     // Show a loading state only when the lazy curriculum takes long enough to notice.
     const slow=setTimeout(()=>{
       if(signal?.aborted)return;
       main.classList.remove('player-wrap');main.setAttribute('aria-busy','true');
       main.innerHTML='<div class="route-loading" role="status"><span class="route-spinner" aria-hidden="true"></span>Loading lessons…</div>';
     },150);
-    try{await ensureScripts(LAZY_CURRICULUM_SCRIPTS);}
+    try{await ensureScripts(scripts);}
     catch{
       clearTimeout(slow);main.removeAttribute('aria-busy');
       if(signal?.aborted)return;
@@ -691,6 +692,7 @@ async function renderRoute() {
     document.title='Course unavailable · Orbit School';
     main.innerHTML='<h1>Course unavailable</h1><a href="?view=all">Browse courses</a>';
   }else if(view==='study')renderStudyGuide();
+  else if(view==='tree')renderKnowledgeTree({signal});
   else if(view==='online')renderOnline();
   else if(view==='plan')renderRoadmapPlan({signal});
   else if(view==='roadmap')renderRoadmapIndex();

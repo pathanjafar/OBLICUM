@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v7 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v8 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v7');
-  assert.ok(shellStore, 'install must create orbit-shell-v7');
+  const shellStore = stores.get('orbit-shell-v8');
+  assert.ok(shellStore, 'install must create orbit-shell-v8');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v7 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v8 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v7'), true, 'orbit-shell-v7 must be kept');
+  assert.equal(stores.has('orbit-shell-v8'), true, 'orbit-shell-v8 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3870,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v7', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v8', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4049,6 +4049,68 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v7'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v8'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
+});
+
+test('Knowledge Tree covers every course lesson and exercise once, without crossing branches', () => {
+  const { run } = loadCurriculumContext(['player.js', 'knowledge-tree.js']);
+  const build = run('buildKnowledgeTree');
+  const layout = run('layoutKnowledgeTree');
+  const units = run('lessons');
+  const extras = run('exercisesFor');
+  for (const item of run('courses')) {
+    const { root, order, nodes } = build(item);
+    assert.equal(root.title, item.title);
+    assert.equal(order.length, nodes.size);
+    for (const title of item.topics) assert.ok(order.some(n => n.title === title), title);
+    for (const n of order.filter(n => n.kind === 'Topic')) assert.notEqual(n.explanation, item.description);
+    assert.equal(order.filter(n => n.kind === 'Lesson').length, units[item.slug].length);
+    units[item.slug].forEach((unit, index) => {
+      const lesson = nodes.get('lesson-' + index);
+      assert.equal(lesson.title, unit.title);
+      assert.equal(lesson.href, '?course=' + item.slug + '&lesson=' + (index + 1));
+    });
+    assert.equal(order.filter(n => n.kind === 'Exercise').length, extras(item.slug).length);
+    assert.ok(order.every(n => n.title && n.explanation && typeof n.code === 'string'));
+    assert.equal(layout(root, new Set()).positions.size, 1);
+    assert.equal(layout(root, new Set([root.id])).positions.size, 1 + root.children.length);
+    const { positions, nodeWidth, width } = layout(root, new Set(nodes.keys()));
+    assert.equal(positions.size, order.length);
+    assert.equal(positions.get(root.id).x + nodeWidth / 2, width / 2);
+    const levels = new Map();
+    for (const { x, y, node } of positions.values()) {
+      if (!node.parent) continue;
+      const parent = positions.get(node.parent.id);
+      const last = levels.get(y);
+      assert.ok(y > parent.y);
+      if (last) {
+        assert.ok(x >= last.x + nodeWidth, 'non-overlapping siblings');
+        assert.ok(parent.x >= last.parentX, 'same edge order at both ends');
+      }
+      levels.set(y, { x, parentX: parent.x });
+    }
+  }
+});
+
+test('Knowledge Tree stores only edits, preserves the curriculum and rejects stale writes', () => {
+  const { run } = loadCurriculumContext(['player.js', 'knowledge-tree.js']);
+  const build = run('buildKnowledgeTree');
+  const store = run('knowledgeTreeStore');
+  const item = run('courses[0]');
+  const edits = store(item.slug);
+  const stale = store(item.slug);
+  const original = build(item);
+  edits.save(original.root, { title: 'Personal course', explanation: original.root.explanation });
+  assert.deepEqual(Object.keys(edits.changes[0]), ['id', 'title']);
+  assert.throws(() => stale.save(original.root, { title: 'Stale' }), /changed/);
+  edits.save(original.nodes.get('lesson-0'), { explanation: 'Changed', code: '<example>' });
+  const restored = build(item, store(item.slug).changes);
+  assert.equal(restored.root.title, 'Personal course');
+  assert.equal(restored.nodes.get('lesson-0').code, '<example>');
+  assert.equal(restored.nodes.get('lesson-0').explanation, 'Changed');
+  assert.equal(restored.order.length, original.order.length);
+  assert.equal(item.title, original.root.title);
+  assert.ok(Object.keys(run('exportProgressBackup().data')).some(key => key.endsWith(item.slug)));
+  assert.equal(build(item, [{ id: 'unknown', parent: 'course', title: 'Extra' }]).nodes.size, original.nodes.size);
 });
