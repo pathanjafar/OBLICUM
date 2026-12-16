@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createBrowserStubs, loadCurriculumContext } from './helpers/load-site.mjs';
+import { codeHash } from '../tools/record-traces.mjs';
 
 const ROOT = new URL('../', import.meta.url);
 const STD_LIB_JSON = readFileSync(new URL('vendor/typescript/standard-library.json', ROOT), 'utf8');
@@ -207,12 +208,12 @@ test('roadmap-typescript: all 10 valid .ts snippets compile cleanly and tsconfig
   assert.equal(validTsCount, 10);
 });
 
-test('roadmap-react: all 21 snippets compile with zero pre-emit diagnostics under strict TSX', async () => {
+test('roadmap-react: all 26 snippets compile with zero pre-emit diagnostics under strict TSX', async () => {
   const { run } = loadCurriculumContext();
   const tracks = run('roadmapContent');
   const reactTrack = tracks.find(t => t.slug === 'react');
   assert.ok(reactTrack, 'roadmap-react track must exist');
-  assert.equal(reactTrack.topics.length, 21);
+  assert.equal(reactTrack.topics.length, 26);
 
   for (const topic of reactTrack.topics) {
     const codePart = topic.parts.find(p => p.kind === 'code');
@@ -572,7 +573,7 @@ test('tsExercises covers all 18 TypeScript labs, solutions compile and pass 100%
   }
 });
 
-test('reactExercises covers all 27 React labs, compiles under strict TSX, and assertion runner runs in EvalError-enforced VM', async () => {
+test('reactExercises covers all 32 React labs, compiles under strict TSX, and assertion runner runs in EvalError-enforced VM', async () => {
   const { run } = loadCurriculumContext();
   const reactExercises = run('reactExercises');
   const roadmapTracks = run('roadmapContent');
@@ -583,7 +584,7 @@ test('reactExercises covers all 27 React labs, compiles under strict TSX, and as
     ...catalogLessons['react-advanced'].map(u => u.title)
   ];
 
-  assert.equal(Object.keys(reactExercises).length, 27);
+  assert.equal(Object.keys(reactExercises).length, 32);
   assert.deepEqual(Object.keys(reactExercises).sort(), [...expectedTitles].sort());
 
   const buildReactAssertionRunnerScript = run('buildReactAssertionRunnerScript');
@@ -2611,4 +2612,28 @@ test('node-runner.js supports multi-declarator exports, export { a, b as alias }
     { evalInContext: evalFn, timeoutMs: 250 }
   );
   assert.equal(runReply.result, 'prod:--check');
+});
+
+test('Java: every example and every combination of gap choices has a recorded run of the current code', () => {
+  const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], createBrowserStubs());
+  const { runs, topics, exercises } = JSON.parse(run(`JSON.stringify({
+    runs: javaRuns,
+    topics: javaTrack.topics.map(t => [t.title, t.parts.find(p => p.kind === 'code').text]),
+    exercises: Object.entries(javaExercises).map(([title, x]) => ({ title, right: x.right.join(''), source: JSON.stringify([x.code, x.gaps]),
+      holes: new Set(x.code.match(/\\{\\{\\d\\}\\}/g)).size, gaps: x.gaps.length, lab: topicLab('java', title), picks: javaPicks(x).map(p => p.join('')),
+      texts: Object.fromEntries(Object.entries(javaRuns.exercises[title].runs).map(([p, r]) => [p, javaRunText(r)])) }))
+  })`));
+  assert.deepEqual(exercises.map(x => x.title), topics.map(([title]) => title), 'one exercise per lesson, in order');
+  for (const [title, code] of topics) {
+    assert.equal(runs.examples[title].hash, codeHash(code), `${title} changed. Run: node tools/record-traces.mjs`);
+    assert.ok(runs.examples[title].out, title);
+  }
+  for (const x of exercises) {
+    assert.equal(runs.exercises[x.title].hash, codeHash(x.source), `${x.title} changed. Run: node tools/record-traces.mjs`);
+    assert.equal(x.holes, x.gaps, x.title);
+    assert.deepEqual(Object.keys(x.texts).sort(), x.picks.sort(), x.title);
+    assert.notEqual(x.lab.starter, x.lab.solution, x.title);
+    // Only the right choices reach the goal, so the starting choices do not.
+    assert.deepEqual(x.picks.filter(p => x.texts[p] === runs.exercises[x.title].runs[x.right].out), [x.right], x.title);
+  }
 });

@@ -73,7 +73,7 @@ function sceneState(frame,before) {
       const fresh=before&&g.names.some(n=>!past?.has(n));
       return `<div class="scene-var${fresh?' is-new':''}"><span class="scene-names">${g.names.map(n=>`<code>${escapeHtml(n)}</code>`).join('')}</span>${value(g.v,g.v?.r?undefined:past?.get(g.names[0]))}</div>`;
     }).join('');
-    return `<div class="scene-scope">${scope?`<h4>Inside ${scope==='callback'?'the callback':escapeHtml(scope)+'()'}</h4>`:''}${rows}</div>`;
+    return `<div class="scene-scope">${scope?`<h4>Inside ${scope==='callback'?'the callback':scope==='lambda'?'the lambda':escapeHtml(scope)+'()'}</h4>`:''}${rows}</div>`;
   }).join('')||'<p class="scene-empty">No variables yet.</p>';
 }
 

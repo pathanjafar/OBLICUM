@@ -1,5 +1,5 @@
 // Raise this number with every release that changes scripts. Returning visitors then get one complete set of files.
-const SHELL_CACHE = 'orbit-shell-v5';
+const SHELL_CACHE = 'orbit-shell-v6';
 const VENDOR_CACHE = 'orbit-vendor-v1';
 const ACTIVE_CACHES = [SHELL_CACHE, VENDOR_CACHE];
 
@@ -27,6 +27,8 @@ const SHELL_ASSETS = [
   'router.js',
   'app.js',
   'roadmap-content.js',
+  'java-course.js',
+  'java-runs.js',
   'python-dsa.js',
   'dsa-traces.js',
   'dsa-experiments.js',
@@ -44,6 +46,7 @@ const SHELL_ASSETS = [
   'predict-web.js',
   'predict-web-courses.js',
   'predict-node.js',
+  'predict-java.js',
   'predict-systems.js',
   'lesson-traces.js',
   'code-player.js',

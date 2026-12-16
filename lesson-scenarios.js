@@ -363,4 +363,27 @@ Code splitting with lazy and Suspense|Lazy module is still loading|Suspense disp
 Testing components|Click Save and observe confirmation|Test exercises the public interaction|User behavior verified|Check only an internal state name|Test does not exercise the click|Save flow unverified
 Next.js: App Router and server components|Add click state inside a client boundary|Browser handles the interaction|Interactive control|Use a state hook directly in a server component|Boundary rules reject the hook|Build diagnostic
 Accessibility in components|Icon button has an accessible name|Assistive technology can announce its purpose|Named action|Icon-only button lacks a text alternative|No name describes the action|Unlabelled control
+useReducer|Reducer returns a new object with count + 1|React sees a different object|Page shows the new count|Reducer changes the old object and returns it|React sees the same object|Page keeps the old count
+Error boundaries and portals|Chart throws while rendering inside a boundary|The nearest boundary above catches it|Only the chart is replaced|Click handler throws inside the same boundary|Boundaries only catch rendering errors|No fallback appears
+Concurrent rendering and transitions|Defer the text passed to a slow list|React draws the input first and the list later|Typing feels quick|Use the same text for the input and the list|Both must be ready before anything is drawn|Typing waits for the list
+Server rendering and hydration|Server and browser render the same HTML|React keeps the elements and adds the handlers|Page becomes clickable|Component prints the current time while rendering|The two results differ|Hydration mismatch
+Actions and forms in React 19|Optimistic row and the server accepts|Real list now contains the row|Row stays|Optimistic row and the server refuses|Action ends and the real list is shown again|Row disappears
+`);
+registerScenarios('roadmap-java',`
+Your first Java program|Every line is correct|javac creates Main.class and java runs it|Text appears|A semicolon is missing in the last line|javac reports an error and creates no file|Nothing runs
+Variables and primitive types|Divide 15.0 by 2|One side is a double|7.5|Divide 15 by 2|Both sides are int, so the decimals are dropped|7
+Strings and equals|Compare two separate strings with equals|equals looks at the text|true for the same text|Compare them with ==|== asks whether it is one object|false for the same text
+if and switch|A case with an arrow matches|Only that case runs|One line printed|A case with a colon and no break matches|Java continues into the next case|Two lines printed
+for and while loops|The step brings the test closer to false|The test fails at some point|Loop ends|The step moves away from the limit|The test stays true|Loop runs on and on
+Arrays in Java|Read position length - 1|The position exists|Last value|Read position length|The position is one past the end|ArrayIndexOutOfBoundsException
+Methods and parameters|A method changes the contents of an array|Both sides see the same array|Caller sees the change|A method sets its int parameter to 0|It only changes its own copy|Caller sees no change
+Classes and objects|The field is a normal field|Every object has its own value|Counters differ|The field is static|The class holds one value|Counters share one number
+private fields and getters|Main calls deposit(-500)|The method checks the amount first|Deposit refused|Main writes to the private field|The compiler does not allow access from outside|Does not compile
+List, Set and Map|Add Asha twice to a List|A list keeps every entry|Size 2|Add Asha twice to a Set|A set keeps each value once|Size 1
+Exceptions and try|The catch names the type that was thrown|The catch block takes it|Program continues|The catch names another type|The exception travels on to the caller|Program may end with an error
+Inheritance and overriding|The child class has its own version|Java looks at the object|Child version runs|The child class has no version of its own|Java uses the one it inherited|Parent version runs
+Interfaces in Java|The class has every method of the interface|The promise is kept|Compiles|One method is missing|The compiler names the missing method|Does not compile yet
+Records and enums|Compare two equal records with equals|A record compares its values|Records are equal|Compare them with ==|There are two objects|Records are not the same
+null and Optional|The Optional holds a phone number|orElse returns the value|Phone number shown|The Optional is empty|orElse returns the text you gave it|no phone shown
+Lambdas and streams|The stream ends with toList()|The last step asks for the items|List is built|The stream ends with map|Nothing asks for a result|Lambda never runs
 `);

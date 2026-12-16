@@ -1,6 +1,6 @@
 // Runs every predicted snippet for real and saves what each line did in lesson-traces.js.
 // Run it after changing a question:  node tools/record-traces.mjs
-// It needs Python with pandas and SQLAlchemy, and a browser for the React lessons.
+// It needs Python with pandas and SQLAlchemy, a browser for the React lessons and JDK 21 or newer for the Java lessons.
 // The tests fail when a saved recording no longer matches its snippet.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -113,7 +113,7 @@ function plain(value, heap, seen = []) {
   const [type, items] = box;
   if (type === 'table') return 'a table with ' + (items.length - 1) + ' rows';
   const inner = items.map(i => Array.isArray(i) ? i.map(x => plain(x, heap, seen)).join(': ') : plain(i, heap, seen)).join(', ');
-  const text = ['array', 'list', 'deque'].includes(type) ? `[${inner}]` : type === 'tuple' ? `(${inner})` : ['dict', 'set', 'object'].includes(type) ? `{${inner}}` : `${type}(${inner})`;
+  const text = ['array', 'list', 'deque'].includes(type) ? `[${inner}]` : type === 'tuple' ? `(${inner})` : ['dict', 'set', 'object', 'map'].includes(type) ? `{${inner}}` : `${type}(${inner})`;
   return text.length > 70 ? `a ${type} with ${items.length} items` : text;
 }
 // Objects can contain themselves, so a box already being read is only named.
@@ -137,7 +137,7 @@ function changes(prev, step) {
   return list;
 }
 const and = list => list.length < 2 ? list.join('') : list.slice(0, -1).join(', ') + ' and ' + list.at(-1);
-const called = name => name === 'callback' ? 'The callback' : name + '()';
+const called = name => name === 'callback' ? 'The callback' : name === 'lambda' ? 'The lambda' : name + '()';
 export function framesFrom(steps, code = '', notes = {}) {
   const lines = code.split('\n');
   const frames = [], used = {};
@@ -247,10 +247,10 @@ async function main() {
   const reply = JSON.parse(execFileSync('python', [new URL('tools/record_python.py', ROOT).pathname.replace(/^\/([A-Z]:)/i, '$1')], { input: JSON.stringify(python.map(q => q.code)), encoding: 'utf8', maxBuffer: 64e6 }));
   python.forEach((q, i) => keep(q, reply[i]));
 
-  for (const extra of ['record-sql.mjs', 'record-types.mjs', 'record-react.mjs']) {
+  for (const extra of ['record-sql.mjs', 'record-types.mjs', 'record-react.mjs', 'record-java.mjs']) {
     if (!existsSync(new URL(extra, import.meta.url))) continue;
     const { record } = await import(new URL(extra, import.meta.url));
-    await record(questions, traces, problems, { codeHash, packFrames, root: ROOT, tools });
+    await record(questions, traces, problems, { codeHash, packFrames, root: ROOT, tools, run, keep });
   }
 
   const body = Object.entries(traces).map(([track, topics]) => `${JSON.stringify(track)}:{\n${Object.entries(topics).map(([title, t]) => `${JSON.stringify(title)}:${JSON.stringify(t)}`).join(',\n')}\n}`).join(',\n');

@@ -565,6 +565,7 @@ const ONLINE_HUB_SECTIONS = [
       { slug: 'online-react', badge: 'React JSX', shortTitle: 'React Essentials', shortDesc: 'Components, state updates and stable list keys' },
       { slug: 'online-typescript', badge: 'TypeScript', shortTitle: 'TypeScript Essentials', shortDesc: 'Narrowing unions, literals and generics' },
       { slug: 'roadmap-python', badge: 'Python 3.12 + DSA', shortTitle: 'Python & DSA', shortDesc: 'Pyodide runtime, pytest checks & algorithm tracers' },
+      { slug: 'roadmap-java', badge: 'Java 21', shortTitle: 'Java', shortDesc: 'Classes, collections, records and streams' },
       { slug: 'web-frameworks-seminar', badge: 'Frameworks', shortTitle: 'Angular, React, Vue or Svelte?', shortDesc: 'Compare component models side-by-side live' }
     ]
   },
@@ -601,6 +602,7 @@ function findCourseBySlug(slug) {
 function courseRuntimeDetail(c) {
   if (!c) return 'Interactive browser runner';
   const slug = c.slug || '';
+  if (slug === 'roadmap-java') return 'Shows recorded results from a real Java 21 compiler and runtime';
   if (slug.includes('python')) return 'Runs live via Pyodide Python 3.12 + pytest in WebAssembly';
   if (slug.includes('typescript') || slug === 'online-react' || slug.includes('react')) return 'Compiles strict TypeScript & React JSX inside isolated browser sandboxes';
   if (slug.includes('postgresql') || slug.includes('database')) return 'Executes live SQL queries & query plans inside in-browser SQLite WebAssembly';
@@ -720,7 +722,7 @@ function subjectChoices() {
     ['python', 'Python', 'Py', 'Write your first script']
   ];
   return `<section class="study-start" id="subjects" aria-labelledby="study-start-title">
-    <div class="section-heading"><h2 id="study-start-title">Pick a subject</h2><a href="?view=all">All 32 courses →</a></div>
+    <div class="section-heading"><h2 id="study-start-title">Pick a subject</h2><a href="?view=all">All 33 courses →</a></div>
     <p>Follow the lessons in order or try a quick exercise.</p>
     <div class="subject-list">${subjects.map(([slug,name,icon,goal]) => `<a data-subject="${slug}" href="?view=study&amp;track=roadmap-${slug}">
       <b aria-hidden="true">${icon}</b><strong>${name}</strong><small>${goal}</small><span aria-hidden="true">↗</span>

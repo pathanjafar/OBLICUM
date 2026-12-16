@@ -1,7 +1,7 @@
 const roadmapLevels = ['', 'Beginner', 'Intermediate', 'Advanced'];
 const roadmapSymbols = {
   foundations:'⌘', html:'5', css:'CSS', javascript:'JS', typescript:'TS',
-  react:'⚛', node:'N', python:'Py', databases:'SQL', 'system-design':'⇄', engineering:'{}'
+  react:'⚛', node:'N', python:'Py', java:'Jv', databases:'SQL', 'system-design':'⇄', engineering:'{}'
 };
 const roadmapLabels = {what:'The concept', why:'Why it matters', how:'How it works', mistake:'Common mistake', tip:'Remember', yours:'Project example from the roadmap',cost:'Time and space complexity'};
 const roadmapTracks = [];
@@ -362,7 +362,7 @@ function roadmapLesson(track,topic,index) {
       {kind:'Review',heading:'Check your reasoning',body:'Choose the explanation you would use in a code review. Compare it with your earlier prediction.',code,quiz,workedAnswer:topic.answer,materials:samples.length?samples:foundation,review:true}
     ]
   };
-  if(lab&&(lab.language==='Python'||lab.language==='React'||lab.mode==='tsconfig'))unit.steps[3].body=lab.task;
+  if(lab&&(lab.language==='Python'||lab.language==='React'||lab.language==='Java'||lab.mode==='tsconfig'))unit.steps[3].body=lab.task;
   if(topic.tests){
     const [,observe,compare,practice,review]=unit.steps;
     observe.heading='Trace the Python example';

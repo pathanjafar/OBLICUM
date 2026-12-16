@@ -341,8 +341,9 @@ function typedFrameSrcdoc({js,jsx,hook='__typedPlayback',runId=1,componentName='
     };
     const __def=(k,v)=>{if(typeof globalThis[k]==="undefined")globalThis[k]=v;};
     if(globalThis.React){
-      for(const hk of ["useState","useEffect","useRef","createContext","useContext","memo","useMemo","useCallback","lazy","Suspense"]){
-        if(globalThis.React[hk])__def(hk,globalThis.React[hk]);
+      const __react=__shims.react||globalThis.React;
+      for(const hk of ["useState","useEffect","useRef","createContext","useContext","memo","useMemo","useCallback","lazy","Suspense","useReducer","useTransition","startTransition","useDeferredValue","useActionState","useOptimistic"]){
+        if(__react[hk])__def(hk,__react[hk]);
       }
       const __el=(t,p,...c)=>globalThis.React.createElement(t,p,...c);
       __def("Spinner",()=>__el("p",null,"Loading..."));
@@ -387,7 +388,7 @@ function typedFrameSrcdoc({js,jsx,hook='__typedPlayback',runId=1,componentName='
     const runCompiled=globalThis[execKey];
     delete globalThis[execKey];
     if(typeof runCompiled!=="function")throw syntaxError instanceof Error?syntaxError:Error(String(syntaxError||"Could not run compiled code."));
-    runCompiled(require,module,module.exports,globalThis.React,{log},globalThis[${JSON.stringify(safeHook)}]);
+    runCompiled(require,module,module.exports,__shims.react||globalThis.React,{log},globalThis[${JSON.stringify(safeHook)}]);
     ${mountReact}
     parent.postMessage({kind:"typed-done",id:${JSON.stringify(runId)}},"*");
     }catch(error){parent.postMessage({kind:"typed-error",id:${JSON.stringify(runId)},line:globalThis[${JSON.stringify(safeHook)}]?.line||1,error:String(error&&error.message!=null?error.message:error)},"*")}})();`;

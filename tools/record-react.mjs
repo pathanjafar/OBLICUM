@@ -22,7 +22,7 @@ export async function record(questions, traces, problems, { codeHash, packFrames
     const js = ts.transpileModule(q.code.replace(/^(import .*|"use client";)$/gm, '').replace(/export default /g, '') + '\n' + (q.react.extra || ''), { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None, jsx: ts.JsxEmit.React } }).outputText;
     await page.addScriptTag({ content: `
       window.logs=[];console.log=(...a)=>logs.push(a.map(String).join(' '));
-      const {useState,useEffect,useRef,useMemo,useCallback,memo,createContext,useContext}=React;
+      const {useState,useEffect,useRef,useMemo,useCallback,memo,createContext,useContext,useReducer,useDeferredValue}=React;
       ${js}
       window.show=()=>{ReactDOM.createRoot(document.querySelector('#root')).render(React.createElement(${q.react.app || 'App'}));};` });
     const frames = [];

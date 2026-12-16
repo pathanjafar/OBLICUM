@@ -365,6 +365,119 @@ predictQuestion('react','Accessibility in components',{
   react:{extra:'const Good=()=>{const [open,setOpen]=useState(true);return open&&<div role="dialog"><button aria-label="Close" onClick={()=>setOpen(false)}>✕</button><p>Create lead</p></div>};',app:'Good',
     steps:[[4,'show','This is the corrected version, with a real button. Tab reaches it, and a screen reader says "Close, button".'],[4,'click:Close','Enter or Space presses it, and the dialog closes. The span in the code can do none of this.']]}
 });
+predictQuestion('react','useReducer',{
+  code:`function reducer(state, action) {
+  if (action.type === "added") {
+    state.count = state.count + 1;
+    return state;
+  }
+  return state;
+}
+function App() {
+  const [state, dispatch] = useReducer(reducer, { count: 0 });
+  return <button onClick={() => dispatch({ type: "added" })}>
+    Calls: {state.count}
+  </button>;
+}`,
+  ask:'You click the button once. What does it say?',
+  answers:['Calls: 1','Calls: 0','Nothing, because React stops with an error'],correct:1,
+  why:['The number in the object did change, but React was not told about it. Return { count: state.count + 1 } to get this.',
+    'The reducer returned the same object. React sees no difference and leaves the page alone.',
+    'Changing the old object is allowed by JavaScript. It fails silently, which makes it hard to find.'],
+  react:{steps:[[9,'show','First render. The state is one object with count 0.'],[3,'click:Calls','The reducer writes 1 into the old object and returns that same object. React compares the two, finds no difference and keeps the page.'],[4,'','Return { count: state.count + 1 } instead. A new object tells React to draw again.']],ends:'Calls: 0'}
+});
+predictQuestion('react','Error boundaries and portals',{
+  code:`class Boundary extends React.Component {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed ? <p>No chart</p> : this.props.children;
+  }
+}
+function Chart({ broken }) {
+  if (broken) throw new Error("bad data");
+  return <p>12 calls</p>;
+}
+function App() {
+  const [broken, setBroken] = useState(false);
+  return <main>
+    <h1>Leads</h1>
+    <Boundary><Chart broken={broken} /></Boundary>
+    <button onClick={() => setBroken(true)}>Break</button>
+  </main>;
+}`,
+  ask:'You click Break and Chart throws an error. What is left on the page?',
+  answers:['The heading, “No chart” and the button','Only “No chart”','An empty page'],correct:0,
+  why:['Only the part inside the boundary is replaced. The heading and the button are outside it.',
+    'That happens when one boundary is around the whole app.',
+    'That happens when there is no boundary at all. React then removes everything.'],
+  react:{steps:[[16,'show','First render. Chart works, so the boundary shows its child.'],[9,'click:Break','Chart throws while rendering. React looks upward and finds Boundary, which switches to its fallback. The rest of the page stays.']],ends:'Leads No chart Break'}
+});
+predictQuestion('react','Concurrent rendering and transitions',{
+  code:`function App() {
+  const [text, setText] = useState("A");
+  const later = useDeferredValue(text);
+  console.log(text + " / " + later);
+  return <div>
+    <input value={text} onChange={e => setText(e.target.value)} />
+    <p>Results for {later}</p>
+  </div>;
+}`,
+  ask:'The first render logs "A / A". You change the text to "AB". What is logged next?',
+  answers:['AB / AB','A / A, then AB / AB','AB / A, then AB / AB'],correct:2,prints:['A / A','AB / A','AB / AB'],shows:'AB / A, then AB / AB',
+  why:['That is one render with both values. useDeferredValue splits it in two, so the input does not wait.',
+    'The typed text is never held back. Only the deferred copy is late.',
+    'React first renders with the new text and the old copy, so the input updates at once. Then it renders again with the new copy.'],
+  react:{steps:[[4,'show','First render. Both values are "A".'],[4,'type:0=AB','App runs twice. The first run has the new text and the old copy, so the input is ready quickly. The second run brings the copy up to date.'],[3,'','If you type again before the second run ends, React drops it and starts over with the newest text.']]}
+});
+predictQuestion('react','Server rendering and hydration',{
+  code:`const serverHtml = "<button>Save</button>";
+function Save() {
+  const [done, setDone] = useState(false);
+  return <button onClick={() => setDone(true)}>{done ? "Saved" : "Save"}</button>;
+}
+function App() {
+  const box = useRef(null);
+  const hydrate = () => ReactDOM.hydrateRoot(box.current, <Save />);
+  return <div>
+    <div ref={box} dangerouslySetInnerHTML={{ __html: serverHtml }} />
+    <button onClick={hydrate}>Load JavaScript</button>
+  </div>;
+}`,
+  ask:'The first button came from the server. You click it before you click Load JavaScript. What does it say?',
+  answers:['Saved','Save','Nothing, the button disappears'],correct:1,
+  why:['For that, React must have connected setDone to the button. This happens during hydration.',
+    'It is only HTML so far. Nobody is listening for the click.',
+    'The server’s HTML stays. Hydration keeps it as well.'],
+  react:{steps:[[10,'show','The server’s HTML is on the page. You can see the button, but it is only HTML.'],[1,'click:Save','Nothing happens. No click handler is connected yet.'],[8,'click:Load','hydrateRoot renders Save, finds the same button already there, keeps it and adds the click handler.'],[4,'click:Save','Now the click reaches React and the text changes.']],ends:'Saved Load JavaScript'}
+});
+predictQuestion('react','Actions and forms in React 19',{
+  code:`const [leads, setLeads] = useState(["Asha"]);
+const [shown, showEarly] = useOptimistic(leads, (now, name) => [...now, name]);
+
+async function add(form) {
+  const name = form.get("name");
+  showEarly(name);
+  const ok = await saveOnServer(name);
+  if (ok) startTransition(() => setLeads(now => [...now, name]));
+}
+
+<form action={add}> … </form>
+<ul>{shown.map(name => <li key={name}>{name}</li>)}</ul>`,
+  file:'LeadBoard.jsx',
+  ask:'You add Ravi, but the server refuses and ok is false. What does the list show in the end?',
+  answers:['Only Asha','Asha and Ravi','Nothing'],correct:0,
+  why:['The early value lasts only while the Action runs. After that the list shows leads again, and leads never changed.',
+    'Ravi is visible for a moment. He stays only if setLeads adds him to the real list.',
+    'leads still holds Asha. Nothing removed that entry.'],
+  scene:{title:'An early result, then the real one',nodes:['Form','List','Server'],frames:[
+    {n:11,say:'You press the button. React collects the fields and calls add.',m:['Form','Form','name: Ravi'],v:{leads:['Asha'],shown:['Asha']}},
+    {n:6,say:'showEarly puts Ravi on the page before the server has answered.',m:['Form','List','Ravi'],v:{shown:['Asha','Ravi']}},
+    {n:7,say:'The request is on its way. The Action is still running, so Ravi stays visible.',m:['Form','Server','save Ravi']},
+    {n:7,say:'The server refuses. ok is false.',m:['Server','Form','refused','bad'],v:{ok:'false'}},
+    {n:8,say:'The if is skipped, so the real list does not change. The Action ends here.',v:{leads:['Asha']}},
+    {n:12,say:'React drops the early value and shows leads again. You wrote no code to undo it.',m:['Form','List','leads'],v:{shown:['Asha']}}]}
+});
 
 predictQuestion('course-react','Give a component memory',{
   code:`"use client";

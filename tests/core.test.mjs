@@ -1363,7 +1363,7 @@ test('router.js ensureScripts deduplicates script tags in sequential order and r
   const LAZY_CURRICULUM_SCRIPTS = run('LAZY_CURRICULUM_SCRIPTS');
 
   assert.equal(Array.isArray(LAZY_CURRICULUM_SCRIPTS), true);
-  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 41);
+  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 44);
   assert.equal(LAZY_CURRICULUM_SCRIPTS[0], 'roadmap-content.js');
   assert.equal(LAZY_CURRICULUM_SCRIPTS[LAZY_CURRICULUM_SCRIPTS.length - 1], 'player.js');
 
@@ -1631,10 +1631,10 @@ test('eager-only boot on ?path=web renders without lazy scripts and lazy-loads o
   assert.ok(mainEl.innerHTML.includes('<h1>Learning path</h1>'));
   assert.equal(nav.querySelector('#path-link').getAttribute('aria-current'), 'page');
 
-  // Opening Search awaits ensureScripts(LAZY_CURRICULUM_SCRIPTS) and finds all 32 courses
+  // Opening Search awaits ensureScripts(LAZY_CURRICULUM_SCRIPTS) and finds all 33 courses
   await vm.runInContext('openFinder()', ctx);
   assert.deepEqual(appended, [...vm.runInContext('LAZY_CURRICULUM_SCRIPTS', ctx)]);
-  assert.equal(vm.runInContext('courses.length', ctx), 32);
+  assert.equal(vm.runInContext('courses.length', ctx), 33);
   findQuery.value = 'stacks';
   findQuery.oninput();
   assert.ok(findList.innerHTML.includes('Stacks'));
@@ -1644,7 +1644,7 @@ test('openFinder awaits ensureScripts and searches all 27 courses; worked exampl
   const env = createRouterTestEnv({ extraFiles: ['router.js', 'player.js', 'app.js'] });
   const { run, dom, finder, findQuery, findList, stubs } = env;
 
-  // openFinder populates all 27 courses and 237+ topics cleanly
+  // openFinder populates all 27 courses and 258+ topics cleanly
   await run('openFinder')();
   assert.equal(finder.open, true);
   findQuery.value = 'stacks';
@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v5 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v6 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v5');
-  assert.ok(shellStore, 'install must create orbit-shell-v5');
+  const shellStore = stores.get('orbit-shell-v6');
+  assert.ok(shellStore, 'install must create orbit-shell-v6');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v5 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v6 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v5'), true, 'orbit-shell-v5 must be kept');
+  assert.equal(stores.has('orbit-shell-v6'), true, 'orbit-shell-v6 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3338,7 +3338,7 @@ test('dashboardSummaryData reports web, online, roadmap and lead tracker categor
   assert.deepEqual(Object.keys(by), ['web', 'online', 'roadmap', 'milestones']);
   assert.equal(by.online.done, 3);
   assert.equal(by.roadmap.done, 1);
-  assert.equal(by.roadmap.total, 237);
+  assert.equal(by.roadmap.total, 258);
   assert.equal(by.milestones.done, 2);
   assert.equal(by.milestones.total, 7);
   const onlineTotal = run('courses.filter(c => c.online).reduce((s, c) => s + lessons[c.slug].length, 0)');
@@ -3870,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v5', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v6', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4049,6 +4049,6 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v5'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v6'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });

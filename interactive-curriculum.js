@@ -1,5 +1,5 @@
-// Extended interactive curriculum: 84 labs (reaching 309/309 interactive Practice coverage),
-// authentic per-lesson terminal outputs across all 32 courses / 309 lessons (0 generic fallbacks),
+// Extended interactive curriculum: 84 labs (reaching 330/330 interactive Practice coverage),
+// authentic per-lesson terminal outputs across all 33 courses / 330 lessons (0 generic fallbacks),
 // and per-topic conceptual/execution flow diagrams.
 
 function icEscapeHtml(value) {
@@ -1141,6 +1141,8 @@ function extraCourseLab(courseSlug, title) {
 
 // Explicit expected terminal / preview / compiler output by lesson title (and optional slug::title override)
 const LESSON_EXPECTED_OUTPUTS = {
+  // Java examples show what the real program printed.
+  ...Object.fromEntries(Object.entries(javaRuns.examples).map(([title, run]) => [title, run.out])),
   // Catalog & Modern Web Development
   'modern-web-development::Give a form field a name': 'Rendered <form role="search"> · clicking <label for="course"> focuses <input id="course">',
   'modern-web-development::Let a course grid wrap': 'Grid width 300px: 2 cols (145px each) + 1 wrap · width 440px: 3 cols side-by-side',
@@ -1308,7 +1310,7 @@ const LESSON_EXPECTED_OUTPUTS = {
   'Declaration files': 'Ambient declare global & declare module "legacy-sms" provide types without emitting JS',
   'Runtime validation with zod': 'LeadSchema.safeParse(req.body) -> { success: true, data: Lead } or { success: false, error }',
 
-  // Roadmap React (21)
+  // Roadmap React (26)
   'Components and JSX': 'Rendered <div class="card"><h3>Asha</h3></div>',
   'Props': '<LeadCard name="Asha" score={80} /> receives typed props object safely',
   'State with useState': 'Button renders 0 -> click -> queues updater -> re-renders with 1',
@@ -1330,6 +1332,11 @@ const LESSON_EXPECTED_OUTPUTS = {
   'Testing components': 'screen.getByText / userEvent assertions verify DOM output and click behavior',
   'Next.js: App Router and server components': 'Server Page queries db directly; interactive <LeadFilter /> client island streams cleanly',
   'Accessibility in components': 'Modal moves focus inside ref on open and handles Escape key cleanly',
+  'useReducer': 'dispatch({ type: "added" }) adds Lead 1 and moves nextId from 1 to 2 in one step',
+  'Error boundaries and portals': 'Chart throws, the boundary shows "The chart could not load." and the rest of the page stays',
+  'Concurrent rendering and transitions': 'Typing 12 updates the input first, then the list: 13 leads match "12"',
+  'Server rendering and hydration': 'Save lead does nothing, then hydrateRoot runs, then Save lead changes to Saved',
+  'Actions and forms in React 19': 'Mia (saving) appears at once and becomes Mia when the server answers',
 
   // Roadmap Node (22)
   'What Node.js is': 'Node version v22.x · Arguments [node, hello.js]',

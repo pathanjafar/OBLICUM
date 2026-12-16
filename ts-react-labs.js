@@ -509,6 +509,81 @@ const reactExercises = {
     ],
     hint: 'Use a real <label htmlFor="course-input"> and matching input id plus <p id="course-help">.'
   },
+  'useReducer': {
+    language: 'React',
+    title: 'useReducer',
+    task: 'Finish the reducer. "added" must raise open by 1. "closed" must lower open by 1 and raise done by 1. Return a new object each time.',
+    starter: 'import { useReducer } from "react";\n\ntype State = { open: number; done: number };\ntype Action = { type: "added" } | { type: "closed" };\n\nfunction reducer(state: State, action: Action): State {\n  return state;\n}\n\nexport default function Tickets() {\n  const [state, dispatch] = useReducer(reducer, { open: 0, done: 0 });\n  return <div>\n    <p>Open: {state.open}, done: {state.done}</p>\n    <button id="add" onClick={() => dispatch({ type: "added" })}>Add</button>\n    <button id="close" onClick={() => dispatch({ type: "closed" })}>Close one</button>\n  </div>;\n}',
+    solution: 'import { useReducer } from "react";\n\ntype State = { open: number; done: number };\ntype Action = { type: "added" } | { type: "closed" };\n\nfunction reducer(state: State, action: Action): State {\n  if (action.type === "added") return { ...state, open: state.open + 1 };\n  return { open: state.open - 1, done: state.done + 1 };\n}\n\nexport default function Tickets() {\n  const [state, dispatch] = useReducer(reducer, { open: 0, done: 0 });\n  return <div>\n    <p>Open: {state.open}, done: {state.done}</p>\n    <button id="add" onClick={() => dispatch({ type: "added" })}>Add</button>\n    <button id="close" onClick={() => dispatch({ type: "closed" })}>Close one</button>\n  </div>;\n}',
+    assertions: [
+      { expectText: { selector: 'p', includes: 'Open: 0, done: 0' } },
+      { action: 'click', selector: '#add' },
+      { action: 'click', selector: '#add' },
+      { expectText: { selector: 'p', includes: 'Open: 2, done: 0' } },
+      { action: 'click', selector: '#close' },
+      { expectText: { selector: 'p', includes: 'Open: 1, done: 1' } }
+    ],
+    hint: 'Check action.type with an if. Copy the fields that do not change with ...state.'
+  },
+  'Error boundaries and portals': {
+    language: 'React',
+    title: 'Error boundaries and portals',
+    task: 'Open the report and the whole page disappears. Finish the boundary so that only the report is replaced by "Report failed".',
+    starter: 'import { Component, useState } from "react";\n\nclass Boundary extends Component<{ children?: React.ReactNode }, { failed: boolean }> {\n  state = { failed: false };\n  render() {\n    return this.props.children;\n  }\n}\n\nfunction Report(): JSX.Element {\n  throw new Error("No data");\n}\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return <main>\n    <h1>Leads</h1>\n    <button onClick={() => setOpen(true)}>Open report</button>\n    <Boundary>{open && <Report />}</Boundary>\n  </main>;\n}',
+    solution: 'import { Component, useState } from "react";\n\nclass Boundary extends Component<{ children?: React.ReactNode }, { failed: boolean }> {\n  state = { failed: false };\n  static getDerivedStateFromError() {\n    return { failed: true };\n  }\n  render() {\n    if (this.state.failed) return <p role="alert">Report failed</p>;\n    return this.props.children;\n  }\n}\n\nfunction Report(): JSX.Element {\n  throw new Error("No data");\n}\n\nexport default function Page() {\n  const [open, setOpen] = useState(false);\n  return <main>\n    <h1>Leads</h1>\n    <button onClick={() => setOpen(true)}>Open report</button>\n    <Boundary>{open && <Report />}</Boundary>\n  </main>;\n}',
+    assertions: [
+      { expectText: { selector: 'h1', includes: 'Leads' } },
+      { action: 'click', selector: 'button' },
+      { expectText: { selector: '[role="alert"]', includes: 'Report failed' } },
+      { expectText: { selector: 'h1', includes: 'Leads' } }
+    ],
+    hint: 'Add static getDerivedStateFromError() and return { failed: true }. In render, show <p role="alert">Report failed</p> when failed is true.'
+  },
+  'Concurrent rendering and transitions': {
+    language: 'React',
+    title: 'Concurrent rendering and transitions',
+    task: 'The list uses the typed text directly, so the input has to wait for it. Give the list a deferred value. The last line reports whether the input was shown first.',
+    starter: 'import { useEffect, useState } from "react";\n\nconst names = ["Asha", "Mia", "Omar", "Amina"];\n\nexport default function Search() {\n  const [text, setText] = useState("");\n  const listText = text;\n\n  // Runs when the page showed new text while the list was still on the old text.\n  const [inputFirst, setInputFirst] = useState(false);\n  useEffect(() => {\n    if (text !== listText) setInputFirst(true);\n  }, [text, listText]);\n\n  return <div>\n    <input aria-label="Search" value={text} onChange={e => setText(e.target.value)} />\n    <ul>{names.filter(n => n.toLowerCase().includes(listText)).map(n => <li key={n}>{n}</li>)}</ul>\n    <p>{inputFirst ? "The input was shown first" : "Both were shown together"}</p>\n  </div>;\n}',
+    solution: 'import { useDeferredValue, useEffect, useState } from "react";\n\nconst names = ["Asha", "Mia", "Omar", "Amina"];\n\nexport default function Search() {\n  const [text, setText] = useState("");\n  const listText = useDeferredValue(text);\n\n  // Runs when the page showed new text while the list was still on the old text.\n  const [inputFirst, setInputFirst] = useState(false);\n  useEffect(() => {\n    if (text !== listText) setInputFirst(true);\n  }, [text, listText]);\n\n  return <div>\n    <input aria-label="Search" value={text} onChange={e => setText(e.target.value)} />\n    <ul>{names.filter(n => n.toLowerCase().includes(listText)).map(n => <li key={n}>{n}</li>)}</ul>\n    <p>{inputFirst ? "The input was shown first" : "Both were shown together"}</p>\n  </div>;\n}',
+    assertions: [
+      { expectCount: { selector: 'li', count: 4 } },
+      { action: 'type', selector: 'input', value: 'mi' },
+      { expectCount: { selector: 'li', count: 2 } },
+      { expectText: { selector: 'p', includes: 'The input was shown first' } }
+    ],
+    hint: 'Import useDeferredValue and wrap the text with it: const listText = useDeferredValue(text).'
+  },
+  'Server rendering and hydration': {
+    language: 'React',
+    title: 'Server rendering and hydration',
+    task: 'The page already contains the server\'s button. createRoot throws that button away and makes a new one. Keep the existing button and connect it with hydrateRoot.',
+    starter: 'import { useRef, useState } from "react";\nimport { createRoot } from "react-dom/client";\n\nfunction Enroll() {\n  const [done, setDone] = useState(false);\n  return <button id="enroll" onClick={() => setDone(true)}>{done ? "Enrolled" : "Enroll"}</button>;\n}\n\nconst serverHtml = \'<button id="enroll">Enroll</button>\';\n\nexport default function Page() {\n  const box = useRef<HTMLDivElement>(null);\n  const first = useRef<HTMLElement>(null);\n  const [answer, setAnswer] = useState("not checked");\n\n  function start() {\n    first.current = document.querySelector("#enroll");\n    createRoot(box.current).render(<Enroll />);\n  }\n  function compare() {\n    setAnswer(document.querySelector("#enroll") === first.current ? "the server\'s button" : "a new button");\n  }\n\n  return <div>\n    <div ref={box} dangerouslySetInnerHTML={{ __html: serverHtml }} />\n    <button id="start" onClick={start}>Start React</button>\n    <button id="compare" onClick={compare}>Compare</button>\n    <p>On the page: {answer}</p>\n  </div>;\n}',
+    solution: 'import { useRef, useState } from "react";\nimport { hydrateRoot } from "react-dom/client";\n\nfunction Enroll() {\n  const [done, setDone] = useState(false);\n  return <button id="enroll" onClick={() => setDone(true)}>{done ? "Enrolled" : "Enroll"}</button>;\n}\n\nconst serverHtml = \'<button id="enroll">Enroll</button>\';\n\nexport default function Page() {\n  const box = useRef<HTMLDivElement>(null);\n  const first = useRef<HTMLElement>(null);\n  const [answer, setAnswer] = useState("not checked");\n\n  function start() {\n    first.current = document.querySelector("#enroll");\n    hydrateRoot(box.current, <Enroll />);\n  }\n  function compare() {\n    setAnswer(document.querySelector("#enroll") === first.current ? "the server\'s button" : "a new button");\n  }\n\n  return <div>\n    <div ref={box} dangerouslySetInnerHTML={{ __html: serverHtml }} />\n    <button id="start" onClick={start}>Start React</button>\n    <button id="compare" onClick={compare}>Compare</button>\n    <p>On the page: {answer}</p>\n  </div>;\n}',
+    assertions: [
+      { expectText: { selector: '#enroll', includes: 'Enroll' } },
+      { action: 'click', selector: '#start' },
+      { action: 'click', selector: '#compare' },
+      { expectText: { selector: 'p', includes: 'the server\'s button' } },
+      { action: 'click', selector: '#enroll' },
+      { expectText: { selector: '#enroll', includes: 'Enrolled' } }
+    ],
+    hint: 'hydrateRoot takes the box and the component together: hydrateRoot(box.current, <Enroll />). There is no render call.'
+  },
+  'Actions and forms in React 19': {
+    language: 'React',
+    title: 'Actions and forms in React 19',
+    task: 'The form has an empty Action. Connect it to save with useActionState. An empty name must show "Enter a name". Any other name must show "Saved" and the name.',
+    starter: 'import { useActionState } from "react";\n\nasync function save(_last: string, form: FormData) {\n  const name = String(form.get("name") ?? "").trim();\n  return name;\n}\n\nexport default function NewLead() {\n  const message = "";\n  return <form action={() => {}}>\n    <input name="name" aria-label="Name" />\n    <button>Save</button>\n    <p role="status">{message}</p>\n  </form>;\n}',
+    solution: 'import { useActionState } from "react";\n\nasync function save(_last: string, form: FormData) {\n  const name = String(form.get("name") ?? "").trim();\n  if (!name) return "Enter a name";\n  return "Saved " + name;\n}\n\nexport default function NewLead() {\n  const [message, saveLead] = useActionState(save, "");\n  return <form action={saveLead}>\n    <input name="name" aria-label="Name" />\n    <button>Save</button>\n    <p role="status">{message}</p>\n  </form>;\n}',
+    assertions: [
+      { action: 'click', selector: 'button' },
+      { expectText: { selector: 'p', includes: 'Enter a name' } },
+      { action: 'type', selector: 'input', value: 'Mia' },
+      { action: 'click', selector: 'button' },
+      { expectText: { selector: 'p', includes: 'Saved Mia' } }
+    ],
+    hint: 'const [message, saveLead] = useActionState(save, ""), then <form action={saveLead}>. The text that save returns becomes message.'
+  },
   'Give a component memory': {
     language: 'React',
     title: 'Give a component memory',

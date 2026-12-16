@@ -20,6 +20,7 @@ function renderOnline(){
 function sourceFile(c,unit){
   const slug=String(c?.slug||'');
   const lang=String(unit?.lab?.language||unit?.parts?.find?.(p=>p.kind==='code')?.lang||'').toLowerCase();
+  if(slug==='roadmap-java'||lang==='java')return 'Main.java';
   if(slug.includes('python')||lang==='python'||lang==='py')return 'example.py';
   if(slug.includes('postgresql')||slug==='roadmap-databases'||lang==='sql')return 'workshop.sql';
   if(slug.includes('angular')||slug.includes('typescript')||lang==='ts'||lang==='typescript')return 'example.ts';
@@ -33,7 +34,7 @@ function sourceFile(c,unit){
 function sourceMarkup(code,line){
   const lines=code.split('\n');
   return `<ol class="source-lines" aria-label="Example source code">${lines.map((row,n)=>{
-    const colored=row.split(/(\/\/.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:const|let|function|async|await|return|if|else|throw|import|from|class|SELECT|FROM|WHERE)\b)/g);
+    const colored=row.split(/(\/\/.*$|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|\b(?:const|let|function|async|await|return|if|else|throw|import|from|class|public|private|static|void|new|SELECT|FROM|WHERE)\b)/g);
     return `<li ${n+1===line?'class="focused-line"':''}><code>${colored.map((s,i)=>i%2?`<b class="${s.startsWith('//')?'comment':/^["']/.test(s)?'literal':'keyword'}">${escapeHtml(s)}</b>`:escapeHtml(s)).join('')||' '}</code></li>`;
   }).join('')}</ol>`;
 }
@@ -374,7 +375,7 @@ function renderLesson(c,index,options={}) {
           if(signal?.aborted)return;
           if(outEl)outEl.textContent=reply.error?reply.error+'\n\nExpected output:\n'+output:reply.text;
         }else if(kind==='ts'||kind==='tsx'){
-          const compiled=typeof compileTypedSource==='function'?await compileTypedSource(displayCode,kind==='tsx',signal):{error:'TypeScript worker unavailable.'};
+          const compiled=typeof compileTypedSource==='function'?await compileTypedSource(displayCode,kind==='tsx',undefined,{signal}):{error:'TypeScript worker unavailable.'};
           if(signal?.aborted)return;
           if(outEl){
             outEl.textContent=compiled.error?`TS diagnostic line ${compiled.line||1}: ${compiled.error}`:`✓ TypeScript (${kind.toUpperCase()}) compiled with 0 errors.\n\nExpected runtime output:\n${output}`;

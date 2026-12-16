@@ -169,7 +169,8 @@ function deriveThreeTierHints(lab) {
 
 function progressiveHintMarkup(lab) {
   if (!lab) return '';
-  const hints = deriveThreeTierHints(lab);
+  // A Java exercise has gaps instead of an editor, so an outline of the solution says nothing.
+  const hints = lab.language === 'Java' ? [lab.hint] : deriveThreeTierHints(lab);
   return `<section class="hint-steps" data-hint-count="${hints.length}">
     <div class="hint-head"><h3>Stuck?</h3><button type="button" class="secondary" data-hint-next>Show hint (1/${hints.length})</button></div>
     <ol class="hint-list" aria-live="polite">${hints.map((h, i) => `<li hidden data-hint="${i}">${h.includes('\n') ? `<pre>${diffEscape(h)}</pre>` : diffEscape(h)}</li>`).join('')}</ol>

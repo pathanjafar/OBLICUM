@@ -108,7 +108,12 @@ Subscribe to the whole store to avoid updates from unrelated fields.
 The fallback waits until the lazy component has already loaded before appearing.
 Checking internal state names proves a user can submit the form.
 A server component can attach a browser click handler directly.
-An icon's visual appearance automatically supplies an accessible button name.`,
+An icon's visual appearance automatically supplies an accessible button name.
+A reducer should change the old state object and return it.
+An error boundary also catches errors thrown in click handlers.
+A transition makes a slow component run faster.
+A server-rendered button reacts to clicks before the JavaScript has loaded.
+useFormStatus works in the same component that renders the form.`,
   node: `The server pauses all other connections until each asynchronous file read returns.
 Store a repeated npm task only in the package description.
 Node always interprets every .js file as an ES module.
@@ -153,6 +158,22 @@ Threads always run pure Python CPU-bound loops in parallel on a conventional GIL
 A request type annotation is only a documentation string in a FastAPI request model.
 Committing after each related update guarantees the whole operation is atomic.
 Putting dependencies in a module docstring declares the project's build backend.`,
+  java: `Java prints the first lines of a program and stops where it finds a spelling mistake.
+Storing 7 / 2 in a double gives 3.5.
+== tells you whether two strings hold the same text.
+Java checks every condition in an else if chain and uses the last one that is true.
+A for loop with i <= 3 that starts at 0 runs three times.
+The last value of an array is at the position array.length.
+A method can change the number in the caller's variable through its parameter.
+A static field gives every object its own value.
+A private list is safe even if a getter returns it.
+A List removes duplicates by itself.
+After an exception, Java continues with the next line of the try block.
+The type of the variable decides which overridden method runs.
+You can create an object directly from an interface with new.
+Two records with the same values are the same object.
+Optional.of(null) gives an empty Optional.
+filter and map run at once, even without a last step.`,
   databases: `A foreign key uniquely identifies each row in the referencing table.
 Without ORDER BY, every page is guaranteed to use insertion order.
 A targeted UPDATE automatically affects only the first matching row.

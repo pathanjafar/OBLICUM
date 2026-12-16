@@ -64,6 +64,7 @@ function topicLab(track,title){
   if(track==='node'&&typeof nodeExercises!=='undefined'&&nodeExercises[title]){
     return nodeExercises[title];
   }
+  if(track==='java')return javaLab(title);
   if(typeof extraTopicLab==='function'){
     const extra=extraTopicLab(track,title);
     if(extra)return extra;
@@ -91,6 +92,7 @@ function courseLab(courseSlug,title){
 
 function labMarkup(lab){
   if(lab.language==='Python')return pythonLabMarkup(lab);
+  if(lab.language==='Java')return javaLabMarkup(lab);
   if(lab.language==='TypeScript'&&typeof tsLabMarkup==='function')return tsLabMarkup(lab);
   if(lab.language==='React'&&typeof reactLabMarkup==='function')return reactLabMarkup(lab);
   if(lab.language==='Node.js'&&typeof nodeLabMarkup==='function')return nodeLabMarkup(lab);
@@ -207,6 +209,7 @@ function labValue(value){
 function bindTopicLab(lab,key,options={}){
   const signal=options?.signal??(typeof currentRouteSignal==='function'?currentRouteSignal():undefined);
   if(lab.language==='Python')return bindPythonLab(lab,key,{signal});
+  if(lab.language==='Java')return bindJavaLab(lab,key,{signal});
   if(lab.language==='TypeScript'&&typeof bindTsLab==='function')return bindTsLab(lab,key,{signal});
   if(lab.language==='React'&&typeof bindReactLab==='function')return bindReactLab(lab,key,{signal});
   if(lab.language==='Node.js'&&typeof bindNodeLab==='function')return bindNodeLab(lab,key,{signal});

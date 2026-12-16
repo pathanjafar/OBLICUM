@@ -174,6 +174,26 @@ try {
     await page.click('#next-lesson');
     await page.waitForFunction(() => new URLSearchParams(location.search).get('lesson') === '2', null, { timeout: 5000 });
     if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.online-react')) !== '[0]') failures.push('Completing a lesson did not record progress');
+    // The React 19 lesson runs on stand-ins for React 18, so its example must compile and its worked solution must pass.
+    await page.goto(base + '?course=roadmap-react&lesson=26&step=0', { waitUntil: 'networkidle' });
+    await page.click('[data-step-run]');
+    if (!await page.waitForFunction(() => /compiled with 0 errors/.test(document.querySelector('.terminal-out')?.textContent), null, { timeout: 20000 }).catch(() => null)) failures.push('Run does not compile the React 19 example: ' + await page.textContent('.terminal-out'));
+    await page.goto(base + '?course=roadmap-react&lesson=26&step=4', { waitUntil: 'networkidle' });
+    await page.evaluate(() => {
+      const code = document.querySelector('#lab-code');
+      code.value = reactExercises['Actions and forms in React 19'].solution;
+      code.dispatchEvent(new Event('input', { bubbles: true }));
+      document.querySelector('#lab-test').click();
+    });
+    if (!await page.waitForFunction(() => /All assertions passed/.test(document.querySelector('#lab-log')?.textContent), null, { timeout: 20000 }).catch(() => null)) failures.push('The React 19 lab solution fails: ' + await page.textContent('#lab-log'));
+    // Java exercises show recorded runs: the starting choices fail and the right ones pass.
+    await page.goto(base + '?course=roadmap-java&lesson=2&step=4', { waitUntil: 'networkidle' });
+    const javaRun = () => page.evaluate(() => { document.querySelector('#lab-run').click(); return document.querySelector('#lab-log').textContent; });
+    if (!/^7\n\nNot yet/.test(await javaRun())) failures.push('The Java exercise does not show its first run');
+    await page.selectOption('[data-java-gap="0"]', '1');
+    await page.selectOption('[data-java-gap="1"]', '2');
+    await page.reload({ waitUntil: 'networkidle' });
+    if (!/^7\.5\n\nCorrect/.test(await javaRun())) failures.push('The Java exercise loses its choices or rejects the solution');
     await page.setViewportSize({ width: 375, height: 812 });
     await page.goto(base + '?view=portfolio', { waitUntil: 'networkidle' });
     if (await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth) > 2) failures.push('Empty portfolio overflows on a phone');

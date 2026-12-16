@@ -60,6 +60,7 @@ interface Element {
 }
 interface Document {
   title: string;
+  body: HTMLElement;
   querySelector(selector: string): HTMLElement | null;
   getElementById(id: string): HTMLElement | null;
 }
@@ -136,6 +137,27 @@ declare namespace React {
   function useCallback<T extends (...args: any[]) => any>(callback: T, deps: readonly any[]): T;
   function lazy<T extends ComponentType<any>>(factory: () => Promise<{ default: T }>): T;
   const Suspense: ComponentType<{ fallback?: ReactNode; children?: ReactNode }>;
+  class Component<P = {}, S = {}> {
+    constructor(props: P);
+    readonly props: P;
+    state: S;
+    setState(next: Partial<S> | ((prevState: S, props: P) => Partial<S> | null)): void;
+    render(): ReactNode;
+  }
+  function useReducer<S, A>(reducer: (state: S, action: A) => S, initialState: S): [S, Dispatch<A>];
+  function useReducer<S, A, I>(reducer: (state: S, action: A) => S, initialArg: I, init: (arg: I) => S): [S, Dispatch<A>];
+  function startTransition(callback: () => void): void;
+  function useTransition(): [boolean, (callback: () => void) => void];
+  function useDeferredValue<T>(value: T): T;
+  function useActionState<S>(action: (lastState: S, formData: FormData) => S | Promise<S>, initialState: S): [S, (formData: FormData) => void, boolean];
+  function useOptimistic<S, V = S>(value: S, update?: (current: S, optimisticValue: V) => S): [S, (optimisticValue: V) => void];
+  function use<T>(source: Promise<T> | Context<T>): T;
+}
+
+interface FormData {
+  get(name: string): string | null;
+  getAll(name: string): string[];
+  has(name: string): boolean;
 }
 
 declare namespace JSX {
@@ -152,7 +174,9 @@ declare namespace JSX {
       disabled?: boolean;
       checked?: boolean;
     };
-    form: React.HTMLAttributes<HTMLFormElement>;
+    form: React.HTMLAttributes<HTMLFormElement> & {
+      action?: string | ((formData: FormData) => void | Promise<void>);
+    };
     button: React.HTMLAttributes<HTMLButtonElement> & {
       type?: 'button' | 'submit' | 'reset';
       disabled?: boolean;
@@ -186,7 +210,20 @@ declare module "react" {
   export const useCallback: typeof React.useCallback;
   export const lazy: typeof React.lazy;
   export const Suspense: typeof React.Suspense;
+  export import Component = React.Component;
+  export const useReducer: typeof React.useReducer;
+  export const startTransition: typeof React.startTransition;
+  export const useTransition: typeof React.useTransition;
+  export const useDeferredValue: typeof React.useDeferredValue;
+  export const useActionState: typeof React.useActionState;
+  export const useOptimistic: typeof React.useOptimistic;
+  export const use: typeof React.use;
   export default React;
+}
+
+declare module "react-dom" {
+  export function createPortal(children: React.ReactNode, container: any): JSX.Element;
+  export function useFormStatus(): { pending: boolean; data: FormData | null };
 }
 
 declare module "react-dom/client" {
@@ -195,6 +232,7 @@ declare module "react-dom/client" {
     unmount(): void;
   }
   export function createRoot(container: any): Root;
+  export function hydrateRoot(container: any, initialChildren: React.ReactNode): Root;
 }
 
 declare module "react-router-dom" {
@@ -462,7 +500,7 @@ function buildAmbientPreamble(source, options = {}) {
     );
   }
 
-  const reactHooks = ['useState', 'useEffect', 'useRef', 'createContext', 'useContext', 'memo', 'useMemo', 'useCallback', 'lazy', 'Suspense'];
+  const reactHooks = ['useState', 'useEffect', 'useRef', 'createContext', 'useContext', 'memo', 'useMemo', 'useCallback', 'lazy', 'Suspense', 'useReducer', 'useTransition', 'startTransition', 'useDeferredValue', 'useActionState', 'useOptimistic'];
   for (const hook of reactHooks) {
     if (hasIdentifier(src, hook) && !isValueDeclared(src, hook)) {
       parts.push(`declare const ${hook}: typeof React.${hook};`);
@@ -995,9 +1033,134 @@ function createRuntimeModuleShims(React, ReactDOM, helpers) {
     }
   };
 
+  // The vendored runtime is React 18. These stand-ins give lessons the React 19 form features.
+  function withReact19(base) {
+    if (typeof base.useState !== 'function') return { react: base, useFormStatus: function () { return { pending: false, data: null }; } };
+    const idle = { pending: false, data: null };
+    const FormStatus = base.createContext(idle);
+    const isPromise = function (value) { return Boolean(value) && typeof value.then === 'function'; };
+    let running = 0;
+    let undo = [];
+
+    // Runs an Action. Optimistic values last until the last running Action has settled.
+    function runAction(action, done, failed) {
+      running++;
+      const settle = function (next) {
+        running--;
+        base.startTransition(function () {
+          next();
+          if (running === 0) undo.splice(0).forEach(function (clear) { clear(); });
+        });
+      };
+      const onError = function (error) { settle(function () { failed(error); }); };
+      let result;
+      try { result = action(); } catch (error) { onError(error); return undefined; }
+      if (isPromise(result)) return result.then(function (value) { settle(function () { done(value); }); }, onError);
+      settle(function () { done(result); });
+      return undefined;
+    }
+
+    function useActionState(action, initialState) {
+      const view = base.useState({ value: initialState });
+      const waiting = base.useState(0);
+      const latest = base.useRef({ value: initialState, queue: null });
+      latest.current.action = action;
+      if (view[0].failed) throw view[0].error;
+      const dispatch = base.useCallback(function (payload) {
+        const box = latest.current;
+        waiting[1](function (n) { return n + 1; });
+        const start = function () {
+          return runAction(function () { return box.action(box.value, payload); }, function (value) {
+            box.value = value;
+            view[1]({ value: value });
+            waiting[1](function (n) { return n - 1; });
+          }, function (error) { view[1]({ failed: true, error: error }); });
+        };
+        // Calls run one after another, each with the result of the one before.
+        const turn = box.queue ? box.queue.then(start) : start();
+        const queue = isPromise(turn) ? turn.then(function () { if (box.queue === queue) box.queue = null; }) : null;
+        box.queue = queue;
+        return queue || undefined;
+      }, []);
+      return [view[0].value, dispatch, waiting[0] > 0];
+    }
+
+    function useOptimistic(value, update) {
+      const early = base.useState([]);
+      const add = base.useCallback(function (next) {
+        if (!running) return;
+        undo.push(function () { early[1]([]); });
+        early[1](function (list) { return list.concat([next]); });
+      }, []);
+      const shown = early[0].reduce(function (now, next) {
+        return update ? update(now, next) : typeof next === 'function' ? next(now) : next;
+      }, value);
+      return [shown, add];
+    }
+
+    function use(source) {
+      if (!isPromise(source)) return base.useContext(source);
+      if (!source.status) {
+        source.status = 'pending';
+        source.then(function (value) { source.status = 'fulfilled'; source.value = value; },
+          function (error) { source.status = 'rejected'; source.reason = error; });
+      }
+      if (source.status === 'fulfilled') return source.value;
+      throw source.status === 'rejected' ? source.reason : source;
+    }
+
+    const ActionForm = base.forwardRef && base.forwardRef(function ActionForm(props, ref) {
+      const status = base.useState(idle);
+      if (status[0].failed) throw status[0].error;
+      const rest = Object.assign({}, props, {
+        ref: ref,
+        action: undefined,
+        onSubmit: function (event) {
+          if (props.onSubmit) props.onSubmit(event);
+          if (event.defaultPrevented) return;
+          event.preventDefault();
+          const form = event.currentTarget;
+          const data = new FormData(form);
+          status[1]({ pending: true, data: data });
+          runAction(function () { return props.action(data); },
+            function () { status[1](idle); form.reset(); },
+            function (error) { status[1]({ failed: true, error: error }); });
+        }
+      });
+      return base.createElement(FormStatus.Provider, { value: status[0] }, base.createElement('form', rest));
+    });
+
+    return {
+      react: Object.assign({}, base, {
+        use: use,
+        useActionState: useActionState,
+        useOptimistic: useOptimistic,
+        createElement: function (type, props) {
+          const args = Array.prototype.slice.call(arguments);
+          if (type === 'form' && props && typeof props.action === 'function' && ActionForm) args[0] = ActionForm;
+          return base.createElement.apply(base, args);
+        }
+      }),
+      useFormStatus: function () { return base.useContext(FormStatus); }
+    };
+  }
+  const react19 = withReact19(R);
+
   return {
-    react: R,
+    react: react19.react,
+    'react-dom': {
+      createPortal: function (children, container) {
+        return ReactDOM && ReactDOM.createPortal ? ReactDOM.createPortal(children, container) : null;
+      },
+      useFormStatus: react19.useFormStatus
+    },
     'react-dom/client': {
+      hydrateRoot: function (el, children) {
+        if (ReactDOM && typeof ReactDOM.hydrateRoot === 'function') {
+          return ReactDOM.hydrateRoot(el, children);
+        }
+        return { render: function () {}, unmount: function () {} };
+      },
       createRoot: function (el) {
         if (ReactDOM && typeof ReactDOM.createRoot === 'function') {
           return ReactDOM.createRoot(el);

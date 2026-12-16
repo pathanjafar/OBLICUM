@@ -1,5 +1,7 @@
 const LAZY_CURRICULUM_SCRIPTS = [
   'roadmap-content.js',
+  'java-course.js',
+  'java-runs.js',
   'python-dsa.js',
   'dsa-traces.js',
   'dsa-experiments.js',
@@ -17,6 +19,7 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'predict-web.js',
   'predict-web-courses.js',
   'predict-node.js',
+  'predict-java.js',
   'predict-systems.js',
   'lesson-traces.js',
   'code-player.js',
@@ -46,6 +49,8 @@ const predictReady = track => typeof predictQuestions !== 'undefined' && predict
 
 const SCRIPT_LOADED_PROBES = {
   'roadmap-content.js': () => typeof roadmapContent !== 'undefined',
+  'java-course.js': () => typeof javaExercises !== 'undefined',
+  'java-runs.js': () => typeof javaRuns !== 'undefined',
   'python-dsa.js': () => typeof pythonDsaLessons !== 'undefined',
   'dsa-traces.js': () => typeof tracePanel === 'function',
   'dsa-experiments.js': () => typeof dsaTraces !== 'undefined',
@@ -63,6 +68,7 @@ const SCRIPT_LOADED_PROBES = {
   'predict-web-courses.js': () => predictReady('course-online-html'),
   'predict-web.js': () => predictReady('html'),
   'predict-node.js': () => predictReady('node'),
+  'predict-java.js': () => predictReady('java'),
   'predict-systems.js': () => predictReady('foundations'),
   'lesson-traces.js': () => typeof lessonTraces !== 'undefined',
   'code-player.js': () => typeof bindScene === 'function',

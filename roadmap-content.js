@@ -2724,6 +2724,169 @@ const roadmapContent = [
         ],
         "exercise": "How should an icon-only control communicate its purpose?",
         "answer": "Use a native control with an accessible name, plus keyboard operation and visible focus."
+      },
+      {
+        "title": "useReducer",
+        "level": 2,
+        "parts": [
+          {
+            "kind": "what",
+            "text": "`useReducer` keeps related state in one place and moves the update rules into one function, the **reducer**. A component **dispatches** an action that says what happened, and the reducer returns the next state."
+          },
+          {
+            "kind": "why",
+            "text": "When one click must change several values together, separate `useState` setters are easy to get out of step. A reducer handles them in one place, and you can test it as a plain function without React."
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { useReducer } from \"react\";\n\ntype Call = { id: number; name: string };\ntype State = { calls: Call[]; nextId: number };\ntype Action =\n  | { type: \"added\"; name: string }\n  | { type: \"done\"; id: number };\n\nfunction reducer(state: State, action: Action): State {\n  switch (action.type) {\n    case \"added\":\n      return {\n        calls: [...state.calls, { id: state.nextId, name: action.name }],\n        nextId: state.nextId + 1,        // both values change together\n      };\n    case \"done\":\n      return { ...state, calls: state.calls.filter(c => c.id !== action.id) };\n  }\n}\n\nexport default function CallQueue() {\n  const [state, dispatch] = useReducer(reducer, { calls: [], nextId: 1 });\n  return (\n    <section>\n      <button onClick={() => dispatch({ type: \"added\", name: \"Lead \" + state.nextId })}>Add a call</button>\n      <ul>\n        {state.calls.map(c => (\n          <li key={c.id}>\n            {c.name} <button onClick={() => dispatch({ type: \"done\", id: c.id })}>Done</button>\n          </li>\n        ))}\n      </ul>\n    </section>\n  );\n}"
+          },
+          {
+            "kind": "how",
+            "text": "- Name actions after what happened (`\"added\"`), not after the setter (`\"setCalls\"`).\n- Keep the reducer **pure**: no requests, timers or random values inside. React may call it more than once.\n- `dispatch` stays the same function between renders, so it is safe to pass to children or put in context.\n- For one independent value, `useState` is shorter and fine."
+          },
+          {
+            "kind": "mistake",
+            "text": "`state.calls.push(call); return state;` changes the old object and returns it. React sees the same object and keeps the page as it was. Return a new object."
+          }
+        ],
+        "exercise": "Adding an item must also raise a counter. Why is one dispatched action safer than two setters in every handler?",
+        "answer": "The reducer changes both values in one place, so no handler can update one and forget the other."
+      },
+      {
+        "title": "Error boundaries and portals",
+        "level": 3,
+        "parts": [
+          {
+            "kind": "what",
+            "text": "An **error boundary** is a component that shows a fallback when something inside it fails while rendering. A **portal** draws a child somewhere else in the page, such as at the end of `<body>`, while it still belongs to its parent in React.\n- A boundary catches errors thrown while rendering. It does not catch errors in click handlers, timers or code after an `await`. Use `try/catch` there.\n- A boundary has to be a class. There is no hook for it."
+          },
+          {
+            "kind": "why",
+            "text": "Without a boundary, one broken chart removes the whole app from the screen. Without a portal, a dialog inside a card with `overflow: hidden` gets cut off."
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { Component, useState } from \"react\";\nimport { createPortal } from \"react-dom\";\n\ntype BoundaryProps = { fallback: React.ReactNode; children?: React.ReactNode };\n\nclass ErrorBoundary extends Component<BoundaryProps, { failed: boolean }> {\n  state = { failed: false };\n  static getDerivedStateFromError() {\n    return { failed: true };                      // show the fallback\n  }\n  componentDidCatch(error: Error) {\n    console.log(\"Report:\", error.message);        // tell your error tracker\n  }\n  render() {\n    return this.state.failed ? this.props.fallback : this.props.children;\n  }\n}\n\nfunction Chart({ broken }: { broken: boolean }) {\n  if (broken) throw new Error(\"Bad chart data\");\n  return <p>Calls this week: 12</p>;\n}\n\n// Drawn at the end of <body>, so no parent can cut it off.\nfunction Toast({ text }: { text: string }) {\n  return createPortal(<div role=\"status\">{text}</div>, document.body);\n}\n\nexport default function Dashboard() {\n  const [broken, setBroken] = useState(false);\n  return (\n    <main>\n      <h1>Leads</h1>\n      <ErrorBoundary fallback={<p role=\"alert\">The chart could not load.</p>}>\n        <Chart broken={broken} />\n      </ErrorBoundary>\n      <button onClick={() => setBroken(true)}>Break the chart</button>\n      {broken && <Toast text=\"We were told about the problem.\" />}\n    </main>\n  );\n}"
+          },
+          {
+            "kind": "how",
+            "text": "- A boundary has to be a class, because there is no hook for this. Many teams use the `react-error-boundary` package instead of writing one.\n- It does **not** catch errors in click handlers, in timers or after an `await`. Use `try/catch` there and put the error in state.\n- Put one boundary around each part that can fail alone, and one around the whole app.\n- Events from a portal still bubble to its React parent, even though its HTML is elsewhere. Context works too."
+          },
+          {
+            "kind": "mistake",
+            "text": "One boundary around the whole app only. Then a broken chart replaces every menu and form with the fallback."
+          }
+        ],
+        "exercise": "A save button fails inside its click handler. Will the error boundary around it show the fallback?",
+        "answer": "No. Boundaries catch errors while rendering. Catch this one with try/catch and store an error message in state."
+      },
+      {
+        "title": "Concurrent rendering and transitions",
+        "level": 3,
+        "parts": [
+          {
+            "kind": "what",
+            "text": "React can prepare a slow update in the background and stop when something more urgent arrives. **Fiber** makes this possible: React keeps a small record, a fiber, for each component, so it can pause between two components and continue later. You choose what can wait with `useTransition` and `useDeferredValue`."
+          },
+          {
+            "kind": "why",
+            "text": "Filtering a long list on every letter can make the search box feel stuck. With a transition the letter appears at once and the list follows."
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { memo, useDeferredValue, useState, useTransition } from \"react\";\n\nconst names = Array.from({ length: 300 }, (_, i) => \"Lead \" + (i + 1));\n\nconst Results = memo(function Results({ text }: { text: string }) {\n  const found = names.filter(name => name.includes(text));\n  return <p>{found.length} leads match \"{text}\"</p>;\n});\n\nexport default function Search() {\n  const [text, setText] = useState(\"\");\n  const laterText = useDeferredValue(text);          // may lag behind while you type\n\n  const [tab, setTab] = useState(\"list\");\n  const [isPending, startTransition] = useTransition();\n\n  return (\n    <main>\n      <input aria-label=\"Search\" value={text} onChange={e => setText(e.target.value)} />\n      <Results text={laterText} />\n      <button onClick={() => startTransition(() => setTab(\"report\"))}>Open report</button>\n      <p>{isPending ? \"Opening…\" : \"Tab: \" + tab}</p>\n    </main>\n  );\n}"
+          },
+          {
+            "kind": "how",
+            "text": "- You own the setter: wrap it in `startTransition`. You only receive the value: use `useDeferredValue`.\n- Work has two phases. React can pause or restart the **render** phase. The **commit** phase changes the page in one go and is never paused.\n- React may start a render and throw it away, so components must not change anything outside themselves while rendering.\n- The slow child needs `memo`. Otherwise it renders again with the urgent update anyway."
+          },
+          {
+            "kind": "mistake",
+            "text": "Putting the text of a controlled input in a transition. The input has to update immediately, so keep `setText` urgent and defer the list."
+          },
+          {
+            "kind": "tip",
+            "text": "A transition does not make code faster. React can only pause between components, so one component that loops for half a second still blocks the page."
+          }
+        ],
+        "exercise": "A search box filters a slow list. Which update is urgent and which one can wait?",
+        "answer": "The text in the box is urgent. The filtered list can follow with useDeferredValue or a transition."
+      },
+      {
+        "title": "Server rendering and hydration",
+        "level": 3,
+        "parts": [
+          {
+            "kind": "what",
+            "text": "A server can send finished HTML, so visitors see the page before any JavaScript runs. **Hydration** is the next step in the browser: React goes through that HTML, keeps it, and connects state and click handlers. `createRoot` fills an empty box. `hydrateRoot` takes over HTML that is already there.\n\nThe HTML can be made at different times:\n- **Static:** once, when the site is built. Good for a page that is the same for everyone.\n- **Dynamic:** for every request. Good for a page that needs the signed-in user or fresh data."
+          },
+          {
+            "kind": "why",
+            "text": "Visitors and search engines get content sooner. It also explains two common puzzles: a button that is visible but does nothing yet, and the \"hydration mismatch\" error. A mismatch means the server and the browser rendered different HTML, for example because a component printed the current time."
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { useRef, useState } from \"react\";\nimport { hydrateRoot } from \"react-dom/client\";\n\nfunction SaveButton() {\n  const [saved, setSaved] = useState(false);\n  return <button onClick={() => setSaved(true)}>{saved ? \"Saved\" : \"Save lead\"}</button>;\n}\n\n// What a server would send: the finished HTML, but nothing that reacts to clicks.\nconst serverHtml = \"<button>Save lead</button>\";\n\nexport default function Demo() {\n  const box = useRef<HTMLDivElement>(null);\n  const [ready, setReady] = useState(false);\n  function hydrate() {\n    hydrateRoot(box.current, <SaveButton />);   // keeps the button, adds the click\n    setReady(true);\n  }\n  return (\n    <main>\n      <div ref={box} dangerouslySetInnerHTML={{ __html: serverHtml }} />\n      <button disabled={ready} onClick={hydrate}>Load the JavaScript</button>\n    </main>\n  );\n}"
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { createRoot, hydrateRoot } from \"react-dom/client\";\nimport App from \"./App\";\n\nconst root = document.getElementById(\"root\");\n\n// Vite app: the page arrives empty, so React creates everything.\ncreateRoot(root).render(<App />);\n\n// Server-rendered app: the HTML is already there. Use this line instead.\nhydrateRoot(root, <App />);"
+          },
+          {
+            "kind": "how",
+            "text": "When is the HTML made?\n- **Static:** once, when you build the site. Fast and easy to cache. Good for a course page that is the same for everyone.\n- **Dynamic:** for every request. Good for a page that needs the signed-in user or fresh data.\n- **In the browser only:** the server sends an empty page. Fine for an internal tool behind a login.\n\nBy default, Next.js makes a route static unless it uses something from the request, such as cookies. With `<Suspense>` the server can send the page first and the slow parts later."
+          },
+          {
+            "kind": "mistake",
+            "text": "Using the time, `Math.random()` or `window` while rendering. The server and the browser then produce different HTML, which is a mismatch. Render the same thing first and change it in `useEffect`."
+          }
+        ],
+        "exercise": "A server-rendered button is visible, but a click does nothing for the first second. What is the browser still waiting for?",
+        "answer": "It is waiting for the JavaScript to load and for hydration to connect the click handler."
+      },
+      {
+        "title": "Actions and forms in React 19",
+        "level": 3,
+        "parts": [
+          {
+            "kind": "what",
+            "text": "In React 19 a form can take a function: `<form action={save}>`. React calls it with the form's data and keeps track of it until it has finished. Such a function is called an **Action**.\n- `useActionState` gives you what the last run returned, and whether one is running.\n- `useFormStatus` tells a component inside the form that the form is being sent.\n- `useOptimistic` shows the expected result while the server is still working.\n- `use(promise)` waits for a promise while rendering. The nearest `<Suspense>` shows its fallback until then. `use(SomeContext)` reads a context."
+          },
+          {
+            "kind": "why",
+            "text": "You write less code by hand: no `preventDefault`, no separate loading and error state, and no clearing of the fields afterwards."
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "// React 19 code. This site runs React 18 with small stand-ins for these features.\nimport { startTransition, useActionState, useOptimistic, useState } from \"react\";\nimport { useFormStatus } from \"react-dom\";\n\nconst saveOnServer = (name: string) =>\n  new Promise<string>(done => setTimeout(() => done(name), 800));\n\nfunction AddButton() {\n  const { pending } = useFormStatus();              // looks at the form around it\n  return <button disabled={pending}>{pending ? \"Saving…\" : \"Add lead\"}</button>;\n}\n\nexport default function LeadBoard() {\n  const [leads, setLeads] = useState([\"Asha\"]);\n  const [shown, showEarly] = useOptimistic(\n    leads,\n    (now: string[], name: string) => [...now, name + \" (saving)\"]\n  );\n\n  const [error, addLead] = useActionState(async (_last: string, form: FormData) => {\n    const name = String(form.get(\"name\") ?? \"\").trim();\n    if (name.length < 2) return \"Enter at least 2 letters.\";\n    showEarly(name);                                // on screen right away\n    const saved = await saveOnServer(name);\n    startTransition(() => setLeads(now => [...now, saved]));\n    return \"\";\n  }, \"\");\n\n  return (\n    <form action={addLead}>\n      <input name=\"name\" aria-label=\"Name\" />\n      <AddButton />\n      {error && <p role=\"alert\">{error}</p>}\n      <ul>{shown.map(name => <li key={name}>{name}</li>)}</ul>\n    </form>\n  );\n}"
+          },
+          {
+            "kind": "code",
+            "lang": "tsx",
+            "text": "import { Suspense, use } from \"react\";\n\ntype Lead = { name: string };\n\n// Start the request once, outside the component.\nconst request: Promise<Lead> = fetch(\"/api/leads/7\").then(r => r.json());\n\nfunction LeadName() {\n  const lead = use(request);                        // waits here; Suspense shows the fallback\n  return <h2>{lead.name}</h2>;\n}\n\nexport default function Page() {\n  return <Suspense fallback={<p>Loading…</p>}><LeadName /></Suspense>;\n}"
+          },
+          {
+            "kind": "how",
+            "text": "- Fields are found by their `name`, so every input needs one.\n- `useActionState` passes the last result first and the form data second.\n- If the server fails, `useOptimistic` goes back to the real value by itself.\n- After an `await`, wrap the next state change in `startTransition`, so it appears together with the end of the Action.\n- React clears the fields when the Action ends, also when it returned an error message. To keep the text, return it and pass it as `defaultValue`.\n- In Next.js an Action can also run on the server. Mark that function with `\"use server\"` and check its input there, because anyone can call it."
+          },
+          {
+            "kind": "mistake",
+            "text": "Calling `useFormStatus` in the component that renders the `<form>`. It only looks at a form **above** it, so `pending` stays `false`. Put the button in its own component."
+          },
+          {
+            "kind": "tip",
+            "text": "This site runs React 18 with small stand-ins for the React 19 features in this lesson. In your own project, install React 19."
+          }
+        ],
+        "exercise": "A list should show a new comment at once and remove it if saving fails. Which React 19 hook fits?",
+        "answer": "useOptimistic. It shows the expected list while the Action runs and returns to the real list afterwards."
       }
     ]
   },

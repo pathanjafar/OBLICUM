@@ -43,7 +43,8 @@ const courseStages = [
     routes: [
       { name: 'Server', courses: ['roadmap-node', 'nodejs'] },
       { name: 'Database', courses: ['online-postgresql', 'roadmap-databases', 'postgresql-for-developers'] },
-      { name: 'Python', optional: true, courses: ['roadmap-python'] }
+      { name: 'Python', optional: true, courses: ['roadmap-python'] },
+      { name: 'Java', optional: true, courses: ['roadmap-java'] }
     ]
   },
   {
@@ -60,9 +61,10 @@ const pathTracks = {
   'roadmap-css': { title: 'CSS', lessons: 17, core: 12 },
   'roadmap-javascript': { title: 'JavaScript', lessons: 29, core: 20 },
   'roadmap-typescript': { title: 'TypeScript', lessons: 15, core: 11 },
-  'roadmap-react': { title: 'React.js', lessons: 21, core: 14 },
+  'roadmap-react': { title: 'React.js', lessons: 26, core: 14 },
   'roadmap-node': { title: 'Node.js', lessons: 22, core: 14 },
   'roadmap-python': { title: 'Python', lessons: 39, core: 14 },
+  'roadmap-java': { title: 'Java', lessons: 16, core: 13 },
   'roadmap-databases': { title: 'Databases and SQL', lessons: 17, core: 10 },
   'roadmap-system-design': { title: 'System Design', lessons: 33, core: 20 },
   'roadmap-engineering': { title: 'Engineering Practices', lessons: 17, core: 10 }

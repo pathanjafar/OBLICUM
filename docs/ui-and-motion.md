@@ -40,7 +40,7 @@ Dashboard (?view=dashboard) ─► Completion portfolio (?view=portfolio) ─►
 ### 1. Arrive and choose a direction
 
 - **Home** introduces coding with a JavaScript prediction and a toggle that changes text into a number. Start leads directly to Foundations. Five subject guides and the full catalog give experienced learners shortcuts. Returning learners get a resume action instead of repeating the demo. See [the learner journey](learner-journey.md) for the audit and route decisions.
-- The **course path** (`?path=web`) is one route through all 32 courses in seven stages. It marks finished courses and where you are, and branches where you choose a framework. The order, what each course builds on and how many lessons are enough to move on live in `course-path.js`. Nothing is locked. Adding a search or filter to the address lists matching courses instead.
+- The **course path** (`?path=web`) is one route through all 33 courses in seven stages. It marks finished courses and where you are, and branches where you choose a framework. The order, what each course builds on and how many lessons are enough to move on live in `course-path.js`. Nothing is locked. Adding a search or filter to the address lists matching courses instead.
 - A **course page** says what to know first, offers three questions to check it, and names the next course. Finishing the last lesson, or enough lessons to move on, shows the next course in the lesson itself.
 - The **catalog pages** use the rules described above. Each course is one compact row. Progress and a Continue link appear only once a course is started, and a search names the lessons it matched.
 - The header has Courses, Learning path, Review and Progress. More contains Saved courses, Build a project, Portfolio and Sync & offline. Review shows a count of questions due today.
@@ -65,7 +65,7 @@ Most lessons have five or six steps. A segmented progress bar sits above the ste
 | Predict | Chooses a prediction before seeing anything run | Choices marked "Correct" or "Not quite", with a reason for each option. All 309 lessons have one. The first answer is saved locally as the prediction. The questions are in the `predict-*.js` files. Where a snippet can run on the page, its output and a Run button appear after the answer |
 | Observe | Watches the code they just predicted, one step at a time | A **scene** (265 lessons, see below), a data-structure animation (17 lessons), or an **interactive simulator** (17 kinds: git, terminal, call stack, network/TLS, SQLite `EXPLAIN`, isolation levels, Redis TTL/LRU, JSONB, capacity estimates, rate limiting, consistent hashing, cache strategies, replication quorum, circuit breaker/saga, Docker layer cache, CI pipeline, OWASP checks, test pyramid) |
 | Compare | Changes one input and explains the first difference | Side-by-side trace |
-| Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide), three-tier hints, and a diff against one working solution (unified or side by side) |
+| Practice | Solves a lab | Editor, real runtime (JS, TS/React, SQLite, Node sandbox, Pyodide) or gaps with recorded runs (Java), hints, and a diff against one working solution (unified or side by side) |
 | Review | Answers a new question and can expand earlier work | Feedback, a chance to try again and a link to the example |
 
 A correct answer completes the lesson. “Skip for now” leaves an unfinished lesson open. The same question can also be passed later from Review. Quick exercises are recorded separately.
@@ -83,7 +83,9 @@ A correct answer completes the lesson. “Skip for now” leaves an unfinished l
 
 Some recorded scenes stop once and ask what a variable will be next. Both options are values the program really had.
 
-JavaScript, Python, SQL, TypeScript and React scenes are recorded from real runs into `lesson-traces.js`. After changing one of those questions, run `node tools/record-traces.mjs`. It needs Python with pandas and SQLAlchemy, and a browser. It also measures the layout scenes in that browser. Angular, Vue, Svelte, SolidJS, Lit and server scenes are written by hand.
+JavaScript, Python, SQL, TypeScript, React and Java scenes are recorded from real runs into `lesson-traces.js`. After changing one of those questions, run `node tools/record-traces.mjs`. It needs Python with pandas and SQLAlchemy, and a browser. It also measures the layout scenes in that browser. Angular, Vue, Svelte, SolidJS, Lit and server scenes are written by hand.
+
+Java cannot run in a browser. The same command runs every Java example and every combination of gap choices with a real JDK (21 or newer, from `ORBIT_JDK`, `JAVA_HOME` or the PATH) and saves the results in `java-runs.js`. Run it after changing `java-course.js` or `predict-java.js`.
 
 HTML lessons run in a sandboxed iframe (`allow-scripts allow-forms`, no `allow-same-origin`). A strict CSP includes `form-action 'none'`, so form `submit` events fire but can never navigate away. The accessibility course injects an `auditAccessibility()` helper only when the lesson code calls it.
 

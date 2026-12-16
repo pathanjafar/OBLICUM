@@ -85,7 +85,7 @@ test('createBrowserStubs provides minimal Map-backed storage and browser APIs', 
   assert.equal(typeof stubs.CSS.supports, 'function');
 });
 
-test('all 32 courses load cleanly in vm with unique lesson titles and itemsByCourse entries', () => {
+test('all 33 courses load cleanly in vm with unique lesson titles and itemsByCourse entries', () => {
   const { run, stubs } = loadCurriculumContext();
   assert.ok(stubs.localStorage);
 
@@ -94,7 +94,7 @@ test('all 32 courses load cleanly in vm with unique lesson titles and itemsByCou
   const itemsByCourse = run('itemsByCourse');
   const coursePlans = run('coursePlans');
 
-  assert.equal(courses.length, 32);
+  assert.equal(courses.length, 33);
 
   const seenSlugs = new Set();
   for (const course of courses) {
@@ -134,7 +134,7 @@ test('loadCurriculumContext accepts extraFiles without crashing on browser stubs
   stubs.location.search = '?view=plan';
   const { run, stubs: returnedStubs } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
   assert.equal(returnedStubs, stubs);
-  assert.equal(run('courses').length, 32);
+  assert.equal(run('courses').length, 33);
   assert.equal(typeof run('renderLesson'), 'function');
   assert.equal(typeof run('renderList'), 'function');
 });
@@ -244,7 +244,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v5'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v6'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -311,7 +311,7 @@ test('workedSource returns interactive playgrounds for TS, React, Roadmap TS/Rea
     ['react', 3],
     ['react-advanced', 3],
     ['roadmap-typescript', 15],
-    ['roadmap-react', 21],
+    ['roadmap-react', 26],
     ['postgresql-for-developers', 3]
   ];
 
@@ -356,7 +356,7 @@ test('Theory workedSource AND Practice step .lab exist for all 7 framework cours
     ['react', 3],
     ['react-advanced', 3],
     ['roadmap-typescript', 15],
-    ['roadmap-react', 21]
+    ['roadmap-react', 26]
   ];
 
   const interactiveRe = /(?:typed-playground|tsconfig-checker|\blab\b|framework-lab|code-editor-shell|id="code")/;
@@ -696,7 +696,7 @@ test('renderOnline groups every topic course into compact rows with one entry ea
   for (const id of ['web-platform', 'programming-frameworks', 'systems-databases-backend', 'fullstack-capstone']) assert.ok(html.includes('id="sec-' + id + '"'), id + ' group rendered');
   assert.ok(html.includes('1 of 3 completed') && html.includes('>Continue</a>'), 'a started course shows progress and a Continue link');
   for (const view of ['sync', 'roadmap', 'all']) assert.ok(html.includes('href="?view=' + view + '"'), 'links to ' + view);
-  assert.match(html, /Browse all 32 courses/);
+  assert.match(html, /Browse all 33 courses/);
 });
 
 test('course overviews say how lessons run, and Theory pairs the explanation with a diagram and code', () => {
@@ -738,8 +738,8 @@ test('renderList shows one compact row per course with bookmarks, progress and t
   run('allView = true; renderList();');
   const html = run('document.querySelector("#results").innerHTML');
   assert.equal(html.includes('oblicum.com'), false, 'Catalog must not link to oblicum.com');
-  assert.equal((html.match(/<article class="course-row"/g) || []).length, 32, 'one row per course');
-  assert.equal((html.match(/data-save="/g) || []).length, 32, 'every row keeps its bookmark button');
+  assert.equal((html.match(/<article class="course-row"/g) || []).length, 33, 'one row per course');
+  assert.equal((html.match(/data-save="/g) || []).length, 33, 'every row keeps its bookmark button');
   assert.ok(html.includes('1 of 3 completed'), 'started courses show progress');
   assert.ok(!html.includes('Not started'), 'untouched courses stay quiet');
   run('params.set("q", "stable keys"); updateList();');
@@ -853,7 +853,7 @@ test('roadmap tracks render module cards for all topics with zero Oblicum links 
   const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js'], stubs);
 
   const trackSlugs = run(`roadmapTracks.map(t => t.slug)`);
-  assert.equal(trackSlugs.length, 11, 'All 11 roadmap tracks should be tested');
+  assert.equal(trackSlugs.length, 12, 'All 12 roadmap tracks should be tested');
 
   for (const slug of trackSlugs) {
     const { html, unitCount, dsaCount } = run(`(() => {
@@ -943,7 +943,7 @@ test('UX audit passes 1-3: clean Practice focus, deduplicated Review gate, step 
   const pyTheoryHtml = run('params = new URLSearchParams("course=roadmap-python&lesson=1"); renderLesson(courses.find(c => c.slug === "roadmap-python"), 0); main.innerHTML;');
   assert.ok(pyTheoryHtml.includes('class="diagram-card"') || pyTheoryHtml.includes('class="worked-demo"') || pyTheoryHtml.includes('trace-'), 'Theory shows a visual of its own topic');
 
-  // Predict is a marked question with choices, while upgraded Practice (309/309) renders interactive lab
+  // Predict is a marked question with choices, while upgraded Practice (330/330) renders interactive lab
   const predHtml = run('params = new URLSearchParams("course=roadmap-engineering&lesson=17&step=1"); renderLesson(courses.find(c => c.slug === "roadmap-engineering"), 16); main.innerHTML;');
   assert.ok(predHtml.includes('data-choice=') && !predHtml.includes('id="notes"'), 'Predict step shows choices, not an unmarked text box');
   const upgradedPracticeHtml = run('params = new URLSearchParams("course=roadmap-engineering&lesson=17&step=4"); renderLesson(courses.find(c => c.slug === "roadmap-engineering"), 16); main.innerHTML;');
@@ -970,10 +970,10 @@ test('UX audit passes 1-3: clean Practice focus, deduplicated Review gate, step 
 });
 
 // ---------------------------------------------------------------------------
-// Track 1: 309/309 interactive Practice, 0 generic outputs, and topic diagrams
+// Track 1: 330/330 interactive Practice, 0 generic outputs, and topic diagrams
 // ---------------------------------------------------------------------------
 
-test('all 32 courses / 309 lessons achieve 309/309 interactive Practice coverage with zero generic output fallbacks', () => {
+test('all 33 courses / 330 lessons achieve 330/330 interactive Practice coverage with zero generic output fallbacks', () => {
   const { run } = loadCurriculumContext(['router.js', 'player.js', 'app.js']);
   const summary = run(`(() => {
     const missingPractice = [];
@@ -1007,9 +1007,9 @@ test('all 32 courses / 309 lessons achieve 309/309 interactive Practice coverage
     return { totalCourses: courses.length, totalLessons, interactivePractice, missingPractice, fallbackOutputs, runnableStepButtons };
   })()`);
 
-  assert.equal(summary.totalCourses, 32);
-  assert.equal(summary.totalLessons, 309);
-  assert.equal(summary.interactivePractice, 309, 'Missing Practice labs: ' + JSON.stringify(summary.missingPractice));
+  assert.equal(summary.totalCourses, 33);
+  assert.equal(summary.totalLessons, 330);
+  assert.equal(summary.interactivePractice, 330, 'Missing Practice labs: ' + JSON.stringify(summary.missingPractice));
   assert.equal(summary.missingPractice.length, 0);
   assert.equal(summary.fallbackOutputs.length, 0, JSON.stringify(summary.fallbackOutputs));
   assert.ok(summary.runnableStepButtons > 200, 'Expected runnable step snippets across catalog and roadmaps');
@@ -1080,7 +1080,7 @@ test('every lesson opens with a visual built from its own content', () => {
     out.generic = lessonDiagramSpec({ slug: 'postgresql-for-developers' }, { title: 'Keep empty groups in a report' }, { kind: 'Theory' }, 'query.sql');
     return out;
   })()`);
-  assert.equal(report.lessons, 309);
+  assert.equal(report.lessons, 330);
   assert.equal(report.bare.length, 0, 'Lessons without a visual: ' + report.bare.join(', '));
   assert.equal(report.badShape.length, 0, 'Walkthroughs with mismatched stages: ' + report.badShape.join(', '));
   assert.ok(report.sharedStarts >= 10, 'Cases that start alike share one box');
@@ -1114,7 +1114,7 @@ function readQuestions() {
 
 test('every lesson has a marked prediction and shows it happening', () => {
   const { questions, bare, unused } = readQuestions();
-  assert.equal(questions.length, 309);
+  assert.equal(questions.length, 330);
   assert.deepEqual(bare, [], 'Lessons without a marked prediction, scene, simulator or algorithm animation');
   assert.deepEqual(unused, [], 'Questions that match no lesson title');
   for (const { track, title, quiz, answers } of questions) {
@@ -1242,7 +1242,7 @@ print(json.dumps(results))`;
   // These are about pages, servers, networks, tools or teamwork. A person checked them, and nothing here proves them.
   // A new one should be added on purpose, so the numbers are written down.
   assert.deepEqual(byHand, {
-    foundations: 11, html: 11, css: 5, javascript: 2, typescript: 1, react: 8, node: 20, python: 6, databases: 10, 'system-design': 32, engineering: 17,
+    foundations: 11, html: 11, css: 5, javascript: 2, typescript: 1, react: 9, node: 20, python: 6, databases: 10, 'system-design': 32, engineering: 17,
     'course-modern-web-development': 5, 'course-nodejs': 1, 'course-react': 1, 'course-angular': 2, 'course-angular-advanced': 2, 'course-vue': 2,
     'course-svelte': 2, 'course-solidjs': 2, 'course-lit': 2, 'course-web-frameworks-seminar': 2
   });
@@ -1336,7 +1336,7 @@ test('study guides link each lesson to its actual Practice step and cover all fi
       extras:t.extras.length
     }))
   }))`);
-  assert.equal(summary.flatMap(c => c.topics).length, 309);
+  assert.equal(summary.flatMap(c => c.topics).length, 330);
   const subjects = ['roadmap-html','roadmap-css','roadmap-javascript','roadmap-typescript','roadmap-python'];
   for (const {slug,topics} of summary) {
     topics.forEach((topic,i) => {
