@@ -713,7 +713,7 @@
 
 /* Wide & ultrawide desktop responsiveness */
 @media(min-width:761px){
-  body:has(.player-wrap){--player-container:min(1600px,94.5%)}
+  body:has(.player-wrap){--player-container:min(94.5%,calc(41rem + 58vw),175rem)}
   body:has(.player-wrap) .bar,body:has(.player-wrap) footer{width:var(--player-container)}
 }
 @media(min-width:960px) and (min-height:760px){
@@ -736,11 +736,15 @@
   .mod-grid:has(> :only-child){grid-template-columns:minmax(0,1fr)}
   .sim-columns{grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
 }
-@media(min-width:1800px){
-  body:has(.player-wrap){--player-container:min(1880px,92%)}
-}
-@media(min-width:2200px){
-  body:has(.player-wrap){--player-container:min(2100px,88%)}
+@media screen and (min-width:1440px){
+  .lesson-player .step-card{padding:1.75em}
+  .lesson-player .code-editor-shell .editor-body textarea{min-height:clamp(180px,23vh,26rem)}
+  .lesson-player .step-output iframe{min-height:clamp(180px,25vh,28rem)}
+  .lesson-player .step-track{margin-block:1em}
+  .lesson-player .step-move{padding-top:1em;margin-top:1.4em}
+  .lesson-player .step-content p{max-width:72ch}
+  .player-grid{gap:1em}
+  .code-io-grid{gap:.875em}
 }
 @media(min-height:920px){
   .scene-code{max-height:540px}

@@ -161,6 +161,38 @@ try {
     if (sync2560.mainWidth < 1700) failures.push(`Main container did not expand at 2560px (${sync2560.mainWidth}px)`);
     if (!sync2560.rowAligned) failures.push('Sync panels left an empty column in row 1 at 2560px');
 
+    // Resize a live page through desktop, ultrawide and 4K, then back to laptop size.
+    await page.goto(base + '?course=roadmap-python&lesson=1&step=4', { waitUntil: 'networkidle' });
+    await page.waitForSelector('.editor-body #lab-code', { timeout: 5000 });
+    const sizes = [];
+    for (const [width, height] of [[1440, 900], [1920, 1080], [2560, 1440], [3440, 1440], [3840, 2160], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      const layout = await page.evaluate(() => {
+        const bounds = selector => document.querySelector(selector).getBoundingClientRect();
+        const editor = bounds('#lab-code');
+        const bar = bounds('header .bar'), main = bounds('main');
+        return {
+          width: main.width, editor: editor.height,
+          text: parseFloat(getComputedStyle(document.body).fontSize),
+          code: parseFloat(getComputedStyle(document.querySelector('#lab-code')).fontSize),
+          aligned: Math.abs(bar.left - main.left) < 2 && Math.abs(bar.width - main.width) < 2,
+          overflow: document.documentElement.scrollWidth > innerWidth + 2 || editor.right > main.right + 2
+        };
+      });
+      if (!layout.aligned || layout.overflow) failures.push('Lesson alignment or overflow at ' + width);
+      sizes.push(layout);
+    }
+    for (const key of ['width', 'editor', 'text', 'code']) {
+      if (sizes[2][key] <= sizes[0][key] || sizes[4][key] < sizes[2][key] || sizes[5][key] !== sizes[0][key])
+        failures.push('Lesson did not scale and restore ' + key);
+    }
+    await page.setViewportSize({ width: 3440, height: 1440 });
+    for (const [view, selector] of [['?view=all', '.showcase-list'], ['?view=study&track=roadmap-python', '#study-list']]) {
+      await page.goto(base + view, { waitUntil: 'networkidle' });
+      const columns = await page.locator(selector).first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+      if (columns < 3) failures.push('Expected three columns on ultrawide ' + view);
+    }
+
     // 7. One correct answer saves the lesson and offers the next one.
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.evaluate(() => localStorage.clear());
