@@ -20,9 +20,12 @@ function theoryNote(c, index) {
 function lessonTheoryMarkup(c, index) {
   const extra = theoryExtension(c,index);
   const note = theoryNote(c,index);
-  if (!note) return '';
+  const links = investigations.filter(x=>x.slug===c.slug && (x.lesson===index+1 || x.also?.includes(index+1)));
+  if (!note && !links.length) return '';
+  const practice = links.map(x=>`<p><a href="${studyUrl(c.slug,x.id)}">Explore · ${escapeHtml(x.title)} →</a></p>`).join('');
   return `<section class="lesson-insight"><h3>${extra ? escapeHtml(extra.title) : 'A closer look'}</h3>
-    <p>${escapeHtml(note)}</p>${extra ? `<a href="${studyUrl(c.slug,extra.id)}">Explore the example &amp; try a question →</a>` : ''}</section>`;
+    ${note ? `<p>${escapeHtml(note)}</p>` : ''}${extra ? `<a href="${studyUrl(c.slug,extra.id)}">Explore the example &amp; try a question →</a>` : ''}
+    ${links.length>3 ? `<details><summary>Explore ${links.length} related exercises</summary>${practice}</details>` : practice}</section>`;
 }
 
 function extensionOutline(c) {
@@ -57,7 +60,7 @@ function studyItems(slug) {
   const items = topicExercises[slug]
     ? topicExercises[slug].map(([lesson,id,title,goal,code,answer,alternative,reason])=>({kind:'code',lesson,id,title,goal,code,answer,alternative,reason}))
     : lessons[slug].flatMap((unit,i)=>[caseExercise(c,unit,i),theoryExtension(c,i)].filter(Boolean));
-  return items;
+  return items.concat(investigations.filter(x=>x.slug===slug));
 }
 
 function exercisesFor(slug) {
@@ -178,6 +181,7 @@ async function runStudyCode(slug, source, signal, output) {
 }
 
 function renderConceptExercise(c, x, next, related) {
+  const lab = x.kind === 'investigation';
   const extended = x.kind === 'theory';
   const title = escapeHtml(x.title);
   const choices = [x.answer,x.alternative];
@@ -185,18 +189,18 @@ function renderConceptExercise(c, x, next, related) {
   document.title = x.title+' · '+c.title+' · Orbit School';
   main.innerHTML = `<div class="study-page concept-page">
     <div class="study-switch"><a class="back" href="${studyUrl(c.slug)}#topic-${x.lesson}">← ${escapeHtml(c.title)} topics</a>
-      <span>${extended ? x.level+' · Theory' : 'Quick exercise'}</span></div>
-    <div class="study-layout concept-layout">
+      <span>${lab ? escapeHtml(c.title)+' · '+escapeHtml(related.level||c.level)+' · '+x.minutes+' min' : extended ? x.level+' · Theory' : 'Quick exercise'}</span></div>
+    <div class="study-layout concept-layout${lab ? ' investigation' : ''}">
       <article>
         <h1>${title}</h1>
-        ${extended ? `<p>${escapeHtml(x.principle)}</p><h2>Worked example</h2>
+        ${lab ? studyReading(x) : extended ? `<p>${escapeHtml(x.principle)}</p><h2>Worked example</h2>
           <pre><code>${escapeHtml(x.code)}</code></pre><p>${escapeHtml(x.walkthrough)}</p>` :
           `<dl><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
             <dt>${x.resultLabel}</dt><dd>${escapeHtml(x.detail)}</dd></dl>
             <details class="study-help"><summary>Explain the idea first</summary><p>${escapeHtml(x.principle)}</p></details>`}
         <a class="study-text-link" href="?course=${c.slug}&amp;lesson=${x.lesson}">Core lesson · ${escapeHtml(related.title)}</a>
       </article>
-      <section class="concept-check">
+      <div class="concept-work">${lab ? studyLabMarkup(x) : ''}<section class="concept-check">
         <p class="study-eyebrow" id="study-state">${x.done?'✓ Solved · Try again':'Check your understanding'}</p>
         <fieldset class="choices"><legend>${escapeHtml(x.goal)}</legend>
           ${choices.map((a,i)=>`<button class="choice" type="button" data-snippet="${i}" aria-pressed="false"><b>${i?'B':'A'}</b><span>${escapeHtml(a)}</span></button>`).join('')}
@@ -205,8 +209,9 @@ function renderConceptExercise(c, x, next, related) {
         <div class="actions"><button type="button" id="study-restart" class="secondary" hidden>Try again</button>
         ${next?`<a id="study-next" class="secondary" href="${studyUrl(c.slug,next.id)}">${next.kind==='theory'?'Next theory lesson':'Next exercise'} →</a>`:
           `<a class="secondary" href="${studyUrl(c.slug)}">Review progress →</a>`}</div>
-      </section>
+      </section></div>
     </div></div>`;
+  if (lab) bindStudyLab(main.querySelector('.study-lab'),x,currentRouteSignal());
   const buttons = [...main.querySelectorAll('[data-snippet]')];
   const state = main.querySelector('#study-state'), feedback = main.querySelector('#study-feedback');
   const advance = main.querySelector('#study-next');

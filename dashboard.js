@@ -56,7 +56,7 @@ function currentStudyTarget(storage) {
       return {course:last.courseTitle, exercise:true, summary:kind==='theory'?'Extra theory':'Quick exercise', href:id ? href+'&exercise='+encodeURIComponent(id) : href,
         title:solved ? last.nextTitle || 'Review your exercises' : last.title,
         action:kind==='theory' ? (solved?'Start next theory lesson':'Continue theory lesson') : solved ? (id ? 'Start next exercise' : 'Open subject') : 'Continue exercise',
-        prompt:solved ? 'Your last exercise is solved. Keep practicing or choose a different topic below.' : kind==='theory'?'Read the example, then apply the idea to a new question.':kind==='case'?'Connect the starting condition to its outcome and compare the two cases.':'Choose the missing code, then change it and run the example.'};
+        prompt:solved ? 'Your last exercise is solved. Keep practicing or choose a different topic below.' : kind==='theory'?'Read the example, then apply the idea to a new question.':kind==='investigation'?'Compare the simulated steps, then answer the question.':kind==='case'?'Connect the starting condition to its outcome and compare the two cases.':'Choose the missing code, then change it and run the example.'};
     }
     if (!Number.isInteger(last.lessonIndex) || last.lessonIndex < 0 || !last.goal ||
         last.key !== readStorageItem(store,'orbit.plan.' + last.goal + '.last')) return fallback();

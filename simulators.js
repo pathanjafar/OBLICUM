@@ -248,6 +248,7 @@ function createRedisModel(capacity = 3) {
       return v.expires === null ? -1 : v.expires - now;
     },
     advance(seconds) { now += seconds; purge(); },
+    del(key) { purge(); return Number(store.delete(key)); },
     keys() { purge(); return [...store.keys()]; }
   };
 }

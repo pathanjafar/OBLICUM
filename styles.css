@@ -643,6 +643,76 @@ small{font-size:var(--t1)}
   .study-page .study-layout.concept-layout{grid-template-columns:minmax(0,1fr)}
 }
 
+/* Optional study investigations use the concept exercise and its existing check. */
+.concept-work { min-width: 0 }
+.investigation { overflow-wrap: anywhere }
+.investigation article a { color: var(--accent); text-decoration: underline; text-underline-offset: .2em }
+.investigation article > h2 { margin-bottom: 8px }
+.investigation summary { padding: 13px 0; font-weight: 600; color: var(--accent); cursor: pointer }
+.investigation details { border-bottom: 1px solid var(--line) }
+.investigation details[open] { padding-bottom: 12px }
+.investigation article > p + p { margin-top: 10px }
+.investigation article > details:first-of-type { margin-top: 20px }
+.investigation label { display: block; margin: 12px 0; font-weight: 600; font-size: var(--t1) }
+.investigation table { border-collapse: collapse; width: 100%; font-size: var(--t1); text-align: left }
+.investigation :is(th,td) { padding: 10px; vertical-align: top; border: 1px solid var(--line) }
+.study-lab { padding: clamp(14px,2vw,24px); border: 1px solid var(--line); border-radius: var(--r2); margin-bottom: 24px }
+.lab-top,.lab-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 8px }
+.lab-top { justify-content: space-between }
+.study-scene { margin-bottom: 20px }
+.study-scene canvas { width: 100%; aspect-ratio: 4/3; display: block; border-radius: var(--r2) }
+.scene-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; margin-top: 12px }
+.scene-options label { margin: 0; min-width: 0 }
+.scene-options select { width: 100% }
+.scene-options output { color: var(--happened) }
+.study-react { margin-bottom: 16px }
+.study-react p { margin-top: 8px; color: var(--muted); font-size: var(--t1) }
+.study-react iframe { display: block; width: 100%; min-height: 170px; border: 1px solid var(--line); background: white; color-scheme: light; border-radius: var(--r1); margin-top: 10px }
+.study-sandbox textarea { display: block; width: 100%; resize: vertical; padding: 10px; margin: 8px 0; border: 1px solid var(--line); border-radius: var(--r1); background: var(--surface); color: var(--ink); font: var(--t1)/1.6 var(--mono) }
+.study-sandbox pre[data-result-log] { padding: 12px }
+.study-sandbox { margin-bottom: 14px }
+.lab-top h2 { margin: 0 }
+.study-lab :is(button,select) { border: 1px solid var(--line); padding: 8px 12px; min-height: 42px; border-radius: var(--r1); color: var(--ink); background: var(--bg); font: 600 var(--t1) var(--font); max-width: 100% }
+.study-lab button:disabled { opacity: .48; cursor: default }
+.study-lab button:enabled:hover { border-color: var(--accent) }
+.study-lab [data-play] { color: var(--on-dark); background: var(--dark); min-width: 74px }
+.study-lab :is([data-scenario],input,progress) { display: block; width: 100%; margin-top: 8px; accent-color: var(--accent) }
+.study-lab progress { height: 7px }
+.study-lab pre { margin-bottom: 0; padding: 12px 0 }
+.study-lab .tok-keyword { color: #f7a7f4 }
+.study-lab .tok-string { color: #a3e9da }
+.study-lab .tok-number { color: #ffce96 }
+.lab-line { display: inline-block; width: 100%; padding: 0 10px 0 3.2em; position: relative }
+.lab-line::before { content: attr(data-line); position: absolute; inset-inline-start: 0; width: 2.3em; text-align: right; color: #c3bdd2 }
+.lab-current { background: #224e72; box-shadow: inset 3px 0 #83d6ff }
+.study-depth p + p { margin-top: 10px }
+.study-lab [data-expected] { white-space: pre-wrap; font: var(--t1)/1.6 var(--mono) }
+.lab-flow { display: flex; flex-wrap: wrap; list-style: none; padding: 0; margin: 16px 0; gap: 8px 0 }
+.lab-flow li { display: flex; align-items: center; min-width: 0; max-width: 100% }
+.lab-flow li:not(:last-child)::after { content: '→'; margin: 0 6px; color: var(--muted) }
+.study-lab .lab-flow button { display: flex; align-items: center; gap: 6px; min-width: 0; text-align: left }
+.lab-flow span { font-family: var(--mono); color: var(--muted) }
+.study-lab .lab-flow [aria-current=step] { border-color: var(--happened); background: var(--happened-wash); color: var(--happened); box-shadow: inset 0 -2px currentColor }
+.lab-flow [aria-current=step] span { color: inherit }
+.lab-frame { margin-top: 14px }
+.lab-frame strong { color: var(--happened); font-size: var(--t1) }
+.lab-frame p { margin: 6px 0 16px }
+.lab-frame dl { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px }
+.lab-frame dl div { padding: 10px; background: var(--surface); border-radius: var(--r1) }
+.lab-frame dl div:last-child:nth-child(odd) { grid-column: 1/-1 }
+.lab-frame dl .lab-changed { background: var(--happened-wash); color: var(--happened) }
+.lab-frame dt { margin: 0 }
+.lab-frame dd { font: 600 var(--t1)/1.5 var(--mono) }
+@media(max-width:900px) {
+  .investigation article { display: contents }
+  .investigation .concept-work { display: contents }
+  .investigation .study-lab { order: -1; margin: 0 }
+  .investigation article > :is(h1,p:first-of-type,h2:first-of-type,p:nth-of-type(2),p:nth-of-type(3)) { order: -2; margin: 0 }
+  .investigation .concept-check { order: 1 }
+  .study-page .study-layout.investigation { gap: 12px }
+  .study-lab :is(button,select) { min-height: 44px }
+}
+
 /* Wide & ultrawide desktop responsiveness */
 @media(min-width:851px){
   .sync-grid{grid-template-columns:repeat(6,minmax(0,1fr))}

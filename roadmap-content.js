@@ -353,11 +353,11 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "\n- **TCP:** reliable connection. Data arrives complete and in order, or the sender retries. HTTP runs on it.\n- **UDP:** fire and forget. Faster, may lose packets. Used for video calls and games.\n- **TLS:** the encryption that turns HTTP into HTTPS. Uses certificates to prove the server is who it claims.\n- **WebSocket:** starts as HTTP, then \"upgrades\" to a connection that stays open so **the server can send messages any time**, not only in reply."
+            "text": "\n- **TCP:** reliable connection. An ordered byte stream with retransmission. Delivery can still fail. HTTP/1.1 and HTTP/2 typically use TCP. HTTP/3 uses QUIC over UDP.\n- **UDP:** datagrams with no built-in guarantee of arrival or order. Used for video calls and games.\n- **TLS:** the encryption that turns HTTP into HTTPS. Uses certificates to prove the server is who it claims.\n- **WebSocket:** starts as HTTP, then \"upgrades\" to a connection that stays open so **the server can send messages any time**, not only in reply."
           },
           {
             "kind": "why",
-            "text": "Normal HTTP can't push. Chat, live notifications and dashboards need WebSockets (or similar)."
+            "text": "A single HTTP response can stream updates via SSE. WebSockets suit conversations where either side sends messages independently."
           },
           {
             "kind": "code",
@@ -366,7 +366,7 @@ const roadmapContent = [
           },
           {
             "kind": "yours",
-            "text": "The CMS chat uses Socket.IO, a library on top of WebSockets that adds reconnects and \"rooms\" (one per channel)."
+            "text": "The CMS chat uses Socket.IO, a library with its own protocol and multiple transports that adds reconnects and \"rooms\" (one per channel)."
           }
         ],
         "exercise": "Why can an established WebSocket deliver a notification without a new client request?",
@@ -1142,11 +1142,11 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "When CSS or the DOM changes, the browser may redo **layout** (sizes and positions), **paint** (pixels) and **composite** (stack layers). Layout is the most expensive."
+            "text": "When CSS or the DOM changes, the browser may redo **layout** (sizes and positions), **paint** (pixels) and **composite** (stack layers). Measure the work on the target device. A large paint can also dominate a frame."
           },
           {
             "kind": "why",
-            "text": "Janky scrolling and stuttering animations come from forcing layout too often.\n- Animate `transform` and `opacity` only: they skip layout and paint.\n- Avoid reading layout (`offsetHeight`) and writing styles in the same loop (\"layout thrashing\").\n- `will-change: transform` hints the browser to prepare, but use sparingly.\n- `content-visibility: auto` skips rendering off-screen sections of long pages."
+            "text": "Janky scrolling and stuttering animations come from forcing layout too often.\n- Prefer `transform` and `opacity` when possible. Composited animations can avoid repeated layout and paint.\n- Avoid reading layout (`offsetHeight`) and writing styles in the same loop (\"layout thrashing\").\n- `will-change: transform` hints the browser to prepare, but use sparingly.\n- `content-visibility: auto` skips rendering off-screen sections of long pages."
           },
           {
             "kind": "code",
@@ -1178,7 +1178,7 @@ const roadmapContent = [
           },
           {
             "kind": "why",
-            "text": "Names make code readable, and `const` tells the reader \"this never changes\", which prevents a whole class of bugs."
+            "text": "Names make code readable, and `const` prevents reassignment of a binding. An object held there can still change."
           },
           {
             "kind": "code",
@@ -1568,7 +1568,7 @@ const roadmapContent = [
           },
           {
             "kind": "mistake",
-            "text": "Forgetting to handle rejection. An unhandled rejected promise is a silent failure in the browser and can crash a Node server."
+            "text": "Forgetting to handle rejection. Browsers can report an `unhandledrejection` event. In Node an unhandled rejection can end the process. Handle failures where you can recover or report them."
           }
         ],
         "exercise": "When does Promise.all deliver its array of fulfilled results?",
@@ -1593,7 +1593,7 @@ const roadmapContent = [
           },
           {
             "kind": "how",
-            "text": "An `async` function **always** returns a Promise. So the caller must `await` it too."
+            "text": "An `async` function **always** returns a Promise. A caller can await it, return it to its own caller, or chain handlers with `.then()` and `.catch()`."
           },
           {
             "kind": "mistake",
@@ -1659,7 +1659,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "JavaScript runs on **one thread**. The event loop decides what runs next: first all normal code (the **call stack**), then all **microtasks** (promise callbacks, `await` continuations), then one **macrotask** (timers, I/O, clicks), then microtasks again, and so on."
+            "text": "On a browser main thread, the current script runs to completion. At a **microtask checkpoint** the browser drains queued work including promise reactions and `await` continuations, even microtasks added during the drain. It may render before choosing another eligible task such as a timer or click. Workers have their own event loops."
           },
           {
             "kind": "why",
@@ -1689,7 +1689,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "Every object has a hidden link to another object, its **prototype**. If a property isn't on the object, JavaScript looks up the prototype chain. Classes are a friendlier syntax over this."
+            "text": "An object’s **prototype** is another object or `null`, which ends the chain. If a property isn't on the object, JavaScript looks up the prototype chain. Classes are a friendlier syntax over this."
           },
           {
             "kind": "why",
@@ -1756,7 +1756,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "JavaScript frees memory automatically (**garbage collection**) once nothing refers to a value. A **leak** is memory you no longer need but still refer to, so it's never freed."
+            "text": "A value becomes eligible for **garbage collection** when it is unreachable from live roots, even if objects in an unreachable cycle still refer to each other. A **leak** is memory you no longer need but still refer to, so it's never freed."
           },
           {
             "kind": "why",
@@ -1765,7 +1765,7 @@ const roadmapContent = [
           {
             "kind": "code",
             "lang": "js",
-            "text": "// leak: a new listener on every render, never removed\nwindow.addEventListener(\"resize\", onResize);\n\n// fix: remove it when done (React useEffect cleanup does this)\nwindow.addEventListener(\"resize\", onResize);\nreturn () => window.removeEventListener(\"resize\", onResize);\n\n// cache that can't grow forever\nconst cache = new Map();\nfunction remember(key, value) {\n  if (cache.size > 1000) cache.delete(cache.keys().next().value);   // drop oldest\n  cache.set(key, value);\n}"
+            "text": "// A fresh wrapper on each call would accumulate without cleanup.\nfunction watchSize(onResize) {\n  const listener = () => onResize(window.innerWidth);\n  window.addEventListener(\"resize\", listener);\n  return () => window.removeEventListener(\"resize\", listener);\n}\n\n// cache that can't grow forever\nconst cache = new Map();\nfunction remember(key, value) {\n  if (!cache.has(key) && cache.size >= 1000) cache.delete(cache.keys().next().value);   // drop oldest\n  cache.set(key, value);\n}"
           },
           {
             "kind": "tip",
@@ -2297,7 +2297,7 @@ const roadmapContent = [
           },
           {
             "kind": "how",
-            "text": "Hooks (`useState`, `useEffect`, anything starting with `use`) must be called at the top of the component, never inside `if` or loops."
+            "text": "Call Hooks like `useState` and `useEffect` at the top level of a component or custom Hook, before early returns. React 19’s `use` API is a special case that allows conditions and loops."
           }
         ],
         "exercise": "A counter needs to increment based on its previous value. What state update form is appropriate?",
@@ -2393,7 +2393,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "`useEffect` runs code **after** React has drawn the screen: talking to things outside React (timers, subscriptions, the document title, sockets). The **dependency array** says when to re-run it; the returned function is the **cleanup**."
+            "text": "`useEffect` synchronizes external systems after a React **commit**. Browser paint may happen before or after the effect. Examples include talking to things outside React (timers, subscriptions, the document title, sockets). The **dependency array** says when to re-run it; the returned function is the **cleanup**."
           },
           {
             "kind": "code",
@@ -2681,7 +2681,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "**Next.js** is a React framework that adds file-based routing, server rendering and backend endpoints. In the App Router, components are **server components** by default: they run on the server, can read the database directly, and send finished HTML. Add `\"use client\"` for components that need state or browser events."
+            "text": "**Next.js** is a React framework that adds file-based routing, server rendering and backend endpoints. In the App Router, components are **server components** by default: they run on the server, can read the database directly, and produce a React Server Component payload. On the initial visit Next.js also uses that payload and Client Components to prerender HTML. Add `\"use client\"` for components that need state or browser events."
           },
           {
             "kind": "why",
@@ -3073,7 +3073,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "**REST** is a convention for designing HTTP APIs around **resources** (nouns) and standard methods (verbs)."
+            "text": "**REST** is an architectural style. Its constraints include client and server separation, stateless requests, cacheability, a uniform interface, layers and optional code on demand. HTTP APIs can represent **resources** with URLs and manipulate them through standard methods."
           },
           {
             "kind": "code",
@@ -3082,7 +3082,7 @@ const roadmapContent = [
           },
           {
             "kind": "why",
-            "text": "Predictable APIs are easy to use, document and cache.\n- Use nouns, not verbs: `/leads`, not `/getLeads`.\n- Paginate every list; return the total count.\n- Return consistent error bodies: `{ \"message\": \"...\", \"errors\": {...} }`.\n- Version when you must break clients: `/v2/leads`."
+            "text": "Predictable APIs are easy to use, document and cache.\n- Use nouns, not verbs: `/leads`, not `/getLeads`.\n- Paginate potentially large lists. A next cursor can avoid an expensive total count.\n- Return consistent error bodies: `{ \"message\": \"...\", \"errors\": {...} }`.\n- Version when you must break clients: `/v2/leads`."
           }
         ],
         "exercise": "Choose different responses for a successful creation and a missing record.",
@@ -3245,7 +3245,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "Node's event loop (built on a C library called libuv) runs callbacks in phases: timers, I/O callbacks, `setImmediate`, close events; promise microtasks run between each. File and DNS work runs in a small thread pool behind the scenes."
+            "text": "Node uses libuv to coordinate phases including poll (I/O), check (`setImmediate`), close callbacks and timers. It processes next-tick and promise queues at callback boundaries. Many asynchronous filesystem operations and `dns.lookup` use the worker pool. `dns.resolve` uses asynchronous network queries. Socket I/O generally uses OS readiness or completion notifications."
           },
           {
             "kind": "why",
@@ -3379,7 +3379,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "**Socket.IO** keeps a two-way connection between browser and server (WebSockets underneath, with automatic reconnects). Both sides `emit` named events and listen with `on`. **Rooms** group sockets so you can broadcast to just one channel."
+            "text": "**Socket.IO** keeps a two-way connection between browser and server (often HTTP long polling upgraded to WebSocket, with automatic reconnection for unexpected transport loss). Both sides `emit` named events and listen with `on`. **Rooms** group sockets so you can broadcast to just one channel."
           },
           {
             "kind": "code",
@@ -4773,7 +4773,7 @@ const roadmapContent = [
         "parts": [
           {
             "kind": "what",
-            "text": "Ways to know who's calling.\n- **Server sessions:** a random session id in a cookie; data in Redis/DB. Easy to revoke.\n- **JWT:** signed token carrying the user id and role; servers verify without a DB lookup. Hard to revoke early, so keep them short-lived with a **refresh token**.\n- **OAuth 2.0 / OpenID Connect:** \"Sign in with Google\": an identity provider vouches for the user.\n- **SSO:** one login for many apps in an organisation.\n- **Service-to-service:** API keys, mTLS, or signed requests (HMAC)."
+            "text": "Ways to know who's calling.\n- **Server sessions:** a random session id in a cookie; data in Redis/DB. Easy to revoke.\n- **JWT:** signed token carrying the user id and role; servers verify without a DB lookup. Hard to revoke early, so keep them short-lived with a **refresh token**.\n- **OAuth 2.0** delegates access. **OpenID Connect** adds an identity layer for sign-in.\n- **SSO:** one login for many apps in an organisation.\n- **Service-to-service:** API keys, mTLS, or signed requests (HMAC)."
           },
           {
             "kind": "code",

@@ -58,6 +58,7 @@ export const ALL_CURRICULUM_FILES = [
   'learning-plan.js',
   'topic-exercises.js',
   'theory-extensions.js',
+  'study-topics.js',
   'study-guide.js'
 ];
 
@@ -275,6 +276,25 @@ export function createBrowserStubs() {
     requestAnimationFrame,
     cancelAnimationFrame
   };
+}
+
+// Inventory and model tests must see exactly the same set of packs as the browser.
+export function loadStudyContext(extraFiles = []) {
+  const site = loadCurriculumContext(['router.js','study-labs.js',...extraFiles]);
+  const models = Object.create(null);
+  for (const pack of site.run('studyPacks')) {
+    const source = readFileSync(new URL(pack.file, ROOT), 'utf8');
+    vm.runInContext(source, site.ctx, {filename:pack.file});
+    for (const [key,value] of Object.entries(pack.read())) {
+      if (Object.hasOwn(models,key)) throw Error('Repeated study key '+key);
+      models[key]=value;
+    }
+  }
+  const resolve=site.run('studyModel');
+  for (const item of site.run('investigations')) {
+    if (!models[item.key] || resolve(item)!==models[item.key]) throw Error('Incorrect study pack for '+item.id);
+  }
+  return {...site,models};
 }
 
 export function loadCurriculumContext(extraFiles = [], stubs = createBrowserStubs()) {

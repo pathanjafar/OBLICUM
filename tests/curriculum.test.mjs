@@ -9,7 +9,8 @@ import { promisify } from 'node:util';
 import {
   ALL_CURRICULUM_FILES,
   createBrowserStubs,
-  loadCurriculumContext
+  loadCurriculumContext,
+  loadStudyContext
 } from './helpers/load-site.mjs';
 import {
   SITE_RUNTIME_ASSETS,
@@ -244,7 +245,7 @@ test('node build-site.mjs creates dist/ containing index.html and all expected a
   }
 
   const swSource = await readFile(new URL('sw.js', distUrl), 'utf8');
-  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v9'/);
+  assert.match(swSource, /SHELL_CACHE\s*=\s*'orbit-shell-v15'/);
   assert.match(swSource, /VENDOR_CACHE\s*=\s*'orbit-vendor-v1'/);
 
   for (const excluded of ['build-site.mjs', 'tests', 'course-catalog-analysis.md', 'rea-catalog-evidence.json']) {
@@ -1328,6 +1329,150 @@ test('course path follows saved progress, and finishing a course points to the n
   assert.match(run(`nextCourseMarkup(${course('roadmap-system-design')})`), /Lead Tracker project/);
 });
 
+test('investigations have unique anchors, acyclic prerequisites and complete trace lanes', () => {
+  const {run,models} = loadStudyContext(['player.js']);
+  const items = run('investigations');
+  const byKey = new Map(items.map(x=>[x.key,x]));
+  assert.equal(byKey.size,items.length);
+  assert.ok(items.length>=75);
+  assert.deepEqual([...byKey.keys()].sort(),Object.keys(models).sort());
+  for(const x of items){
+    const d = models[x.key];
+    const hasText=value=>typeof value==='string' && value.trim().length>0;
+    assert.ok([x.title,x.principle,x.goal,x.answer,x.alternative,x.reason,d.why,d.mistake,
+      ...d.options,...d.lanes,...d.interview,...d.task,...d.compare.flat()].every(hasText),x.id);
+    assert.notEqual(x.answer,x.alternative,x.id);
+    assert.equal(new Set(d.options).size,d.options.length,x.id);
+    for (const section of d.sections||[]) assert.ok(section.length>=2 && section.every(hasText),x.id);
+    assert.ok(run('lessons')[x.slug]?.[x.lesson-1],x.id);
+    const seen = new Set();
+    for(let node=x;node;node=byKey.get(node.prerequisite)){
+      assert.ok(!seen.has(node.key),x.key);
+      seen.add(node.key);
+    }
+    if (x.id.startsWith('explore-js-') || d.node || d.guided) assert.equal(typeof d.variant,'function',x.id);
+    for(const n of x.also||[])assert.ok(run('lessons')[x.slug][n-1],x.id);
+    for(const ref of [x.prerequisite,x.related,x.next]){
+      assert.notEqual(x.key,ref);
+      assert.ok(run('investigationLink')(ref).href);
+    }
+    assert.ok(x.minutes>0 && x.version>0 && d.options.length>=2);
+    assert.ok(d.aim && d.interview.length===2 && d.task.length===3 && d.compare.length>=2 && d.output && d.source.startsWith('https://'));
+    for(let i=0;i<d.options.length;i++){
+      const frames=d.frames(i);
+      assert.ok(frames.length>=3,x.key);
+      if (d.stages) {
+        const stages=d.stages(i);
+        assert.equal(stages.length,frames.length,x.key);
+        assert.ok(stages.every(hasText),x.key);
+      }
+      if (d.variant) assert.ok(d.variant(i).every(hasText),x.key);
+      for(const [line,note,...lanes] of frames){
+        const code=i && d.variant ? d.variant(i)[0] : d.code;
+        assert.ok(code.split('\n')[line-1] && note,x.key);
+        assert.equal(lanes.length,d.lanes.length,x.key);
+        assert.ok(lanes.every(v=>typeof v==='string'),x.key);
+      }
+      if(i)assert.notDeepEqual(frames,d.frames(0),x.key);
+    }
+  }
+  assert.deepEqual(checkTypes(models.narrow.code).errors,[]);
+  assert.deepEqual(runTypes(models.narrow.code),[models.narrow.output]);
+  assert.equal(checkTypes(models.narrow.code.replace('| { kind: "error"', '| { kind: "pending" } | { kind: "error"')).errors[0].line,6);
+  assert.equal(models.traverse.frames(1).at(-1).at(-1),'A B D C');
+  assert.equal(models.cache.frames(0)[3].at(-1),'20');
+  assert.equal(models.cache.frames(1)[3].at(-1),'25');
+  assert.equal(models.balance.frames(2).at(-1).at(-1),'A 3 · B 3 · C 2');
+  assert.equal(models.closures.frames(1).at(-1).at(-1),'1 2 3');
+  assert.equal(models.rest.frames(1).at(-1).at(-1),'400 Bad Request');
+  assert.equal(models.rag.frames(2).at(-1).at(-2),'Unknown');
+  assert.equal(models.mcp.frames(1).at(-1).at(-1),'Declined');
+  assert.equal(models.rendering.frames(0,160,120)[2][2],'Client renders at 640');
+});
+
+test('named study records preserve links, IDs, runtime boundaries and custom section text',()=>{
+  const {run,models}=loadStudyContext(['app.js']);
+  const sequence=run('studySequence');
+  assert.throws(()=>sequence({runtime:'bad',scenarios:[]}),/Unknown study runtime/);
+  const record=run("investigations.find(x=>x.key==='transaction')");
+  assert.equal(record.id,'explore-backend-transaction');
+  assert.equal(run('studyDoneKey')(record.slug,record.id),'orbit.study.roadmap-databases.explore-backend-transaction.check');
+  assert.equal(run('studyPackFor')(record.id).file,'study-backend.js');
+  assert.ok(!run('studyPackFor')('../unregistered.js'));
+  assert.equal(run('studyPackFor')('explore-closures').file,'study-examples.js');
+  assert.equal(run('studyPackFor')('explore-js-copy').file,'study-browser.js');
+  const {transaction,shutdown,retries,jobs}=models;
+  assert.ok(transaction.guided && shutdown.guided && !transaction.node);
+  assert.ok(jobs.node && !jobs.guided);
+  assert.deepEqual([...transaction.frames(1).at(-1).slice(2)],['Closed','1','1']);
+  assert.equal(retries.frames(2).at(-1).at(-1),'300 ms');
+  assert.equal(jobs.frames(1).at(-1).at(-1),'1');
+  assert.equal(shutdown.frames(1).at(-1).at(-1),'No clean close');
+  assert.equal(shutdown.frames(0).at(-1).at(-1),'Closed');
+  assert.match(run('studyLabMarkup')(record),/lab-flow/);
+  assert.doesNotMatch(run('studyLabMarkup')(record),/data-run/);
+  transaction.sections.push(['<header>', '<script>never()<\/script>']);
+  const reading=run('studyReading')(record);
+  assert.ok(reading.includes('&lt;header&gt;') && !reading.includes('<script>'));
+});
+
+test('Next.js excerpts handle HTTP inputs, localized metadata and mutation ordering', async () => {
+  const {run}=loadCurriculumContext(['study-next.js']);
+  const {handlers,locales,freshness,stream,slots,lifetime,assets}=run('nextStudyExamples');
+  const get=vm.runInNewContext(handlers.code.replace('export ','')+'\nGET',{URL,Response});
+  for (const [i,id,body] of [[0,'7',{title:'Orbit'}],[1,'7x',{error:'Invalid ID'}],[2,'8',{error:'Unknown book'}]]) {
+    const response=get(new Request('https://example.org/api/books?id='+id));
+    assert.equal(String(response.status),handlers.frames(i).at(-1).at(-1));
+    assert.deepEqual(await response.json(),body);
+  }
+  assert.equal(get(new Request('https://example.org/api/books')).status,400);
+  const metadata=vm.runInNewContext(locales.code.replace(/^import .*$/m,'').replace('export ','')+'\ngenerateMetadata',{
+    notFound(){ throw Error('Not found'); }
+  });
+  for (const [i,lang] of ['hi','en'].entries()) {
+    const result=await metadata({params:Promise.resolve({lang})});
+    const snapshot=locales.frames(i).at(-1);
+    assert.equal(result.title,snapshot.at(-2));
+    assert.equal(result.alternates.canonical,'https://example.org'+snapshot.at(-1));
+    assert.equal(result.alternates.languages[lang],result.alternates.canonical);
+  }
+  await assert.rejects(metadata({params:{lang:'toString'}}),/Not found/);
+  const events=[];
+  let allowed=false;
+  const rename=vm.runInNewContext(freshness.code.replace(/^import .*$/m,'')+'\nrename',{
+    requireEditor(){ if(!allowed)throw Error('Denied'); },
+    validTitle:t=>t,
+    db:{books:{async rename(id,title){ await Promise.resolve(); events.push([id,title]); }}},
+    updateTag:tag=>events.push(tag)
+  });
+  const form=new URLSearchParams('title=Eclipse');
+  await assert.rejects(rename(form),/Denied/);
+  assert.deepEqual(events,[]);
+  allowed=true;
+  await rename(form);
+  assert.deepEqual(events,[['7','Eclipse'],'book:7']);
+  assert.equal(freshness.frames(1).at(-2).at(-1),'Orbit');
+  assert.equal(stream.frames(0,50,300).at(-1)[2],'350 ms');
+  assert.equal(stream.frames(2,50,300)[2].at(-1),'Waiting');
+  assert.equal(slots.frames(2).at(-1).at(-1),'Empty');
+  assert.equal(lifetime.frames(1).at(-1).at(-1),'orbit');
+  assert.equal(assets.frames(1).at(-1).at(-1),'800 px');
+});
+
+test('published JavaScript study examples match their default outputs',async()=>{
+  const {run}=loadCurriculumContext(['study-examples.js']);
+  const models=run('studyExamples');
+  for(const key of ['closures','browser-loop','promises','rest','rendering','rag','mcp','hoist','sessions','balance','socket','generation','agent','traverse','presenter','product','offline','canary','latency','http-test']){
+    const lines=[];
+    vm.runInNewContext(models[key].code,{console:{log:(...args)=>lines.push(args.map(String).join(' '))},setTimeout});
+    await new Promise(resolve=>setTimeout(resolve,10));
+    assert.equal(lines.join(' → '),models[key].output,key);
+  }
+  const {stdout}=await execFileAsync(process.execPath,['--input-type=commonjs','-e',
+    'global.__filename = process.argv[1];\n'+models['node-loop'].code,fileURLToPath(import.meta.url)]);
+  assert.equal(stdout.trim().split(/\r?\n/).join(' → '),'tick → job → check → timer');
+});
+
 test('study guides link every core lesson to its Practice step and at least one exercise', () => {
   const {run} = loadCurriculumContext(['router.js','player.js','app.js']);
   const summary = run(`courses.map(c => ({
@@ -1355,12 +1500,14 @@ test('study guides link every core lesson to its Practice step and at least one 
       assert.ok(!ids.has(x.id), x.id);
       ids.add(x.id);
       assert.ok(x.lesson >= 1 && x.lesson <= n, x.id);
+      if (x.kind==='investigation') continue;
+      assert.equal(x.kind,'code');
       assert.ok(x.title && x.goal && x.reason && x.code.includes('§'), x.id);
       assert.notEqual(x.answer, x.alternative);
       count++;
     }
   }
-  assert.ok(count >= 200);
+  assert.equal(count, 200);
 });
 
 test('every course includes theory and independent practice, with three extra lessons per short course', () => {
@@ -1371,7 +1518,7 @@ test('every course includes theory and independent practice, with three extra le
   })`);
   assert.equal(new Set(catalog.map(c=>c.slug)).size,33);
   assert.equal(new Set(catalog.flatMap(c=>c.notes)).size,330);
-  const counts = {code:0, case:0, theory:0};
+  const counts = {code:0, case:0, theory:0, investigation:0};
   for (const {slug,exercises,notes} of catalog) {
     assert.ok(notes.every(text=>text && text.length>50),slug);
     assert.equal(new Set(exercises.map(x=>x.id)).size,exercises.length,slug);
@@ -1385,7 +1532,7 @@ test('every course includes theory and independent practice, with three extra le
       if (x.kind==='theory') assert.ok(x.code && x.walkthrough && x.principle && x.reason!==x.principle);
     }
   }
-  assert.deepEqual(counts,{code:200,case:218,theory:60});
+  assert.deepEqual(counts,{code:200,case:218,theory:60,investigation:run('investigations.length')});
 });
 
 test('quick exercise saves survive backup merge without awarding a lesson or scheduling a recall', () => {

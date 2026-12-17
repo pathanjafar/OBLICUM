@@ -142,6 +142,11 @@
   border-width: 0 0 1px; width: 100%; text-align: left; justify-content: space-between;
   padding: 12px 0; font-weight: 600;
 }
+.kt .kt-path { display: block; position: static; background: transparent; padding: 0; width: auto }
+.kt-path, .kt-links { font-size: var(--t1); overflow-wrap: anywhere; margin: 8px 0; line-height: 1.7 }
+.kt .kt-path button { display: inline; color: var(--accent); text-align: left; font-weight: 600; padding: 4px 0 }
+.kt-links a { color: var(--accent); text-decoration: underline }
+.kt-panel .kt-source { margin: 0 0 12px }
 .kt-related svg { transform: rotate(-90deg); color: var(--muted) }
 .kt-dialog p { color: var(--muted) }
 .kt-dialog {

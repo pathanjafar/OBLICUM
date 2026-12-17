@@ -208,6 +208,41 @@ test('roadmap-typescript: all 10 valid .ts snippets compile cleanly and tsconfig
   assert.equal(validTsCount, 10);
 });
 
+test('backend investigations run all Node and request fixtures and preserve MongoDB invariants',async()=>{
+  const {run}=loadCurriculumContext(['study-backend.js','study-labs.js']);
+  const models=run('backendStudyExamples');
+  const evalInContext=(code,scope)=>vm.runInNewContext(code,{
+    URL,URLSearchParams,TextEncoder,TextDecoder,Uint8Array,setTimeout,clearTimeout,queueMicrotask,...scope
+  });
+  for(const [key,d] of Object.entries(models)){
+    if(!d.node)continue;
+    for(let i=0;i<d.options.length;i++){
+      const [source,expected]=d.example(i);
+      const result=await run('executeNodeModule')(source,d.requests?.(i),{evalInContext});
+      assert.equal(run('nodeStudyOutput')(result),expected,key+' scenario '+i);
+    }
+  }
+  assert.equal(models.indexes.frames(1).at(-1).at(-1),'99, 90');
+  for(const i of [0,2]){
+    for(const [,,available,reserved] of models.stock.frames(i)){
+      assert.ok(Number(available)>=0);
+      assert.equal(Number(available)+Number(reserved),i===0?1:2);
+    }
+  }
+  assert.equal(models.stock.frames(1).at(-1)[2],'-1');
+});
+
+test('React investigation previews compile as strict TSX',async()=>{
+  const {run}=loadCurriculumContext(['study-react.js']);
+  const errors=[];
+  for (const [key,d] of Object.entries(run('reactStudyExamples'))) {
+    const result=await compileInTsWorkerHarness({source:d.code,jsx:true,autoWrapReact:true});
+    if(result.error)errors.push([key,result.line,result.error]);
+    else assert.doesNotThrow(()=>new vm.Script(result.code),key);
+  }
+  assert.deepEqual(errors,[]);
+});
+
 test('roadmap-react: all 26 snippets compile with zero pre-emit diagnostics under strict TSX', async () => {
   const { run } = loadCurriculumContext();
   const tracks = run('roadmapContent');

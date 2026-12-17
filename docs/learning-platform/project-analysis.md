@@ -1,0 +1,24 @@
+# Learning platform audit · bea8436
+
+The worktree on main was clean before analysis. The product calls itself Orbit School. OBLICUM is the repository. This is a static site assembled by Node 24.7.0 from HTML, CSS and classic scripts. There is no installed application server, account service, production database schema, CMS or model inference client. Frameworks and databases taught here are lesson subjects or local runtimes. No external learner data was queried.
+
+## From discovery to recall
+
+1. `index.html` defers the catalog, short courses, paths, editor, progress, sync, dashboard, review, router, offline registration and app. `dashboard.js` renders Home and the resume action. `app.js` routes Courses, saved items, filters and the keyboard finder. `course-path.js` orders seven stages, alternatives, prerequisites and readiness checks. The first recommendation opens Foundations lesson 1.
+2. `router.js` loads 45 ordered scripts on demand for curriculum views, updates history, aborts stale routes and restores focus. `?course=roadmap-javascript&lesson=10` opens the tenth lesson. Theory is step zero. Preserve numeric positions, query parameters and shared snapshot hashes.
+3. `catalog.js`, `lessons.js`, `workshops.js`, `web-topics.js` and `online-courses.js` define shorter courses. `roadmap-content.js` supplies structured parts and questions. Java and Python DSA augment them before `roadmap.js` creates course records, lesson steps and guides. `study-guide.js` joins code exercises or generated cases and optional theory by slug and title. `knowledge-tree.js` projects course modules, lessons, exercises and extra catalog concepts into a recursive, editable diagram. Its saved edits override text only. No feed is needed to enumerate the tree.
+4. `player.js` combines teachingStep, lessonSteps and addLessonActivities. Theory uses worked examples, explanation blocks, diagrams and notes. Prediction files, scenarios, lesson traces, code-player, DSA traces and simulators support Predict, Observe and Compare. Practice uses interactive-curriculum, roadmap labs, editors, diff hints, iframe previews, workers and local vendor assets. Java playback uses recorded runs. Tools under tools/ regenerate traces. A model of a server is distinct from a server process.
+5. Review uses learning-plan and course-checkpoints. A correct recall can complete the lesson here or in review-queue. Next follows the active goal. Quick exercises save independent results. Dashboard, portfolio and the seven Lead Tracker milestones reuse that history. Sync supports backups and optional user-initiated GitHub Gist exchange. No login gates lessons. Offline support uses the service worker shell and optional runtime cache.
+
+## Extension boundary
+
+- Retain `orbit-school.completed.<slug>` zero-based sets, `orbit.plan.*` title-based checks and steps, `orbit.work.*` drafts, `orbit.srs.v1`, `orbit.study.<slug>.<id>.check` and course-local tree IDs. Renaming, inserting or reordering lessons could detach learner work. No data migration is required.
+- The player already supports interactive practice for every lesson. Gaps include sparse cross-course links, no tree progress, weak coverage of rendering choices, and no worked AI retrieval or MCP sequence. Add optional, lazy, versioned material to existing lessons and exercise routes. Validate references, IDs and prerequisite cycles. Keep course certificate denominators unchanged.
+- Keep Plus Jakarta Sans, IBM Plex Mono, neutral surfaces, magenta actions, blue observed results, and labeled feedback in both themes. Respect existing 1200 px navigation, narrow player and 600 px tree behavior, keyboard access and reduced motion. Use native disclosure for optional depth.
+- Build copies an allowlist and HTML-linked assets, hashes the shell and creates a vendor manifest. Vercel and GitHub Pages serve dist. The main branch workflow deploys on push. Ship lazy assets in build-site and sw together. Avoid changing recorded prediction snippets unintentionally.
+
+## Baseline
+
+`npm run build` passed. `npm test` passed 129/129 across core, curriculum and labs. `npm run smoke` returned 101/101 HTTP responses and passed 16 views plus interactive and mobile checks after setting LOCALAPPDATA to the installed Chromium directory's parent (the sandbox default missed Chromium). No lint or application TypeScript script exists. Local uncompressed files measured 347,832 bytes of initial script references and 2,516,385 bytes of dist root JavaScript including workers and the service worker. These are file sizes, not network timings.
+
+The inventory and comparison use the same VM loader as the tests. Product research in course-catalog-analysis.md and rea-catalog-evidence.json is outside the active curriculum. Local browser overrides, unrelated hosted sites and learner backups are outside this snapshot.

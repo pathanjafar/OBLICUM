@@ -586,7 +586,7 @@ function searchSite() {
       const subject=courses.find(c=>c.slug===slug);
       for(const x of studyItems(slug)){
         const text=[subject.title,x.title,x.goal,x.code,x.answer,x.alternative,x.reason,x.principle,x.walkthrough].join(' ').toLowerCase();
-        if(terms.every(t=>text.includes(t)))found.push([subject,undefined,x.title,subject.title+(x.kind==='theory'?' · Extra theory':' · Quick exercise'),studyUrl(slug,x.id)]);
+        if(terms.every(t=>text.includes(t)))found.push([subject,undefined,x.title,subject.title+(x.kind==='theory'?' · Extra theory':x.kind==='investigation'?' · Investigation':' · Quick exercise'),studyUrl(slug,x.id)]);
       }
     }
   }
@@ -657,7 +657,11 @@ async function renderRoute() {
   const rawHash=typeof location!=='undefined'?(location.hash||''):'';
   const view=params.get('view')||(!params.has('course')&&rawHash.includes('sync-backup=')?'sync':null);
   const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio','tree'].includes(view);
-  const scripts=view==='tree'?[...LAZY_CURRICULUM_SCRIPTS,'knowledge-tree.js']:LAZY_CURRICULUM_SCRIPTS;
+  const scripts=[...LAZY_CURRICULUM_SCRIPTS];
+  if(view==='tree')scripts.push('knowledge-tree.js');
+  if(view==='study' && params.get('exercise')?.startsWith('explore-')){
+    scripts.push(studyPackFor(params.get('exercise')).file,'study-labs.js');
+  }
   if(needsLazy&&typeof ensureScripts==='function'&&(typeof areScriptsLoaded!=='function'||!areScriptsLoaded(scripts))){
     // Show a loading state only when the lazy curriculum takes long enough to notice.
     const slow=setTimeout(()=>{

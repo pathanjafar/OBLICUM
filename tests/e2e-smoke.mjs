@@ -4,6 +4,7 @@
 // 3. If Playwright is installed locally, opens each view in Chromium and fails on page errors.
 //    Without Playwright the browser step is reported as skipped.
 // Run: node tests/e2e-smoke.mjs
+import { checkInvestigations } from './investigations.mjs';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
@@ -59,6 +60,7 @@ try {
     ].filter(Boolean);
     const exe = candidates.find(p => existsSync(p));
     const browser = await playwright.chromium.launch(exe ? { executablePath: exe } : {});
+    await checkInvestigations(browser, base);
     const page = await browser.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -235,13 +237,25 @@ try {
     await page.goto(base + '?course=online-react&lesson=1&step=1', { waitUntil: 'networkidle' });
     await page.click('[data-choice="0"]');
     if (await page.getAttribute('[data-choice="0"]', 'data-result') !== 'wrong') failures.push('A wrong prediction is not marked wrong');
+    const prediction = await page.evaluate(() => {
+      const key='orbit.work.online-react.'+lessons['online-react'][0].title+'.answer';
+      return {value:localStorage.getItem(key), text:document.querySelector('[data-choice="0"] span').textContent};
+    });
+    if (prediction.value !== '0') failures.push('Prediction was not stored before leaving the lesson');
     await page.goto(base + '?course=online-react&lesson=1&step=4', { waitUntil: 'networkidle' });
-    if (!await page.$('.prediction[data-result=wrong]')) failures.push('Review does not show the saved prediction');
+    // The prediction sits inside a closed disclosure. Wait for the lazy Review route itself.
+    await page.waitForSelector('.step-card[data-step-kind="review"]');
+    const savedChoice=await page.evaluate(()=>document.querySelector('.prediction[data-result=wrong] .prediction-said dd')?.textContent);
+    if (savedChoice !== prediction.text) failures.push('Review does not show the saved prediction');
     await page.click('[data-recall=pass]');
     await page.waitForSelector('#next-lesson.primary');
     await page.click('#next-lesson');
     await page.waitForFunction(() => new URLSearchParams(location.search).get('lesson') === '2', null, { timeout: 5000 });
     if (await page.evaluate(() => localStorage.getItem('orbit-school.completed.online-react')) !== '[0]') failures.push('Completing a lesson did not record progress');
+    const runtimeFailures = [];
+    page.on('requestfailed', req => {
+      if (req.url().includes('vendor/')) runtimeFailures.push(req.url() + ' ' + req.failure()?.errorText);
+    });
     // The React 19 lesson runs on stand-ins for React 18, so its example must compile and its worked solution must pass.
     await page.goto(base + '?course=roadmap-react&lesson=26&step=0', { waitUntil: 'networkidle' });
     await page.click('[data-step-run]');
@@ -253,7 +267,7 @@ try {
       code.dispatchEvent(new Event('input', { bubbles: true }));
       document.querySelector('#lab-test').click();
     });
-    if (!await page.waitForFunction(() => /All assertions passed/.test(document.querySelector('#lab-log')?.textContent), null, { timeout: 20000 }).catch(() => null)) failures.push('The React 19 lab solution fails: ' + await page.textContent('#lab-log'));
+    if (!await page.waitForFunction(() => /All assertions passed/.test(document.querySelector('#lab-log')?.textContent), null, { timeout: 20000 }).catch(() => null)) failures.push('The React 19 lab solution fails: ' + await page.textContent('#lab-log') + ' ' + runtimeFailures.join(', '));
     // Java exercises show recorded runs: the starting choices fail and the right ones pass.
     await page.goto(base + '?course=roadmap-java&lesson=2&step=4', { waitUntil: 'networkidle' });
     const javaRun = () => page.evaluate(() => { document.querySelector('#lab-run').click(); return document.querySelector('#lab-log').textContent; });

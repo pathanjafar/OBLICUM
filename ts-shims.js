@@ -127,6 +127,12 @@ declare namespace React {
   function createElement(type: any, props?: any, ...children: any[]): JSX.Element;
   function useState<S>(initialState: S | (() => S)): [S, Dispatch<SetStateAction<S>>];
   function useState<S = undefined>(): [S | undefined, Dispatch<SetStateAction<S | undefined>>];
+  function useId(): string;
+  function useLayoutEffect(effect: () => void | (() => void), deps?: readonly any[]): void;
+  function useSyncExternalStore<T>(subscribe: (notify: () => void) => () => void, getSnapshot: () => T, getServerSnapshot?: () => T): T;
+  type Ref<T> = RefObject<T> | ((value: T | null) => void) | null;
+  function useImperativeHandle<T, R extends T>(ref: Ref<T> | undefined, create: () => R, deps?: readonly any[]): void;
+  function forwardRef<T, P = {}>(render: (props: P, ref: Ref<T>) => JSX.Element): ComponentType<P & { ref?: Ref<T> }>;
   function useEffect(effect: () => void | (() => void), deps?: readonly any[]): void;
   function useRef<T>(initialValue: T): { current: T };
   function useRef<T>(initialValue: T | null): RefObject<T>;
@@ -201,6 +207,11 @@ declare module "react" {
   export const Fragment: typeof React.Fragment;
   export const createElement: typeof React.createElement;
   export const useState: typeof React.useState;
+  export const useId: typeof React.useId;
+  export const useLayoutEffect: typeof React.useLayoutEffect;
+  export const useImperativeHandle: typeof React.useImperativeHandle;
+  export const useSyncExternalStore: typeof React.useSyncExternalStore;
+  export const forwardRef: typeof React.forwardRef;
   export const useEffect: typeof React.useEffect;
   export const useRef: typeof React.useRef;
   export const createContext: typeof React.createContext;

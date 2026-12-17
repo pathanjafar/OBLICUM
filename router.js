@@ -42,11 +42,25 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'learning-plan.js',
   'topic-exercises.js',
   'theory-extensions.js',
+  'study-topics.js',
   'study-guide.js',
   'player.js'
 ];
 
 const predictReady = track => typeof predictQuestions !== 'undefined' && predictQuestions.has(track);
+
+// The legacy IDs use a short prefix. Resolve only registered files, never a URL supplied by a visitor.
+const studyPacks = [
+  {prefix:'explore-js-', file:'study-browser.js', read:()=>browserExamples},
+  {prefix:'explore-react-', file:'study-react.js', read:()=>reactStudyExamples},
+  {prefix:'explore-next-', file:'study-next.js', read:()=>nextStudyExamples},
+  {prefix:'explore-backend-', file:'study-backend.js', read:()=>backendStudyExamples},
+  {prefix:'explore-', file:'study-examples.js', read:()=>studyExamples}
+];
+
+function studyPackFor(id) {
+  return studyPacks.find(pack=>id.startsWith(pack.prefix));
+}
 
 const SCRIPT_LOADED_PROBES = {
   'roadmap-content.js': () => typeof roadmapContent !== 'undefined',
@@ -92,6 +106,10 @@ const SCRIPT_LOADED_PROBES = {
   'learning-plan.js': () => typeof activePlan === 'function',
   'topic-exercises.js': () => typeof topicExercises !== 'undefined',
   'theory-extensions.js': () => typeof theoryExtensions !== 'undefined',
+  'study-topics.js': () => typeof investigations !== 'undefined',
+  // isScriptLoaded catches the lookup error before a pack has executed.
+  ...Object.fromEntries(studyPacks.map(({file,read})=>[file,read])),
+  'study-labs.js': () => typeof bindStudyLab === 'function',
   'study-guide.js': () => typeof renderStudyGuide === 'function',
   'player.js': () => typeof renderLesson === 'function'
 };
