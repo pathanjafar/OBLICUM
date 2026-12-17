@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v15 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v16 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v15');
-  assert.ok(shellStore, 'install must create orbit-shell-v15');
+  const shellStore = stores.get('orbit-shell-v16');
+  assert.ok(shellStore, 'install must create orbit-shell-v16');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v15 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v16 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v15'), true, 'orbit-shell-v15 must be kept');
+  assert.equal(stores.has('orbit-shell-v16'), true, 'orbit-shell-v16 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3870,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v15', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v16', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4049,7 +4049,7 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v15'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v16'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });
 
@@ -4061,6 +4061,8 @@ test('Knowledge Tree covers every course lesson and exercise once, without cross
   const extras = run('exercisesFor');
   for (const item of run('courses')) {
     const { root, order, nodes } = build(item);
+    assert.equal(root.totals.lessons, units[item.slug].length);
+    assert.equal(root.totals.exercises, extras(item.slug).length);
     assert.equal(root.title, item.title);
     assert.equal(order.length, nodes.size);
     for (const title of item.topics) assert.ok(order.some(n => n.title === title), title);
@@ -4091,6 +4093,27 @@ test('Knowledge Tree covers every course lesson and exercise once, without cross
       levels.set(y, { x, parentX: parent.x });
     }
   }
+});
+
+test('Knowledge Tree searches explanations and code, and keeps practice separate from lessons', () => {
+  const { run } = loadCurriculumContext(['player.js', 'knowledge-tree.js']);
+  const build = run('buildKnowledgeTree'), search = run('treeMatches');
+  const item = run('courses[0]');
+  const tree = build(item, [
+    { id:'module-1', explanation:'A test of searchable notes' },
+    { id:'lesson-1', title:'Searchable notes', code:'const testValue = 42' }
+  ]);
+  assert.deepEqual(Array.from(search(tree.order, 'notes SEARCHABLE'), n => n.id), ['lesson-1','module-1']);
+  assert.equal(search(tree.order, 'testValue')[0].id, 'lesson-1');
+  const exercise = tree.order.find(node => node.exercise);
+  exercise.exercise.done = true;
+  run('summarizeTreeProgress')(tree.root);
+  assert.equal(tree.root.totals.completed, 0);
+  assert.equal(tree.root.totals.solved, 1);
+  assert.equal(exercise.parent.totals.solved, 1);
+  const focused = run('layoutKnowledgeTree')(exercise.parent, new Set([exercise.parent.id]));
+  assert.equal(focused.positions.get(exercise.parent.id).depth, 0);
+  assert.equal(focused.positions.get(exercise.id).depth, 1);
 });
 
 test('Knowledge Tree stores only edits, preserves the curriculum and rejects stale writes', () => {

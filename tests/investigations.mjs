@@ -219,6 +219,27 @@ export async function checkInvestigations(browser, base) {
     assert.match(await page.innerText('.kt-current .kt-kind'),/solved/i);
     await page.click('[data-action="reset"]');
     assert.equal(await page.inputValue('.kt-search input'),'');
+    await page.setViewportSize({width:375,height:812});
+    await page.click('[data-action="outline"]');
+    await page.fill('.kt-search input','Closures and lexical scope');
+    await page.press('.kt-search input','Enter');
+    await page.waitForSelector('.kt-sample code');
+    await page.click('[data-action="reader"]');
+    assert.match(await page.innerText('.kt-sample code'),/makeCounter/);
+    await page.locator('.kt-extra summary').filter({hasText:'Expected output'}).click();
+    assert.match(await page.innerText('.kt-extra pre'),/1 2 1/);
+    await page.reload();
+    await page.waitForSelector('.kt-practice');
+    assert.equal(await page.getAttribute('[data-action="outline"]','aria-pressed'),'true');
+    await page.click('[data-action="close"]');
+    await page.click('[data-action="expand"]');
+    await page.click('.kt-outline [data-node="module-1"] .kt-row-title');
+    await page.click('[data-action="focus"]');
+    await page.click('[data-action="map"]');
+    await page.waitForSelector('.kt-root[data-node="module-1"]');
+    await page.click('[data-action="full"]');
+    await page.waitForSelector('.kt-root[data-node="course"]');
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors,[]);
     console.log('Browser: '+topics.length+' investigations, mobile, dark theme, tree and independent recall passed');
   } finally {

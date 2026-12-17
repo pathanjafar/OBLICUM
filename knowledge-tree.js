@@ -13,7 +13,7 @@ function buildKnowledgeTree(item, changes = []) {
   const root = add(null, 'course', 'Course', item.title,
     paragraphs([item.description, guides[item.slug]?.[2]]), '', courseUrl);
   const modules = buildCourseModules(item, lessons[item.slug]);
-  const sections = new Map();
+  const groupsBySection = new Map();
   const extras = exercisesFor(item.slug);
   const store = resolveStorage();
   const completed = readValidIndexSet(store, 'orbit-school.completed.'+item.slug, lessons[item.slug].length);
@@ -27,11 +27,11 @@ function buildKnowledgeTree(item, changes = []) {
   for (const mod of modules) {
     let parent = root;
     if (mod.sectionName && modules.some(m => m !== mod && m.sectionName === mod.sectionName)) {
-      if (!sections.has(mod.sectionName)) {
+      if (!groupsBySection.has(mod.sectionName)) {
         const summary = modules.filter(m => m.sectionName === mod.sectionName).map(m => m.subtitle);
-        sections.set(mod.sectionName, add(root, 'section-' + mod.sectionId, 'Section', mod.sectionName, paragraphs(summary)));
+        groupsBySection.set(mod.sectionName, add(root, 'section-' + mod.sectionId, 'Section', mod.sectionName, paragraphs(summary)));
       }
-      parent = sections.get(mod.sectionName);
+      parent = groupsBySection.get(mod.sectionName);
     }
     const group = add(parent, 'module-' + mod.number, 'Module', mod.title, mod.subtitle);
     for (const { unit, index } of mod.items) {
@@ -39,21 +39,39 @@ function buildKnowledgeTree(item, changes = []) {
       const theory = teachingStep(item, unit, index, steps);
       const parts = item.roadmap?.topics[index]?.parts || [];
       const samples = parts.filter(p => p.kind === 'code').map(p => p.text);
-      const explanation = paragraphs([theory.definition, theory.context,
-        ...parts.filter(p => p.kind !== 'code').map(p => p.text),
-        unit.reasoning, unit.explanation, theory.application?.answer, theoryNote(item,index)]);
+      // Keep the original headings for reading, and a single plain value for
+      // search and editing. Some lessons repeat their introduction in a part.
+      const sections = new Map();
+      function section(heading, text) {
+        if (text && !sections.has(text)) sections.set(text, heading);
+      }
+      section('', theory.definition);
+      section(theory.contextTitle, theory.context);
+      for (const part of parts) {
+        if (part.kind !== 'code') section(roadmapLabels[part.kind], part.text);
+      }
+      section('Reasoning', unit.reasoning);
+      section('Explanation', unit.explanation);
+      section('A closer look', theoryNote(item,index));
+      const explanation = paragraphs([...sections.keys(), theory.application?.answer]);
       const code = samples.length ? paragraphs(samples) :
         theory.source?.text || theory.exampleLab?.solution || unit.code || steps.find(s => s.code)?.code;
       const topic = add(group, 'lesson-' + index, 'Lesson', unit.title, explanation, code,
         courseUrl + '&lesson=' + (index + 1));
+      topic.task = unit.task || unit.challenge;
+      topic.answer = theory.application?.answer;
+      topic.sections = sections;
+      topic.examples = parts.filter(p => p.kind === 'code');
+      topic.connections = extras.filter(x => x.also?.includes(index + 1));
       const started = readSavedUnitStep(item.slug,unit.title,steps.length+1,store)>0 ||
         readStorageItem(store,planProgressKey(courseGoal(item.slug),[item.slug,unit.title])+'.step')!==null;
       topic.progress = completed.has(index) ? 'Complete' : started ? 'In progress' : '';
       const next = lessons[item.slug][index+1];
       if (next) topic.next = { title:next.title, href:courseUrl+'&lesson='+(index+2) };
       for (const x of extras.filter(x => x.lesson === index + 1)) {
-        const exercise = add(topic, 'exercise-' + x.id, 'Exercise', x.title, paragraphs([x.principle, x.walkthrough, x.goal, x.reason, x.contrast]),
-          x.code, studyUrl(item.slug, x.id));
+        const exercise = add(topic, 'exercise-' + x.id, 'Exercise', x.title, paragraphs([x.principle, x.walkthrough]) || x.goal,
+          x.kind === 'case' ? '' : x.code, studyUrl(item.slug, x.id));
+        exercise.exercise = x;
         exercise.progress = x.done ? 'Solved' : activeExercise===x.id ? 'In progress' : '';
         if (x.key) exercise.study = x;
       }
@@ -80,6 +98,11 @@ function buildKnowledgeTree(item, changes = []) {
     const node = nodes.get(change.id);
     if (!node) continue;
     for (const key of fields) if (key in change) node[key] = change[key];
+    if ('code' in change) node.customCode = true;
+    if ('explanation' in change) {
+      delete node.sections;
+      delete node.answer;
+    }
   }
 
   const order = [];
@@ -89,7 +112,42 @@ function buildKnowledgeTree(item, changes = []) {
     node.children.forEach((child, i) => visit(child, node === root ? i : branch));
   }
   visit(root, -1);
+  summarizeTreeProgress(root);
   return { root, nodes, order };
+}
+
+// Lesson completion and optional practice have separate progress records.
+function summarizeTreeProgress(node) {
+  const totals = { lessons: 0, completed: 0, exercises: 0, solved: 0 };
+  if (node.kind === 'Lesson') {
+    totals.lessons++;
+    if (node.progress === 'Complete') totals.completed++;
+  }
+  if (node.exercise) {
+    totals.exercises++;
+    if (node.exercise.done) totals.solved++;
+  }
+  for (const child of node.children) {
+    const part = summarizeTreeProgress(child);
+    for (const key of Object.keys(totals)) totals[key] += part[key];
+  }
+  node.totals = totals;
+  return totals;
+}
+
+function treeMatches(order, query) {
+  const words = query.toLowerCase().trim().split(/\s+/);
+  if (!words[0]) return [];
+  const names = [], content = [];
+  for (const node of order) {
+    const title = node.title.toLowerCase();
+    if (words.every(w => title.includes(w))) names.push(node);
+    else {
+      const text = [title, node.explanation, node.code, node.exercise?.goal, node.task].join(' ').toLowerCase();
+      if (words.every(w => text.includes(w))) content.push(node);
+    }
+  }
+  return names.concat(content);
 }
 
 // Give each visible subtree a contiguous span of leaf slots. Siblings keep
@@ -101,7 +159,7 @@ function layoutKnowledgeTree(root, expanded, compact = false) {
   let leaves = 0, bottom = 0;
   function place(node, depth) {
     const start = leaves;
-    const pos = { node, x: 0, y: depth * pitch };
+    const pos = { node, x: 0, y: depth * pitch, depth };
     positions.set(node.id, pos);
     if (expanded.has(node.id) && node.children.length) {
       for (const child of node.children) place(child, depth + 1);
@@ -158,6 +216,10 @@ function treeIcon(name) {
     plus: 'M5 12h14 M12 5v14', minus: 'M5 12h14', down: 'M6 9l6 6 6-6',
     up: 'M6 15l6-6 6 6', close: 'M6 6l12 12 M6 18L18 6',
     edit: 'M4 16L17 3l4 4L8 20l-5 1z M14 6l4 4',
+    outline: 'M3 5h3 M10 5h11 M3 5v14h3 M3 12h3 M10 12h11 M10 19h11',
+    focus: 'M8 3H3v5 M16 3h5v5 M3 16v5h5 M16 21h5v-5 M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+    back: 'M4 12h16 M11 5l-7 7 7 7',
+    copy: 'M9 9h12v12H9z M15 6V3H3v12h3',
     pan: 'M12 2v20 M2 12h20 M9 5l3-3 3 3 M9 19l3 3 3-3 M5 9l-3 3 3 3 M19 9l3 3-3 3'
   };
   return `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[name]}"/></svg>`;
@@ -182,11 +244,12 @@ function bindTreeCamera(canvas, stage, dock, signal) {
     target = fit ? null : id;
     const pos = layout.positions.get(id);
     const room = Math.max(100, canvas.clientHeight - (dock.offsetHeight ? 60 : 0));
-    const overview = pos && !pos.node.parent && layout.positions.size === pos.node.children.length + 1;
+    const overview = pos && pos.y === 0 && layout.positions.size === pos.node.children.length + 1;
     const showingChildren = pos && layout.positions.has(pos.node.children[0]?.id);
     const branchHeight = 2 * layout.nodeHeight + 104;
-    const branchScale = showingChildren && !dock.offsetHeight ? (room - 32) / branchHeight : .74;
-    scale = Math.max(fit ? 0 : overview ? .4 : Math.min(.74, branchScale), fitScale());
+    const branchScale = showingChildren ? (room - 32) / branchHeight : 1;
+    const minimum = fit || overview ? 0 : Math.min(.86, branchScale);
+    scale = Math.max(minimum, fitScale());
     const wide = scale * layout.width > canvas.clientWidth - 40;
     const tall = scale * layout.height > room - 40;
     const half = canvas.clientWidth / scale / 2;
@@ -279,6 +342,93 @@ function treeButton(action, icon, label, visible = false) {
   return `<button type="button" data-action="${action}" aria-label="${label}" title="${label}">${treeIcon(icon)}${visible ? label : ''}</button>`;
 }
 
+function treeCodeBlock(source, label = 'Code example') {
+  return `<div class="kt-sample"><div><h3>${escapeHtml(label)}</h3>${treeButton('copy','copy','Copy code')}</div>
+    <pre tabindex="0"><code>${highlightCodeMarkup(source).trimEnd()}</code></pre></div>`;
+}
+
+async function renderTreeExamples(host, node, signal) {
+  const x = node.exercise;
+  host.onclick = async event => {
+    const copy = event.target.closest('[data-action="copy"]');
+    if (!copy) return;
+    const code = copy.closest('.kt-sample').querySelector('code');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = 'Copied';
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      window.getSelection().removeAllRanges();
+      window.getSelection().addRange(range);
+      copy.textContent = 'Selected';
+    }
+  };
+  if (x?.kind === 'case') {
+    host.innerHTML = `<dl class="kt-case"><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
+      <dt>${escapeHtml(x.resultLabel)}</dt><dd>${escapeHtml(x.detail)}</dd></dl>`;
+  }
+  if (node.examples?.length && !node.customCode) {
+    host.innerHTML = node.examples.map(sample => treeCodeBlock(sample.text, sample.lang || 'Code example')).join('');
+  } else if (node.code) {
+    host.insertAdjacentHTML('beforeend', treeCodeBlock(x?.kind === 'code' ? node.code.replaceAll('§','____') : node.code));
+  }
+  if (!node.study) return;
+  // Fetch only this investigation's existing pack. Never append stale results
+  // after a course switch, another selection, or closing the reader.
+  const extra = document.createElement('div');
+  extra.textContent = 'Loading worked example…';
+  host.append(extra);
+  try {
+    const pack = studyPackFor(x.id);
+    await ensureScripts([pack.file]);
+    if (signal.aborted || !host.isConnected) return;
+    const model = pack.read()[x.key];
+    extra.innerHTML = `<h3>Why it matters</h3><p>${escapeHtml(model.why)}</p>
+      ${model.notice ? `<p class="kt-note">${escapeHtml(model.notice)}</p>` : ''}
+      ${node.customCode ? '' : `${treeCodeBlock(model.code, 'Worked example')}
+        <details class="kt-extra"><summary>Expected output</summary><pre>${escapeHtml(model.output)}</pre></details>`}
+      <details class="kt-extra"><summary>Common mistake and fix</summary><p>${escapeHtml(model.mistake)}</p></details>
+      <details class="kt-extra"><summary>Practice challenge</summary><p>${escapeHtml(model.task[0])}</p>
+        <details><summary>Hint</summary><p>${escapeHtml(model.task[1])}</p></details>
+        <details><summary>One solution</summary><p>${escapeHtml(model.task[2])}</p></details>
+      </details>`;
+  } catch {
+    extra.innerHTML = 'Could not load this example. <button type="button">Retry</button>';
+    extra.querySelector('button').onclick = () => {
+      host.replaceChildren();
+      renderTreeExamples(host, node, signal);
+    };
+  }
+}
+
+function bindTreePractice(host, item, node, onSolved) {
+  const x = node.exercise;
+  const options = [x.answer, x.alternative];
+  if ([...x.id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 2) options.reverse();
+  const fill = x.kind === 'code';
+  host.innerHTML = `<h3>${fill ? 'Fill the gap' : 'Check your understanding'}</h3>
+    <fieldset><legend>${node.explanation === x.goal ? 'Choose the missing code' : escapeHtml(x.goal)}</legend>
+      ${options.map(option => `<button type="button" aria-pressed="false">${escapeHtml(option)}</button>`).join('')}
+    </fieldset>
+    <p role="status"></p><small>${x.done ? '✓ Solved' : ''}</small>`;
+  const buttons = [...host.querySelectorAll('button')];
+  const status = host.querySelector('[role="status"]');
+  buttons.forEach((button, i) => button.onclick = () => {
+    const correct = options[i] === x.answer;
+    markAnswer(buttons, button, correct);
+    status.textContent = answerFeedback(correct, x.reason) + (x.contrast ? ' Compare with ' + x.contrast : '');
+    if (fill && !node.customCode) {
+      const code = host.parentElement.querySelector('.kt-sample code');
+      code.innerHTML = highlightCodeMarkup(x.code.replaceAll('§', () => options[i])).trimEnd();
+    }
+    if (correct && !x.done) {
+      recordStudySuccess(item, x, host.querySelector('small'));
+      if (x.done) onSolved();
+    }
+  });
+}
+
 function renderKnowledgeTree({ signal }) {
   document.title = 'Knowledge Tree · Orbit School';
   const item = courses.find(c => c.slug === params.get('track')) || courses[0];
@@ -297,19 +447,23 @@ function renderKnowledgeTree({ signal }) {
   const options = courses.map(c => `<option value="${escapeHtml(c.slug)}" ${item === c ? 'selected' : ''}>${escapeHtml(c === item ? tree.root.title : c.title)}</option>`);
   main.innerHTML = `<section class="kt" aria-label="Knowledge Tree">
     <div class="kt-heading">
-      <h1>Knowledge Tree</h1>
+      <div><h1>Knowledge Tree</h1><p class="kt-progress"></p></div>
       <label class="kt-picker">${treeIcon('book')}<select aria-label="Main topic">${options.join('')}</select>${treeIcon('down')}</label>
     </div>
     ${store.warning ? `<p class="kt-warning" role="alert">${store.warning}</p>` : ''}
     <div class="kt-workspace">
       <div class="kt-toolbar">
         <div class="kt-search">${treeIcon('search')}
-          <input type="search" placeholder="Search topics" aria-label="Search topics">
+          <input type="search" placeholder="Search topics, notes and code" aria-label="Search topics" enterkeyhint="go">
           <span role="status"></span>
           <div hidden>${treeButton('prev','up','Previous match')}${treeButton('next','down','Next match')}</div>
         </div>
-        <div class="kt-tools">${treeButton('expand','expand','Expand all',true)}${treeButton('collapse','collapse','Collapse all',true)}</div>
+        <div class="kt-tools">
+          <div class="kt-switch" role="group" aria-label="Tree view">${treeButton('map','tree','Map',true)}${treeButton('outline','outline','Outline',true)}</div>
+          ${treeButton('expand','expand','Expand all',true)}${treeButton('collapse','collapse','Collapse all',true)}
+        </div>
       </div>
+      <div class="kt-scope" hidden>${treeButton('full','back','Full tree',true)}<strong></strong></div>
       <div class="kt-board">
         <div class="kt-map">
           <div class="kt-canvas" tabindex="0" role="region" aria-label="Topic map. Use arrow keys to pan.">
@@ -321,6 +475,7 @@ function renderKnowledgeTree({ signal }) {
           </div>
           <span class="kt-guide">${treeIcon('pan')} Drag to pan · Scroll to zoom</span>
         </div>
+        <div class="kt-outline" aria-label="Course outline" role="region" hidden></div>
         <aside class="kt-panel" aria-label="Topic details" hidden></aside>
       </div>
     </div>
@@ -331,17 +486,93 @@ function renderKnowledgeTree({ signal }) {
   const stage = find('.kt-stage'), lines = find('.kt-lines'), panel = find('.kt-panel');
   const search = find('.kt-search input'), picker = find('.kt-picker select');
   const dialog = find('.kt-dialog');
+  const map = find('.kt-map'), outline = find('.kt-outline'), scope = find('.kt-scope');
+  const progress = find('.kt-progress');
+  let branchRoot = tree.root, listing = params.get('mode') === 'outline';
   const frame = bindTreeCamera(find('.kt-canvas'), stage, find('.kt-dock'), signal);
   const expanded = new Set([tree.root.id]);
   const elements = new Map();
   const compact = matchMedia('(max-width: 600px)');
   compact.addEventListener('change', () => draw(), { signal });
   let selected = null, matches = [], cursor = 0, beforeSearch = null;
-  picker.onchange = () => navigateTo('?view=tree&track=' + encodeURIComponent(picker.value));
+  picker.onchange = () => navigateTo('?view=tree&track=' + encodeURIComponent(picker.value) + (listing ? '&mode=outline' : ''));
 
-  function draw(focus = selected || tree.root.id, fit = false, initial = false) {
-    const layout = layoutKnowledgeTree(tree.root, expanded, compact.matches);
+  function syncTreeUrl() {
+    const route = new URLSearchParams({ view:'tree', track:item.slug });
+    if (selected) route.set('topic', selected);
+    if (branchRoot !== tree.root) route.set('branch', branchRoot.id);
+    if (listing) route.set('mode','outline');
+    if (route.toString() !== location.search.slice(1)) replaceQueryState(route);
+  }
+
+  function reveal(node) {
+    for (let p = node.parent; p; p = p.parent) expanded.add(p.id);
+  }
+
+  function setView(asList) {
+    listing = asList;
+    draw(selected || matches[cursor]?.id || branchRoot.id);
+  }
+  find('[data-action="map"]').onclick = () => setView(false);
+  find('[data-action="outline"]').onclick = () => setView(true);
+  find('[data-action="full"]').onclick = () => {
+    const previous = branchRoot;
+    branchRoot = tree.root;
+    reveal(previous);
+    draw(selected || previous.id);
+  };
+
+  function drawOutline(positions, focus, highlighted) {
+    const rows = document.createDocumentFragment();
+    const oldFocus = outline.contains(document.activeElement) && document.activeElement.dataset.action;
+    let target;
+    for (const [id, { node, depth }] of positions) {
+      const row = document.createElement('div');
+      row.dataset.node = id;
+      row.className = 'kt-row kt-tone-' + (node.branch % 5);
+      row.style.setProperty('--level', depth);
+      row.classList.toggle('kt-selected', id === selected);
+      row.classList.toggle('kt-match', highlighted.has(node));
+      row.classList.toggle('kt-current', matches[cursor] === node);
+      const count = node.children.length, open = expanded.has(id);
+      const text = [node.kind, node.progress, count ? count + (count === 1 ? ' subtopic' : ' subtopics') : ''].filter(Boolean).join(' · ');
+      row.innerHTML = `${count ? `<button class="kt-toggle" data-action="toggle" aria-expanded="${open}" aria-label="${open ? 'Collapse' : 'Expand'} ${escapeHtml(node.title)}">${treeIcon('down')}</button>` : '<i></i>'}
+        <button class="kt-row-title" data-action="read"><span>${escapeHtml(node.title)}</span><small>${escapeHtml(text)}</small></button>`;
+      rows.append(row);
+      if (id === focus) target = row;
+    }
+    outline.replaceChildren(rows);
+    if (target) {
+      if (oldFocus) target.querySelector('[data-action="'+oldFocus+'"]')?.focus({ preventScroll:true });
+      const top = target.getBoundingClientRect().top - outline.getBoundingClientRect().top;
+      if (top < 0 || top + target.offsetHeight > outline.clientHeight) outline.scrollTop += top - 12;
+    }
+  }
+
+  function draw(focus = selected || branchRoot.id, fit = false, initial = false) {
+    if (!initial) syncTreeUrl();
+    const stats = tree.root.totals;
+    progress.textContent = `${stats.completed} of ${stats.lessons} lessons complete · ${stats.solved} of ${stats.exercises} exercises solved`;
+    map.hidden = listing;
+    outline.hidden = !listing;
+    scope.hidden = branchRoot === tree.root;
+    scope.querySelector('strong').textContent = branchRoot.title;
+    find('[data-action="map"]').setAttribute('aria-pressed', String(!listing));
+    find('[data-action="outline"]').setAttribute('aria-pressed', String(listing));
+    const layout = layoutKnowledgeTree(branchRoot, expanded, compact.matches);
     const { positions, nodeWidth, nodeHeight } = layout;
+    const highlighted = new Set(matches);
+    if (listing) {
+      if (elements.size) {
+        stage.replaceChildren(lines);
+        lines.replaceChildren();
+        elements.clear();
+      }
+      return drawOutline(positions, focus, highlighted);
+    }
+    outline.replaceChildren();
+    const trail = new Set();
+    for (let p = tree.nodes.get(selected || matches[cursor]?.id); p; p = p.parent) trail.add(p.id);
     stage.style.setProperty('--node-width', nodeWidth + 'px');
     stage.style.setProperty('--node-height', nodeHeight + 'px');
     for (const [id, elementsForNode] of elements) {
@@ -353,16 +584,23 @@ function renderKnowledgeTree({ signal }) {
       }
       elements.delete(id);
     }
-    const highlighted = new Set(matches);
     for (const [id, { node, x, y }] of positions) {
-      const { parent, kind, title, children, branch } = node;
+      const { kind, title, children, branch } = node;
+      const parent = node === branchRoot ? null : node.parent;
       const count = children.length;
       const open = expanded.has(id);
       const tone = 'kt-tone-' + (branch % 5);
+      // A focused branch becomes a root and loses its incoming edge.
+      const existing = elements.get(id);
+      if (existing && Boolean(existing.line) !== Boolean(parent)) {
+        existing.card.remove();
+        existing.line?.remove();
+        elements.delete(id);
+      }
       if (!elements.has(id)) {
         const card = document.createElement('div');
         card.dataset.node = id;
-        card.className = 'kt-card ' + (parent ? tone : 'kt-root');
+        card.className = 'kt-card';
         stage.append(card);
         const entry = { card };
         if (parent) {
@@ -373,7 +611,9 @@ function renderKnowledgeTree({ signal }) {
         elements.set(id, entry);
       }
       const { card, line } = elements.get(id);
+      card.className = 'kt-card ' + (parent ? tone : 'kt-root');
       if (line) {
+        line.classList.toggle('kt-traced', trail.has(id));
         const from = positions.get(parent.id);
         const a = from.x + nodeWidth / 2, b = from.y + nodeHeight, end = x + nodeWidth / 2;
         const mid = (b + y) / 2;
@@ -381,6 +621,7 @@ function renderKnowledgeTree({ signal }) {
       }
       card.style.transform = `translate(${x}px,${y}px)`;
       card.classList.toggle('kt-selected', id === selected);
+      card.classList.toggle('kt-ancestor', trail.has(id) && parent && id !== selected);
       card.classList.toggle('kt-match', highlighted.has(node));
       card.classList.toggle('kt-current', matches[cursor] === node);
       const symbol = { Course: 'tree', Module: 'layers', Section: 'layers', Lesson: 'book', Exercise: 'code', Overview: 'book' }[kind] || 'page';
@@ -401,45 +642,100 @@ function renderKnowledgeTree({ signal }) {
     frame(layout, focus, fit, !initial);
   }
 
+  function openTopic(node, expand = true) {
+    if (!isInBranch(node)) branchRoot = tree.root;
+    reveal(node);
+    if (expand && node.children.length) expanded.add(node.id);
+    showDetails(node);
+    draw();
+  }
+
+  function isInBranch(node) {
+    for (let p = node; p; p = p.parent) if (p === branchRoot) return true;
+    return false;
+  }
+
   function showDetails(node) {
     selected = node.id;
     const path = [];
-    for (let p=node.parent; p; p=p.parent) path.unshift(p);
+    for (let p = node.parent; p; p = p.parent) path.unshift(p);
+    const x = node.exercise;
+    const type = { case:'Worked scenario', theory:'Theory', code:'Code practice', investigation:'Investigation' }[x?.kind] || node.kind;
+    const stats = node.totals;
+    const canFocus = node !== branchRoot && node.children.length;
+    const related = child => `<button class="kt-related" data-related="${escapeHtml(child.id)}">
+      <span>${escapeHtml(child.title)}<small>${escapeHtml(child.progress || child.kind)}${child.children.length ? ' · ' + child.children.length + (child.children.length === 1 ? ' subtopic' : ' subtopics') : ''}</small></span>
+      ${treeIcon('down')}</button>`;
     panel.hidden = false;
-    panel.innerHTML = `<div class="kt-panel-head"><span>${escapeHtml(node.kind)}</span>${treeButton('close','close','Close details')}</div>
+    panel.innerHTML = `<div class="kt-panel-head">
+        <span>${type}${x?.minutes ? ' · ' + x.minutes + ' min' : ''}</span>
+        ${store.warning ? '' : treeButton('edit','edit','Edit')}
+        ${treeButton('reader','expand','Expand reader')}
+        ${treeButton('close','close','Close details')}
+      </div>
       ${path.length ? `<nav class="kt-path" aria-label="Topic path">${path.map(p=>`<button data-related="${escapeHtml(p.id)}">${escapeHtml(p.title)}</button>`).join(' / ')}</nav>` : ''}
       <h2>${escapeHtml(node.title)}</h2>
-      ${node.href ? `<a class="kt-source" href="${escapeHtml(node.href)}">Open ${node.kind.toLowerCase()} →</a>` : ''}
-      ${node.study ? `<div class="kt-links">${investigationLinks(node.study)}</div>` : ''}
-      ${node.next ? `<div class="kt-links">Next lesson · <a href="${escapeHtml(node.next.href)}">${escapeHtml(node.next.title)}</a></div>` : ''}
-      ${store.warning ? '' : `<div class="kt-actions">${treeButton('edit','edit','Edit',true)}</div>`}
-      <div class="kt-explanation">${roadmapParagraphs(node.explanation) || '<p>No explanation yet.</p>'}</div>
-      ${node.code ? `<h3>Code example</h3><pre tabindex="0"><code>${escapeHtml(node.code)}</code></pre>` : ''}
+      <div class="kt-actions">
+        ${node.href ? `<a class="kt-source" href="${escapeHtml(node.href)}">Open ${node.kind.toLowerCase()} →</a>` : ''}
+        ${canFocus ? treeButton('focus','focus','Focus branch',true) : ''}
+      </div>
+      ${stats.lessons > 1 ? `<div class="kt-summary">${stats.completed} of ${stats.lessons} lessons complete<progress max="${stats.lessons}" value="${stats.completed}"></progress></div>` : ''}
+      <div class="kt-explanation">${node.sections ? [...node.sections].map(([text, heading]) =>
+        (heading ? '<h3>' + escapeHtml(heading) + '</h3>' : '') + roadmapParagraphs(text)).join('') :
+        roadmapParagraphs(node.explanation)}</div>
+      <div class="kt-examples"></div>
+      ${node.task ? `<details class="kt-extra"><summary>Try it yourself</summary>${roadmapParagraphs(node.task)}
+        ${node.answer ? `<details><summary>Check your reasoning</summary>${roadmapParagraphs(node.answer)}</details>` : ''}</details>` : ''}
+      ${x ? '<div class="kt-practice"></div>' : ''}
       ${node.children.length ? `<h3>Related subtopics (${node.children.length})</h3>` : ''}
-      ${node.children.map(child => `<button class="kt-related" data-related="${escapeHtml(child.id)}">${escapeHtml(child.title)} ${treeIcon('down')}</button>`).join('')}`;
+      ${node.children.map(related).join('')}
+      ${node.connections?.length ? `<h3>Also covered in</h3>${node.connections.map(other => related(tree.nodes.get('exercise-' + other.id))).join('')}` : ''}
+      ${node.study ? `<div class="kt-links">${investigationLinks(node.study)}</div>` : ''}
+      ${node.next ? `<div class="kt-links">Next lesson · <a href="${escapeHtml(node.next.href)}">${escapeHtml(node.next.title)}</a></div>` : ''}`;
     panel.scrollTop = 0;
     panel.querySelector('[data-action="close"]').onclick = () => closeDetails(true);
-    if (!store.warning) {
-      panel.querySelector('[data-action="edit"]').onclick = () => editTopic(node);
+    const reader = panel.querySelector('[data-action="reader"]');
+    function updateReader() {
+      const full = panel.classList.contains('kt-reading');
+      map.inert = outline.inert = full;
+      reader.title = full ? 'Shrink reader' : 'Expand reader';
+      reader.setAttribute('aria-label',reader.title);
+      reader.innerHTML = treeIcon(full ? 'collapse' : 'expand');
     }
+    updateReader();
+    reader.onclick = () => { panel.classList.toggle('kt-reading'); updateReader(); };
+    if (!store.warning) panel.querySelector('[data-action="edit"]').onclick = () => editTopic(node);
+    if (canFocus) panel.querySelector('[data-action="focus"]').onclick = () => {
+      branchRoot = node;
+      expanded.add(node.id);
+      closeDetails();
+      resetSearch();
+      draw();
+    };
     panel.querySelectorAll('[data-related]').forEach(button => {
-      button.onclick = () => {
-        const child = tree.nodes.get(button.dataset.related);
-        expanded.add(node.id);
-        expanded.add(child.id);
-        showDetails(child);
-        draw();
-      };
+      button.onclick = () => openTopic(tree.nodes.get(button.dataset.related));
+    });
+    renderTreeExamples(panel.querySelector('.kt-examples'), node, signal);
+    if (x) bindTreePractice(panel.querySelector('.kt-practice'), item, node, () => {
+      node.progress = 'Solved';
+      summarizeTreeProgress(tree.root);
+      draw();
     });
   }
 
   function closeDetails(restoreFocus = false) {
-    const card = elements.get(selected)?.card;
+    const card = listing ? outline.querySelector('.kt-selected') : elements.get(selected)?.card;
     selected = null;
     panel.hidden = true;
+    map.inert = outline.inert = false;
+    panel.classList.remove('kt-reading');
     panel.replaceChildren();
     card?.classList.remove('kt-selected');
-    if (restoreFocus) card?.querySelector('.kt-topic').focus({ preventScroll: true });
+    stage.querySelectorAll('.kt-traced,.kt-ancestor').forEach(el => el.classList.remove('kt-traced','kt-ancestor'));
+    if (restoreFocus) {
+      syncTreeUrl();
+      card?.querySelector('.kt-topic,.kt-row-title').focus({ preventScroll: true });
+    }
   }
 
   function editTopic(node) {
@@ -477,6 +773,7 @@ function renderKnowledgeTree({ signal }) {
       }
       dialog.close();
       tree = buildKnowledgeTree(item, store.changes);
+      branchRoot = tree.nodes.get(branchRoot.id);
       picker.selectedOptions[0].textContent = tree.root.title;
       resetSearch();
       showDetails(tree.nodes.get(node.id));
@@ -485,7 +782,7 @@ function renderKnowledgeTree({ signal }) {
     dialog.showModal();
   }
 
-  stage.onclick = event => {
+  stage.onclick = outline.onclick = event => {
     const card = event.target.closest('[data-node]');
     if (!card || card.inert) return;
     const node = tree.nodes.get(card.dataset.node);
@@ -496,7 +793,7 @@ function renderKnowledgeTree({ signal }) {
     }
     if (!toggle) {
       showDetails(node);
-      if (event.detail === 0) panel.querySelector('button').focus({ preventScroll: true });
+      if (event.detail === 0) panel.querySelector('[data-action="close"]').focus({ preventScroll: true });
     } else {
       for (let p = tree.nodes.get(selected)?.parent; p; p = p.parent) {
         if (p === node) closeDetails();
@@ -518,11 +815,10 @@ function renderKnowledgeTree({ signal }) {
     updateMatches();
   }
   function revealMatch(step) {
+    if (selected) closeDetails();
     if (matches.length) {
       cursor = (cursor + step + matches.length) % matches.length;
-      for (const match of matches) {
-        for (let p = match.parent; p; p = p.parent) expanded.add(p.id);
-      }
+      for (const match of matches) reveal(match);
     }
     updateMatches();
     draw(matches[cursor]?.id);
@@ -531,22 +827,32 @@ function renderKnowledgeTree({ signal }) {
     const query = search.value.trim().toLowerCase();
     if (selected) closeDetails();
     // A broad first keystroke should not leave every matching branch open.
-    if (!beforeSearch) beforeSearch = new Set(expanded);
+    if (!beforeSearch) beforeSearch = { expanded: new Set(expanded), branchRoot };
     expanded.clear();
-    beforeSearch.forEach(id => expanded.add(id));
+    beforeSearch.expanded.forEach(id => expanded.add(id));
+    branchRoot = query ? tree.root : beforeSearch.branchRoot;
     if (!query) beforeSearch = null;
-    matches = query ? tree.order.filter(n => n.title.toLowerCase().includes(query)) : [];
+    matches = treeMatches(tree.order, query);
     cursor = 0;
     revealMatch(0);
   };
   search.onkeydown = e => {
-    if (e.key === 'Enter') revealMatch(e.shiftKey ? -1 : 1);
+    if (e.key === 'Enter' && matches.length) {
+      e.preventDefault();
+      openTopic(matches[cursor]);
+      panel.querySelector('[data-action="close"]').focus({ preventScroll:true });
+    }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      revealMatch(e.key === 'ArrowDown' ? 1 : -1);
+    }
   };
   find('[data-action="prev"]').onclick = () => revealMatch(-1);
   find('[data-action="next"]').onclick = () => revealMatch(1);
   find('[data-action="reset"]').onclick = () => {
     closeDetails();
     resetSearch();
+    branchRoot = tree.root;
     expanded.clear();
     expanded.add(tree.root.id);
     draw(tree.root.id);
@@ -554,17 +860,28 @@ function renderKnowledgeTree({ signal }) {
   find('[data-action="expand"]').onclick = () => {
     closeDetails();
     resetSearch();
-    tree.order.forEach(n => { if (n.children.length) expanded.add(n.id); });
-    draw(tree.root.id, true);
+    tree.order.forEach(n => { if (n.children.length && isInBranch(n)) expanded.add(n.id); });
+    draw(branchRoot.id, true);
   };
   find('[data-action="collapse"]').onclick = () => {
     closeDetails();
     resetSearch();
-    expanded.clear();
+    tree.order.forEach(n => { if (isInBranch(n)) expanded.delete(n.id); });
     draw();
   };
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !document.querySelector('dialog[open]') && selected) closeDetails(true);
   }, { signal });
-  draw(tree.root.id, false, true);
+  const requested = tree.nodes.get(params.get('branch'));
+  if (requested?.children.length) {
+    branchRoot = requested;
+    expanded.add(branchRoot.id);
+  }
+  const topic = tree.nodes.get(params.get('topic'));
+  if (topic && isInBranch(topic)) {
+    reveal(topic);
+    if (topic.children.length) expanded.add(topic.id);
+    showDetails(topic);
+  }
+  draw(selected || branchRoot.id, false, true);
 }
