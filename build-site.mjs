@@ -25,6 +25,7 @@ export const SITE_RUNTIME_ASSETS = [
   'router.js',
   'knowledge-tree.js',
   'tree-topic-guides.js',
+  'tree-diagrams.js',
   'full-stack-topics.js',
   'full-stack-map.js',
   'offline-cache.js',

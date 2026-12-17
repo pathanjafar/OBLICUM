@@ -290,6 +290,38 @@
 .kt-topic-guide summary { padding: 3px 0 }
 .kt-topic-guide summary::marker { color: var(--accent) }
 .kt-topic-guide details p { margin: 7px 0 5px; padding-inline-start: 17px }
+.kt-diagram, .kt-diagram-viewport {
+  border: 1px solid var(--line); border-radius: 12px;
+  background: radial-gradient(var(--kt-dot) .7px, transparent .9px) 0 0 / 15px 15px var(--kt-paper);
+}
+.kt-diagram { position: relative; margin: 18px 0; padding: 0 6px 7px }
+.kt-diagram figcaption, .kt-diagram-head, .kt-diagram-controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.kt-diagram figcaption { padding: 5px 0 0 7px; font: 600 12px/1.35 var(--mono); color: var(--muted) }
+.kt-diagram button, .kt-diagram-dialog button {
+  padding: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+}
+.kt-diagram button::after { content: ""; position: absolute; inset: 0; cursor: zoom-in }
+.kt-diagram:hover { border-color: var(--accent) }
+.kt-figure { display: block; width: 100%; height: auto; margin: auto; font: 600 13px var(--font); color: var(--ink) }
+.kt-diagram .kt-figure { max-width: 510px }
+.kt-figure path { stroke: currentColor; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; fill: none }
+.kt-figure text { fill: var(--ink); font-family: var(--font); font-size: 13px; font-weight: 600 }
+.kt-figure-edges { color: var(--muted) }
+.kt-figure .kt-arrow-label { font-size: 12px; fill: var(--muted); font-weight: 700 }
+.kt-figure-node rect { fill: var(--bg); stroke: currentColor; stroke-opacity: .28 }
+.kt-figure-start { color: var(--accent) }
+.kt-figure-end { color: var(--happened) }
+.kt-figure-start rect { fill: var(--wash); stroke-opacity: .6 }
+.kt-figure-end rect { fill: var(--happened-wash); stroke-opacity: .6 }
+.kt-dialog.kt-diagram-dialog { width: min(96vw, 760px); max-height: 94dvh; padding: clamp(12px, 3vw, 24px) }
+.kt-diagram-head h2 { margin: 0; font-size: var(--t3) }
+.kt-diagram-viewport { margin-top: 16px; overflow: auto; max-height: 60dvh; overscroll-behavior: contain }
+.kt-diagram-controls { justify-content: center; margin: 12px 0 16px }
+.kt-diagram-controls output { text-align: center; min-width: 5ch; font: 600 14px var(--mono) }
+.kt-diagram-controls button:disabled { opacity: .4; cursor: default }
+.kt-diagram-dialog p { font-size: var(--t2); line-height: 1.65 }
 .kt-study a { display: block; padding: 5px 0; color: var(--accent); overflow-wrap: anywhere }
 .kt-study .kt-extra { border-top: 1px solid var(--line); margin: 18px 0 }
 .kt-study button.kt-reference {

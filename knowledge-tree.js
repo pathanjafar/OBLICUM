@@ -162,7 +162,8 @@ function treeMatches(order, query) {
     else {
       const g = node.guide;
       const text = [title, node.explanation, node.code, node.exercise?.goal, node.task,
-        g?.scene, g?.prompt, g?.walkthrough, g?.question, g?.answer].join(' ').toLowerCase();
+        g?.scene, g?.prompt, g?.walkthrough, g?.question, g?.answer,
+        g?.diagram?.slice(1).join(' ')].join(' ').toLowerCase();
       if (words.every(w => text.includes(w))) content.push(node);
     }
   }
@@ -374,6 +375,7 @@ function topicGuideMarkup(node) {
   return `<section class="kt-topic-guide">
     <h3>Real-world example</h3>
     <p>${escapeHtml(g.scene)}</p>
+    ${topicDiagramMarkup(node)}
     ${node.code ? treeCodeBlock(node.code, node.customCode ? 'Your code' : g.format + ' snippet') : ''}
     <h3>Interview questions</h3>
     ${qa(g.prompt, g.walkthrough, !node.customCode)}
@@ -524,6 +526,7 @@ function renderKnowledgeTree({ signal }) {
       </div>
     </div>
     <dialog class="kt-dialog" aria-labelledby="kt-form-title"></dialog>
+    <dialog class="kt-dialog kt-diagram-dialog" aria-labelledby="kt-diagram-title"></dialog>
   </section>`;
 
   const find = selector => main.querySelector(selector);
@@ -784,6 +787,8 @@ function renderKnowledgeTree({ signal }) {
       button.onclick = () => openTopic(tree.nodes.get(button.dataset.related));
     });
     renderTreeExamples(panel.querySelector('.kt-examples'), node, signal);
+    const enlarge = panel.querySelector('[data-action="diagram"]');
+    if (enlarge) enlarge.onclick = () => openTopicDiagram(find('.kt-diagram-dialog'), node);
     if (x) bindTreePractice(panel.querySelector('.kt-practice'), item, node, () => {
       node.progress = 'Solved';
       summarizeTreeProgress(tree.root);

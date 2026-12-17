@@ -1,9 +1,10 @@
 // Keyed by stable tree IDs. Omitted code uses the existing topic snippet.
-// Scenario, walkthrough and interview follow-up stay together for editorial review.
+// Each diagram starts with a layout name followed by the labels in reading order.
 const treeTopicGuides = {
 
   // Internet and Web Fundamentals
   "1-how-the-internet-works": {
+    diagram: ["flow","Timetable URL","DNS lookup","Server IP","TLS setup","HTTP request","Timetable"],
     format: "Shell",
     scene: "A commuter opens a timetable. The browser resolves the host before requesting departures over an encrypted connection.",
     code: "curl -w 'DNS %{time_namelookup} First byte %{time_starttransfer}' https://example.org/",
@@ -13,6 +14,7 @@ const treeTopicGuides = {
     answer: "Cached DNS records, reusable connections and cached assets each remove work. Measure the stages separately."
   },
   "1-client-server-architecture": {
+    diagram: ["merge","Cashier A","Cashier B","Atomic seat update","One ticket issued"],
     format: "SQL",
     scene: "Two cashiers sell the last ticket. Both screens show availability until one reservation commits.",
     code: "UPDATE seats SET free=false\nWHERE id=9 AND free=true RETURNING id;",
@@ -22,6 +24,7 @@ const treeTopicGuides = {
     answer: "An atomic database update lets only one request claim the seat. An empty result tells the other client to refresh."
   },
   "1-http-and-https": {
+    diagram: ["flow","Browser","Check certificate","TLS channel","Session data"],
     format: "Shell",
     scene: "A traveler signs into a hotel portal on shared Wi-Fi. The browser verifies server identity before transmitting session data.",
     code: "curl -I https://example.org/",
@@ -31,6 +34,7 @@ const treeTopicGuides = {
     answer: "TLS authenticates the endpoint and protects data in transit. The application must validate amounts and authorize transactions."
   },
   "1-http-methods-and-status-codes": {
+    diagram: ["exchange","Calendar","API","DELETE /events/7","204 · Empty body"],
     format: "JavaScript",
     scene: "A calendar deletes an appointment and receives an empty success response. Decoding JSON would fail.",
     code: "const r = await fetch('/events/7',{method:'DELETE'})\nif (r.status === 204) closeDialog()",
@@ -40,6 +44,7 @@ const treeTopicGuides = {
     answer: "Idempotence concerns the intended effect. Both 204 and a later 404 can leave the same event absent."
   },
   "1-http-headers": {
+    diagram: ["exchange","Client","Glossary","Accept JSON","Content-Type JSON"],
     format: "HTTP",
     scene: "A translation client asks for JSON and checks the returned media type before parsing a dictionary.",
     code: "// Request\nAccept: application/json\n\n// Response\nContent-Type: application/json",
@@ -49,6 +54,7 @@ const treeTopicGuides = {
     answer: "Use Vary on Accept when the representation depends on that header. Otherwise an HTML variant could reach a JSON client."
   },
   "1-dns-and-domain-names": {
+    diagram: ["exchange","Resolver","DNS server","example.org · A record","IPv4 address + TTL"],
     format: "Shell",
     scene: "A store moves hosting. Some customers reach the old server until their resolver's cached address expires.",
     code: "dig example.org A +noall +answer",
@@ -58,6 +64,7 @@ const treeTopicGuides = {
     answer: "Do it before migration and wait out the previous TTL. Existing cached answers retain their original expiry."
   },
   "1-ip-addresses-and-ports": {
+    diagram: ["split","127.0.0.1","Port 3000","Port 8080","Web interface","API service"],
     format: "JavaScript",
     scene: "A local interface and API listen on different ports of the same loopback address.",
     code: "const ui = new URL('http://127.0.0.1:3000')\nconst api = new URL('http://127.0.0.1:8080')\nconsole.log(ui.origin === api.origin) // false",
@@ -67,6 +74,7 @@ const treeTopicGuides = {
     answer: "The origin includes scheme, host and port. Different ports mean distinct origins even with one IP."
   },
   "1-tcp-ip-and-udp": {
+    diagram: ["compare","Game position","UDP datagram","Purchase history","TCP stream"],
     format: "Node.js",
     scene: "A live game can skip old position updates. Purchases need ordered and reliable delivery.",
     code: "const net = require('node:net')\nconst udp = require('node:dgram').createSocket('udp4')\nconst stream = new net.Socket()",
@@ -76,6 +84,7 @@ const treeTopicGuides = {
     answer: "TCP orders bytes. A read may contain partial or multiple application messages, so define framing."
   },
   "1-browser-architecture": {
+    diagram: ["split","Browser process","Main thread","Network service","Sheet recalculation","Download continues"],
     format: "JavaScript",
     scene: "A spreadsheet freezes during calculations while downloads continue in another process.",
     code: "new PerformanceObserver(list => console.table(list.getEntries()))\n  .observe({type:'longtask', buffered:true})",
@@ -85,6 +94,7 @@ const treeTopicGuides = {
     answer: "Move CPU work into a worker or divide it into tasks that allow input and painting between calculations."
   },
   "1-browser-rendering-process": {
+    diagram: ["flow","HTML + CSS","DOM + styles","Layout","Paint","Composite","Display"],
     format: "JavaScript",
     scene: "A dashboard moves a marker each frame without shifting nearby elements.",
     code: "requestAnimationFrame(() => {\n  marker.style.transform = 'translateX(80px)'\n})",
@@ -94,6 +104,7 @@ const treeTopicGuides = {
     answer: "The browser may need synchronous layout. Group measurements before writes and inspect a performance trace."
   },
   "1-cookies-sessions-and-browser-storage": {
+    diagram: ["split","Storefront","Theme setting","Session cookie","Local storage","Server session"],
     format: "JavaScript",
     scene: "A shop remembers the theme locally while a server-issued cookie identifies the session.",
     code: "localStorage.setItem('theme','dark')\n// Server response\n// Set-Cookie: sid=<opaque>; Secure; HttpOnly; SameSite=Lax; Path=/",
@@ -103,6 +114,7 @@ const treeTopicGuides = {
     answer: "Scripts cannot read the cookie directly. The browser may still attach it to requests, so protect state-changing actions independently."
   },
   "1-cors": {
+    diagram: ["decision","Browser checks CORS","Origin permitted?","Read glossary","Block script access"],
     format: "HTTP",
     scene: "An education site reads a public glossary from an API on another origin. The response explicitly permits the site.",
     prompt: "Which site can read this response?",
@@ -111,6 +123,7 @@ const treeTopicGuides = {
     answer: "Non-browser clients can call endpoints directly. The API must enforce identity and permissions independently."
   },
   "1-cdn": {
+    diagram: ["decision","Logo request","Edge cache hit?","Serve local copy","Fetch from origin"],
     format: "HTTP",
     scene: "A news site serves a versioned logo from edge caches close to readers.",
     code: "Cache-Control: public, max-age=31536000, immutable",
@@ -120,6 +133,7 @@ const treeTopicGuides = {
     answer: "Publish a new content-hashed URL and change the referencing HTML. Keep older assets for cached pages."
   },
   "1-web-hosting": {
+    diagram: ["flow","Project files","Build dist","Web host","Browser URL"],
     format: "Shell",
     scene: "A portfolio deploys static files. Opening a project directly should resolve to a file or the intended app entry.",
     code: "python -m http.server 8080 --directory dist",
@@ -129,6 +143,7 @@ const treeTopicGuides = {
     answer: "The browser router handles clicks. A direct request reaches the host first and needs matching files or a rewrite."
   },
   "1-request-response-lifecycle": {
+    diagram: ["flow","Navigation","Connect","First byte","Last byte","Parse HTML","Interactive page"],
     format: "JavaScript",
     scene: "A tracking response arrives quickly but the page takes seconds to become usable.",
     code: "const [n] = performance.getEntriesByType('navigation')\nconsole.log(n.responseStart, n.responseEnd, n.domInteractive)",
@@ -140,6 +155,7 @@ const treeTopicGuides = {
 
   // JavaScript and TypeScript
   "2-variables-and-data-types": {
+    diagram: ["compare","\"2\" + 1","String \"21\"","Number(\"2\") + 1","Number 3"],
     format: "JavaScript",
     scene: "A checkout converts typed quantities before addition to avoid joining two strings.",
     code: "const n = Number('2')\nconsole.log(n + 1) // 3",
@@ -149,6 +165,7 @@ const treeTopicGuides = {
     answer: "Blank strings can become zero and invalid text becomes NaN. Check the original input and permitted range."
   },
   "2-functions-and-scope": {
+    diagram: ["flow","taxAt(0.1)","Capture rate","Apply to 250","25 cents"],
     format: "JavaScript",
     scene: "A tax factory isolates each region's rate in its enclosing scope.",
     code: "function taxAt(rate) {\n  return cents => Math.round(cents * rate)\n}\ntaxAt(0.1)(250) // 25",
@@ -158,6 +175,7 @@ const treeTopicGuides = {
     answer: "The returned function looks up free variables in the lexical environment where it was created."
   },
   "2-arrays-and-objects": {
+    diagram: ["split","Order lines","Item 0","Item 1","SKU P1","SKU Q4"],
     format: "JavaScript",
     scene: "A warehouse converts a list of shipment lines to product identifiers.",
     code: "const lines = [{sku:'P1'},{sku:'Q4'}]\nlines.map(line => line.sku)",
@@ -167,6 +185,7 @@ const treeTopicGuides = {
     answer: "It creates a result array. Returning original elements would preserve their identities."
   },
   "2-es6-features": {
+    diagram: ["flow","User object","Extract name","Arrow function","Greeting"],
     format: "JavaScript",
     scene: "A banner extracts a name once and includes it in a greeting.",
     prompt: "Which language features cooperate here?",
@@ -175,6 +194,7 @@ const treeTopicGuides = {
     answer: "Destructuring copied the current string. Read the property at call time for later changes."
   },
   "2-closures-and-hoisting": {
+    diagram: ["flow","Create next","Set ticket = 40","First call · 41","Next call · 42"],
     format: "JavaScript",
     scene: "A registration desk shares one counter across calls made after initialization.",
     code: "const next = () => ++ticket\nlet ticket = 40\nnext() // 41",
@@ -184,6 +204,7 @@ const treeTopicGuides = {
     answer: "Its binding is in the temporal dead zone. Reading it throws a ReferenceError."
   },
   "2-execution-context": {
+    diagram: ["flow","receipt(4)","price(4)","Return \"4.00\"","Return \"$4.00\""],
     format: "JavaScript",
     scene: "A receipt calls a currency formatter. Each function receives its own parameter binding.",
     code: "function price(n) { return n.toFixed(2) }\nfunction receipt(n) { return '$' + price(n) }\nreceipt(4)",
@@ -193,6 +214,7 @@ const treeTopicGuides = {
     answer: "The frame leaves the call stack but a closure may retain its enclosing environment."
   },
   "2-prototype-and-inheritance": {
+    diagram: ["flow","pin.label()","Own lookup","Prototype method","Read pin.x = 4"],
     format: "JavaScript",
     scene: "Map markers inherit one label method while each supplies a different coordinate.",
     code: "const base = {label(){ return this.x }}\nconst pin = Object.create(base)\npin.x = 4\npin.label()",
@@ -202,6 +224,7 @@ const treeTopicGuides = {
     answer: "Lookup stops at that property. Other objects still inherit the shared method."
   },
   "2-this-and-binding": {
+    diagram: ["merge","doc.print","Receiver doc","Bound handler","Click logs 9"],
     format: "JavaScript",
     scene: "A toolbar invokes a document method from a click callback without losing the receiver.",
     code: "const doc = {id:9, print(){ console.log(this.id) }}\nbutton.onclick = doc.print.bind(doc)",
@@ -211,6 +234,7 @@ const treeTopicGuides = {
     answer: "Ordinary functions receive this from their call site. Binding preserves the intended object."
   },
   "2-memory-management": {
+    diagram: ["flow","Report rows","Map holds key","Delete key","Check reachability"],
     format: "JavaScript",
     scene: "A report viewer drops cached rows when a workspace closes.",
     code: "const reports = new Map()\nreports.set('west', rows)\nreports.delete('west')",
@@ -220,6 +244,7 @@ const treeTopicGuides = {
     answer: "It removes one reference. Unreachable data becomes eligible for collection at a runtime-chosen time."
   },
   "2-callbacks": {
+    diagram: ["decision","Read label","Read succeeded?","Print label","Report error"],
     format: "JavaScript",
     scene: "A shipping service reads a label and handles failure before printing.",
     code: "readFile('label.txt','utf8',(err,text) => {\n  if (err) return report(err)\n  printLabel(text)\n})",
@@ -229,6 +254,7 @@ const treeTopicGuides = {
     answer: "It prevents the success path running with an absent result and responding twice."
   },
   "2-promises": {
+    diagram: ["diamond","Promise.all","Load profile","Load inbox","[profile, inbox]"],
     format: "JavaScript",
     scene: "A dashboard starts independent profile and inbox requests together.",
     code: "const [profile,inbox] = await Promise.all([\n  loadProfile(), loadInbox()\n])",
@@ -238,6 +264,7 @@ const treeTopicGuides = {
     answer: "The aggregate rejects but underlying work can continue. Cancellation needs explicit support."
   },
   "2-async-await": {
+    diagram: ["flow","Disable button","Await export","Finally block","Enable button"],
     format: "JavaScript",
     scene: "An export dialog restores the button even when generating a file fails.",
     code: "button.disabled = true\ntry { await exportReport() }\nfinally { button.disabled = false }",
@@ -247,6 +274,7 @@ const treeTopicGuides = {
     answer: "It suspends the async function while the event loop continues dispatching other tasks."
   },
   "2-event-loop": {
+    diagram: ["flow","Queue timer","Print click","Stack clears","Print timer"],
     format: "JavaScript",
     scene: "A notification timer runs only after the synchronous click handler finishes.",
     code: "setTimeout(() => console.log('timer'),0)\nconsole.log('click')",
@@ -256,6 +284,7 @@ const treeTopicGuides = {
     answer: "The active task and pending microtasks must finish. A long calculation can postpone the next task."
   },
   "2-microtasks-and-macrotasks": {
+    diagram: ["flow","Current task","Microtask queue","Print batch","Timer runs"],
     format: "JavaScript",
     scene: "A cart batches edits in a microtask before the scheduled refresh.",
     code: "setTimeout(() => console.log('refresh'),0)\nqueueMicrotask(() => console.log('batch'))",
@@ -265,6 +294,7 @@ const treeTopicGuides = {
     answer: "The queue drains before another rendering opportunity. Repeatedly adding microtasks can starve the browser."
   },
   "2-dom-and-bom": {
+    diagram: ["flow","Window URL","Read query q","Set textContent","Visible heading"],
     format: "JavaScript",
     scene: "A storefront copies the browser query into a heading as literal text.",
     code: "const term = new URL(location.href).searchParams.get('q')\ndocument.querySelector('h1').textContent = term ?? 'All'",
@@ -274,6 +304,7 @@ const treeTopicGuides = {
     answer: "Window exposes location and history. The document represents the nodes being changed."
   },
   "2-fetch-api": {
+    diagram: ["decision","Fetch item 8","Response OK?","Parse JSON","Handle status"],
     format: "JavaScript",
     scene: "An inventory page checks status before attempting to decode a missing item.",
     code: "const r = await fetch('/items/8')\nif (!r.ok) throw Error(String(r.status))\nconst item = await r.json()",
@@ -283,6 +314,7 @@ const treeTopicGuides = {
     answer: "Fetch resolves for HTTP errors. Network failures and cancellation reject the promise."
   },
   "2-web-storage": {
+    diagram: ["flow","Draft object","JSON string","Tab storage","Restored page 3"],
     format: "JavaScript",
     scene: "An editor keeps separate drafts in different tabs and survives a reload.",
     code: "sessionStorage.setItem('draft',JSON.stringify({page:3}))\nconst draft = JSON.parse(sessionStorage.getItem('draft'))",
@@ -292,6 +324,7 @@ const treeTopicGuides = {
     answer: "Web Storage is synchronous and quota limited. IndexedDB supports larger structured data asynchronously."
   },
   "2-web-workers": {
+    diagram: ["flow","Pixel buffer","Transfer ownership","Worker thread","Resize image"],
     format: "JavaScript",
     scene: "A photo editor transfers pixels to a worker instead of copying the entire buffer.",
     code: "const worker = new Worker('resize.js')\nworker.postMessage(pixels.buffer,[pixels.buffer])",
@@ -301,6 +334,7 @@ const treeTopicGuides = {
     answer: "Transfer detaches it from the sender. Keep a copy when the original must remain readable."
   },
   "2-types-and-interfaces": {
+    diagram: ["merge","id · number","title · string","Ticket interface","Render label"],
     format: "TypeScript",
     scene: "A ticket renderer requires an identifier and a display title from typed callers.",
     code: "interface Ticket { id:number; title:string }\nconst label = (t:Ticket) => t.title",
@@ -310,6 +344,7 @@ const treeTopicGuides = {
     answer: "Types disappear at compilation. Validate unknown data at runtime before trusting it."
   },
   "2-generics": {
+    diagram: ["decision","first<T>(rows)","Has rows?","First T","undefined"],
     format: "TypeScript",
     scene: "A reusable table helper preserves the caller's row type.",
     code: "function first<T>(rows:T[]): T | undefined {\n  return rows[0]\n}",
@@ -319,6 +354,7 @@ const treeTopicGuides = {
     answer: "An empty array has no first value. A nonempty tuple could instead require one."
   },
   "2-utility-types": {
+    diagram: ["flow","User type","Pick name + city","Make optional","Patch type"],
     format: "TypeScript",
     scene: "An account update accepts any subset of explicitly editable fields.",
     code: "type User = {id:number; name:string; city:string}\ntype Patch = Partial<Pick<User,'name' | 'city'>>",
@@ -328,6 +364,7 @@ const treeTopicGuides = {
     answer: "The type helps callers compile. Independently allowlist keys on the server."
   },
   "2-type-narrowing": {
+    diagram: ["decision","Result union","ok is true?","Read id","Read error"],
     format: "TypeScript",
     scene: "A result tag selects the fields safe to display after a search.",
     code: "type Result = {ok:true; id:number} | {ok:false; error:string}\nconst show = (r:Result) => r.ok ? r.id : r.error",
@@ -337,6 +374,7 @@ const treeTopicGuides = {
     answer: "Literal tags tie each case to specific fields. Optional fields alone can allow impossible combinations."
   },
   "2-currying": {
+    diagram: ["flow","Set 25% off","Capture rate","Price 80","Sale price 60"],
     format: "JavaScript",
     scene: "A shop configures one discount function for an entire campaign.",
     code: "const discount = rate => price => price * (1-rate)\nconst sale = discount(0.25)\nsale(80) // 60",
@@ -346,6 +384,7 @@ const treeTopicGuides = {
     answer: "Applying one argument returns a specialized function that remembers the configured rate."
   },
   "2-debouncing-and-throttling": {
+    diagram: ["flow","Key press","Clear old timer","250 ms pause","Search latest text"],
     format: "JavaScript",
     scene: "A city search waits for a typing pause before requesting suggestions.",
     code: "let timer\ninput.oninput = () => {\n  clearTimeout(timer)\n  timer = setTimeout(() => search(input.value),250)\n}",
@@ -355,6 +394,7 @@ const treeTopicGuides = {
     answer: "A scroll indicator needs periodic updates even during continuous activity. Debouncing can defer the entire update."
   },
   "2-memoization": {
+    diagram: ["decision","Route key","In cache?","Return distance","Measure + store"],
     format: "JavaScript",
     scene: "A route planner caches costly estimates across repeated selections.",
     code: "const cache = new Map()\nfunction distance(key) {\n  if (!cache.has(key)) cache.set(key,measure(key))\n  return cache.get(key)\n}",
@@ -364,6 +404,7 @@ const treeTopicGuides = {
     answer: "Include every input affecting the answer. Traffic-dependent estimates also require expiration."
   },
   "2-higher-order-functions": {
+    diagram: ["flow","User list","Test active","Keep matches","New array"],
     format: "JavaScript",
     scene: "A team directory selects active users with a predicate supplied to the collection operation.",
     prompt: "Does filtering alter the directory?",
@@ -372,6 +413,7 @@ const treeTopicGuides = {
     answer: "It accepts another function and calls it for each candidate. The predicate determines which elements survive."
   },
   "2-pure-functions": {
+    diagram: ["split","Original values","Original array","Copy with spread","Order retained","Sorted copy"],
     format: "JavaScript",
     scene: "A leaderboard sorts scores while preserving arrival order in its original array.",
     prompt: "Why include a comparison callback?",
@@ -380,6 +422,7 @@ const treeTopicGuides = {
     answer: "Sorting the input directly changes caller-owned data. Copying before sorting prevents that side effect."
   },
   "2-shallow-copy-and-deep-copy": {
+    diagram: ["split","Saved profile","Original address","Cloned address","City · Pune","City · Goa"],
     format: "JavaScript",
     scene: "A customer edits an address in a draft without touching the saved nested object.",
     code: "const saved = {address:{city:'Pune'}}\nconst draft = structuredClone(saved)\ndraft.address.city = 'Goa'",
@@ -389,6 +432,7 @@ const treeTopicGuides = {
     answer: "It supports cycles and many built-ins but rejects functions. Use explicit transformations for unsupported types."
   },
   "2-call-apply-and-bind": {
+    diagram: ["flow","[2, 7]","Apply","Max = 7"],
     format: "JavaScript",
     scene: "A weather widget supplies an array of readings to a function expecting individual arguments.",
     prompt: "How are arguments supplied to Math.max?",
@@ -397,6 +441,7 @@ const treeTopicGuides = {
     answer: "Apply invokes immediately with an array-like argument list. Bind returns a callable with a fixed receiver and optional leading arguments."
   },
   "2-event-bubbling-and-capturing": {
+    diagram: ["flow","Document capture","Record click","Target handler","Stop bubbling"],
     format: "JavaScript",
     scene: "An analytics listener records a click before the target stops bubbling.",
     code: "document.addEventListener('click',record,{capture:true})\nbutton.addEventListener('click',e => e.stopPropagation())",
@@ -406,6 +451,7 @@ const treeTopicGuides = {
     answer: "It affects event travel. Use preventDefault to cancel a cancelable default action."
   },
   "2-event-delegation": {
+    diagram: ["flow","Icon click","Bubble to list","Closest SKU button","Remove item"],
     format: "JavaScript",
     scene: "A list handles dynamically added removal buttons even when the user clicks an inner icon.",
     code: "list.onclick = e => {\n  const b = e.target.closest('button[data-sku]')\n  if (b && list.contains(b)) removeSku(b.dataset.sku)\n}",
@@ -415,6 +461,7 @@ const treeTopicGuides = {
     answer: "Bubbling delivers matching events to a stable element, avoiding listener setup per row."
   },
   "2-garbage-collection": {
+    diagram: ["flow","DOM node","WeakMap key","Last owner gone","Eligible for GC"],
     format: "JavaScript",
     scene: "A chart stores measurements for temporary DOM nodes without retaining them solely through the cache.",
     code: "const bounds = new WeakMap()\nbounds.set(bar, bar.getBoundingClientRect())",
@@ -424,6 +471,7 @@ const treeTopicGuides = {
     answer: "Enumeration would expose collection timing. A weak key alone does not keep an object reachable."
   },
   "2-modules-and-bundling": {
+    diagram: ["flow","Receipt request","Dynamic import","Load PDF module","Print order"],
     format: "JavaScript",
     scene: "A checkout imports its PDF generator only when a receipt is requested.",
     code: "const {print} = await import('./receipt.js')\nprint(order)",
@@ -433,6 +481,7 @@ const treeTopicGuides = {
     answer: "An additional network round trip and evaluation can delay printing. Provide loading feedback and recovery."
   },
   "2-iterators-and-generators": {
+    diagram: ["flow","ids()","Iterator","next()","Yield 1 and pause"],
     format: "JavaScript",
     scene: "A log viewer requests identifiers lazily instead of building a million-element array.",
     code: "function* ids() {\n  for (let n=1; n<=1e6; n++) yield n\n}\nids().next().value",
@@ -442,6 +491,7 @@ const treeTopicGuides = {
     answer: "The generator retains local state and its execution position until iteration resumes."
   },
   "2-proxy-and-reflect": {
+    diagram: ["flow","Property read","Proxy get trap","Log key","Reflect.get"],
     format: "JavaScript",
     scene: "A settings inspector records reads before forwarding them to the original object.",
     code: "const view = new Proxy(settings,{\n  get(target,key,receiver) {\n    log(key)\n    return Reflect.get(target,key,receiver)\n  }\n})",
@@ -451,6 +501,7 @@ const treeTopicGuides = {
     answer: "Inherited getters may depend on this. Reflect.get preserves the intended receiver."
   },
   "2-functional-programming": {
+    diagram: ["flow","All invoices","Keep paid","Sum cents","Paid total"],
     format: "JavaScript",
     scene: "A billing report selects paid invoices and sums their amounts without changing the input.",
     code: "const total = bills.filter(b => b.paid)\n  .reduce((sum,b) => sum + b.cents,0)",
@@ -460,6 +511,7 @@ const treeTopicGuides = {
     answer: "It defines an empty total. Reducing an empty array without one throws."
   },
   "2-object-oriented-programming": {
+    diagram: ["split","Meter class","Meter A","Meter B","Add · 15 min","Unchanged · 0 min"],
     format: "JavaScript",
     scene: "A parking meter exposes a controlled increment while hiding the balance.",
     code: "class Meter {\n  #minutes = 0\n  add() { return this.#minutes += 15 }\n}",
@@ -471,6 +523,7 @@ const treeTopicGuides = {
 
   // Data Structures and Algorithms
   "3-time-and-space-complexity": {
+    diagram: ["compare","n entries","n additions","2n entries","2n additions","Extra counters","One total"],
     format: "Python",
     scene: "An expense report sums a year of entries with one accumulator.",
     code: "total = 0\nfor cents in expenses:\n    total += cents",
@@ -480,6 +533,7 @@ const treeTopicGuides = {
     answer: "The scan performs twice the additions. Its number of extra accumulators stays constant."
   },
   "3-arrays-and-strings": {
+    diagram: ["compare","Dune","dune · index 0","Emma","emma · index 1"],
     format: "Python",
     scene: "A library precomputes searchable titles while preserving original spelling.",
     code: "titles = ['Dune', 'Emma']\nkeys = [s.casefold() for s in titles]",
@@ -489,6 +543,7 @@ const treeTopicGuides = {
     answer: "Strings are immutable. Extra storage avoids normalizing the same text on every search."
   },
   "3-linked-lists": {
+    diagram: ["flow","Current","New track","Old next"],
     format: "Python",
     scene: "A playlist inserts a track after the current one without moving later entries.",
     code: "new.next = current.next\ncurrent.next = new",
@@ -498,6 +553,7 @@ const treeTopicGuides = {
     answer: "Replacing the original link too early loses the rest of the chain. Given the current node, insertion takes constant time."
   },
   "3-stacks-and-queues": {
+    diagram: ["compare","FIFO · A, B","Serve A first","LIFO · A, B","Undo B first"],
     format: "Python",
     scene: "An editor undoes the latest change and serves the oldest print job.",
     code: "from collections import deque\njobs = deque(['A','B'])\njobs.popleft() # A\nhistory = ['A','B']\nhistory.pop() # B",
@@ -507,6 +563,7 @@ const treeTopicGuides = {
     answer: "Removing the first item of an array shifts later entries. A deque supports efficient operations at either end."
   },
   "3-hash-maps-and-sets": {
+    diagram: ["decision","Badge scan","Seen before?","Skip count","Record and count"],
     format: "Python",
     scene: "A registration desk ignores repeat scans while counting attendance.",
     code: "if badge not in seen:\n    seen.add(badge)\n    counts[room] = counts.get(room, 0) + 1",
@@ -516,6 +573,7 @@ const treeTopicGuides = {
     answer: "Use the pair of room and badge as the deduplication key."
   },
   "3-trees-and-binary-trees": {
+    diagram: ["split","Root · size 3","Left leaf · 1","Right leaf · 1"],
     format: "Python",
     scene: "A catalog counts nodes under both children of a binary partition.",
     code: "def size(n):\n    if n is None: return 0\n    return 1 + size(n.left) + size(n.right)",
@@ -525,6 +583,7 @@ const treeTopicGuides = {
     answer: "Recursion follows tree height. A skewed tree can require one frame per node."
   },
   "3-graphs": {
+    diagram: ["diamond","Start stop","North stop","East stop","Shared stop visited once"],
     format: "Python",
     scene: "A transit app visits stops once even when routes form loops.",
     code: "from collections import deque\nseen = {start}\nq = deque([start])\nwhile q:\n    for n in routes[q.popleft()]:\n        if n not in seen:\n            seen.add(n)\n            q.append(n)",
@@ -534,6 +593,7 @@ const treeTopicGuides = {
     answer: "It minimizes edge count. Different travel costs require a weighted algorithm."
   },
   "3-recursion": {
+    diagram: ["flow","Leaf","Parent","Root","Build path on return"],
     format: "Python",
     scene: "A breadcrumb follows parents until it reaches the root.",
     code: "def path(n):\n    if n is None: return []\n    return path(n.parent) + [n.name]",
@@ -543,6 +603,7 @@ const treeTopicGuides = {
     answer: "A parent cycle never reaches None. Validate links or track visited identifiers."
   },
   "3-searching-and-sorting": {
+    diagram: ["flow","20, 5, 10","5, 10, 20","Find ≥ 9","Index 1 · 10"],
     format: "Python",
     scene: "A booking service finds the first departure at or after minute nine.",
     code: "from bisect import bisect_left\ntimes = sorted([20,5,10])\nbisect_left(times,9) # 1",
@@ -552,6 +613,7 @@ const treeTopicGuides = {
     answer: "All earlier values are smaller. An index equal to length means no departure qualifies."
   },
   "3-sliding-window": {
+    diagram: ["flow","[2, 3, 4] = 9","Subtract 2","Add 8","[3, 4, 8] = 15"],
     format: "Python",
     scene: "A sensor updates the sum of the last three measurements without rescanning.",
     code: "a = [2,3,4,8]\ns = sum(a[:3])\ns += a[3] - a[0] # 15",
@@ -561,6 +623,7 @@ const treeTopicGuides = {
     answer: "One value enters and one leaves. The retained values are already included."
   },
   "3-two-pointers": {
+    diagram: ["split","Compare pair sum to target","Sum too low","Sum too high","Move left rightward","Move right leftward"],
     format: "Python",
     scene: "A matcher looks for two sorted prices totaling a gift card balance.",
     code: "i,j = 0,len(a)-1\nwhile i < j:\n    s = a[i]+a[j]\n    if s == target: break\n    if s < target: i += 1\n    else: j -= 1",
@@ -570,6 +633,7 @@ const treeTopicGuides = {
     answer: "Even its largest partner falls short. Sorted order rules out every smaller partner."
   },
   "3-dynamic-programming": {
+    diagram: ["merge","2 ways to step 2","3 ways to step 3","5 ways to step 4"],
     format: "Python",
     scene: "A kiosk counts ways to climb four stairs taking one or two at a time.",
     code: "ways = [1,1]\nfor i in range(2,5):\n    ways.append(ways[i-1]+ways[i-2])\nprint(ways[4]) # 5",
@@ -579,6 +643,7 @@ const treeTopicGuides = {
     answer: "Every path ends with a single or double step. Those disjoint groups cover all paths."
   },
   "3-greedy-algorithms": {
+    diagram: ["flow","Candidate talks","Sort by finish","Pick compatible","Update end time"],
     format: "Python",
     scene: "A venue accepts the earliest finishing compatible talk to maximize the session count.",
     code: "end = 0\nfor start,finish in sorted(talks,key=lambda t:t[1]):\n    if start >= end:\n        accept(start,finish)\n        end = finish",
@@ -588,6 +653,7 @@ const treeTopicGuides = {
     answer: "A short low-value talk could exclude a lucrative one. Weighted scheduling requires a different objective."
   },
   "3-backtracking": {
+    diagram: ["decision","Book a room","Rest fits?","Keep assignment","Undo and retry"],
     format: "Python",
     scene: "A scheduler recursively tries rooms and restores assignments after failed choices.",
     code: "def assign(left):\n    if not left: return True\n    for room in available(left[0]):\n        book(room,left[0])\n        if assign(left[1:]): return True\n        undo(room,left[0])\n    return False",
@@ -599,6 +665,7 @@ const treeTopicGuides = {
 
   // Git and Version Control
   "4-git-fundamentals": {
+    diagram: ["flow","Working files","Stage hunks","Review index","Commit snapshot"],
     format: "Git",
     scene: "A developer stages only a cart fix, leaving formatting edits out.",
     code: "git add -p -- cart.js\ngit diff --cached",
@@ -608,6 +675,7 @@ const treeTopicGuides = {
     answer: "Git records the staged snapshot. Unstaged changes remain in the working directory."
   },
   "4-github-and-gitlab": {
+    diagram: ["exchange","Local clone","Remote","Push commits","Fetch updates"],
     format: "Git",
     scene: "A team checks the destination of a local clone before sharing work.",
     prompt: "How do you distinguish fetch and push destinations?",
@@ -616,6 +684,7 @@ const treeTopicGuides = {
     answer: "It is a local name. A fork often has separate origin and upstream remotes."
   },
   "4-branching": {
+    diagram: ["split","Shared commit","main","Search branch","Stable release","Search experiment"],
     format: "Git",
     scene: "A search experiment proceeds independently from the release branch.",
     code: "git switch -c feature/search\ngit branch --show-current",
@@ -625,6 +694,7 @@ const treeTopicGuides = {
     answer: "A movable reference to a commit. New commits advance the checked-out branch."
   },
   "4-merging": {
+    diagram: ["merge","Current main","Search feature","Merge commits","Integrated main"],
     format: "Git",
     scene: "A maintainer incorporates reviewed search changes while preserving their history.",
     prompt: "Which branch receives the changes?",
@@ -633,6 +703,7 @@ const treeTopicGuides = {
     answer: "When the current tip is an ancestor of the incoming tip, Git can move the reference directly."
   },
   "4-rebasing": {
+    diagram: ["flow","Old feature tip","Find patches","Replay on main","New commit IDs"],
     format: "Git",
     scene: "A developer updates an unpublished branch before review.",
     prompt: "What should happen before replaying work?",
@@ -641,6 +712,7 @@ const treeTopicGuides = {
     answer: "Replayed changes have different parents. Rewriting shared history can disrupt collaborators."
   },
   "4-pull-requests": {
+    diagram: ["flow","Common base","Branch changes","Review diff","Pull request"],
     format: "Git",
     scene: "A reviewer inspects the changes since a checkout branch diverged from main.",
     code: "git diff origin/main...HEAD\ngit log --oneline origin/main..HEAD",
@@ -650,6 +722,7 @@ const treeTopicGuides = {
     answer: "It compares the merge base to the proposed head, isolating changes introduced on that branch."
   },
   "4-merge-conflicts": {
+    diagram: ["merge","Main discount","Feature discount","Reconcile both rules","Stage resolution"],
     format: "Git",
     scene: "Two branches change a discount rule. The developer reconciles both requirements and checks for conflict markers.",
     prompt: "How do you finish a resolved merge?",
@@ -658,6 +731,7 @@ const treeTopicGuides = {
     answer: "Text checks cannot validate the business rule. Test both requirements in combination."
   },
   "4-cherry-picking": {
+    diagram: ["merge","Support branch","Selected patch","New support commit"],
     format: "Git",
     scene: "A support release needs one correction without the rest of a feature.",
     code: "git cherry-pick \"$FIX_COMMIT\"",
@@ -667,6 +741,7 @@ const treeTopicGuides = {
     answer: "It may rely on an earlier dependency absent from the destination branch."
   },
   "4-git-stash": {
+    diagram: ["flow","Search draft","Stash changes","Support work","Apply draft"],
     format: "Git",
     scene: "An urgent support request interrupts an unfinished search draft. The developer parks it temporarily.",
     prompt: "Does apply remove the saved entry?",
@@ -675,6 +750,7 @@ const treeTopicGuides = {
     answer: "Tracked changes are included. Request inclusion of untracked files for new draft files."
   },
   "4-git-hooks": {
+    diagram: ["decision","Staged changes","Hook passed?","Create commit","Fix staged files"],
     format: "Shell",
     scene: "A local pre-commit check flags whitespace problems in staged files.",
     code: "#!/bin/sh\n# .git/hooks/pre-commit\ngit diff --cached --check",
@@ -684,6 +760,7 @@ const treeTopicGuides = {
     answer: "Local hooks may differ or be skipped. Run required checks on the shared integration service."
   },
   "4-code-reviews": {
+    diagram: ["flow","Diff summary","Billing changes","Test edge cases","Review decision"],
     format: "Git",
     scene: "A reviewer checks whether a small invoice fix unexpectedly touches other modules.",
     code: "git diff --stat origin/main...HEAD\ngit diff origin/main...HEAD -- billing/",
@@ -693,6 +770,7 @@ const treeTopicGuides = {
     answer: "Inspect the requirement, error paths and test coverage. Unchanged callers can also depend on old behavior."
   },
   "4-versioning-and-releases": {
+    diagram: ["flow","Search fix","Commit","Tag v1.2.1","Release build"],
     format: "Git",
     scene: "Support reproduces an empty-search fix from the exact tagged patch release.",
     prompt: "What makes an annotated tag useful?",
@@ -703,6 +781,7 @@ const treeTopicGuides = {
 
   // HTML, CSS and UI Development
   "5-semantic-html": {
+    diagram: ["split","Help page","Navigation","Main region","Returns link","Returns heading"],
     format: "HTML",
     scene: "A help page exposes a named navigation landmark so keyboard users can jump to returns.",
     code: "<nav aria-label=\"Help\"><a href=\"#returns\">Returns</a></nav>\n<main><h1 id=\"returns\">Returns</h1></main>",
@@ -712,6 +791,7 @@ const treeTopicGuides = {
     answer: "It navigates to a destination and supports native keyboard and browser link actions."
   },
   "5-forms-and-validation": {
+    diagram: ["decision","Email input","Format valid?","Server checks","Browser feedback"],
     format: "HTML",
     scene: "A sign-up form catches missing email addresses before submission.",
     code: "<label>Email <input type=\"email\" required name=\"email\"></label>",
@@ -721,6 +801,7 @@ const treeTopicGuides = {
     answer: "Other clients can omit browser checks. The endpoint must validate each request."
   },
   "5-css-box-model": {
+    diagram: ["layers","Border · 240 px","Padding box · 238 px","Content · 206 px"],
     format: "CSS",
     scene: "A sidebar stays 240 pixels wide after adding padding and a border.",
     code: "aside { box-sizing:border-box; width:240px; padding:16px; border:1px solid }",
@@ -730,6 +811,7 @@ const treeTopicGuides = {
     answer: "Padding and borders consume 34 pixels in total, leaving 206."
   },
   "5-flexbox-and-grid": {
+    diagram: ["split","Shop layout","Grid","Flexbox","Card columns","Action row"],
     format: "CSS",
     scene: "A store aligns cards in columns and distributes actions within each card.",
     code: ".products { display:grid; grid-template-columns:repeat(3,1fr) }\n.actions { display:flex; gap:8px }",
@@ -739,6 +821,7 @@ const treeTopicGuides = {
     answer: "Grid aligns shared tracks across rows. Flex distributes space along an individual row."
   },
   "5-responsive-design": {
+    diagram: ["compare","Narrow wall","One column","Wide wall","Auto-fit columns"],
     format: "CSS",
     scene: "A photo wall adds columns whenever another card fits.",
     code: ".wall { display:grid; gap:1rem; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)) }",
@@ -748,6 +831,7 @@ const treeTopicGuides = {
     answer: "Auto-fit collapses them so occupied tracks can share the remaining space."
   },
   "5-media-queries": {
+    diagram: ["decision","News viewport","At least 55 rem?","Article + sidebar","Stacked blocks"],
     format: "CSS",
     scene: "A newspaper adds a sidebar once two readable columns fit.",
     code: "@media (min-width:55rem) {\n  .news { display:grid; grid-template-columns:2fr 1fr }\n}",
@@ -757,6 +841,7 @@ const treeTopicGuides = {
     answer: "Resize with actual content and observe when text, images or controls become cramped."
   },
   "5-css-animations": {
+    diagram: ["decision","Upload complete","Motion allowed?","Fade in mark","Show immediately"],
     format: "CSS",
     scene: "A completion mark fades in after upload while respecting reduced motion.",
     code: "@keyframes appear { from { opacity:0 } to { opacity:1 } }\n@media (prefers-reduced-motion:no-preference) {\n  .done { animation:appear .2s ease-out }\n}",
@@ -766,6 +851,7 @@ const treeTopicGuides = {
     answer: "It can often be composited without recalculating surrounding geometry. Profile on the target device."
   },
   "5-tailwind-css": {
+    diagram: ["compare","Base utilities","flex-col","Medium screen","md:flex-row"],
     format: "HTML",
     scene: "A pricing panel stacks on phones and becomes horizontal on wider screens.",
     code: "<div class=\"flex flex-col gap-4 md:flex-row\">…</div>",
@@ -775,6 +861,7 @@ const treeTopicGuides = {
     answer: "The unprefixed column rule remains active until the responsive override matches."
   },
   "5-scss": {
+    diagram: ["flow","$space = 8px","Multiply by 2","16px padding"],
     format: "SCSS",
     scene: "A card computes twice the base spacing at build time, yielding sixteen pixels of padding.",
     prompt: "Which browser calculation is required?",
@@ -783,6 +870,7 @@ const treeTopicGuides = {
     answer: "Sass evaluates during compilation. CSS custom properties support runtime changes."
   },
   "5-material-ui": {
+    diagram: ["flow","Theme","Button variant","Save action"],
     format: "JSX",
     scene: "A settings form emphasizes its primary save action using a contained button.",
     prompt: "How does the variant affect reuse?",
@@ -791,6 +879,7 @@ const treeTopicGuides = {
     answer: "A theme component override lets every screen inherit the same design decision."
   },
   "5-shadcn-ui": {
+    diagram: ["flow","Local button","Outline style","Preview"],
     format: "JSX",
     scene: "A team reuses a locally maintained outline button for secondary actions.",
     code: "import { Button } from '@/components/ui/button'\nconst preview = <Button variant=\"outline\">Preview</Button>",
@@ -800,6 +889,7 @@ const treeTopicGuides = {
     answer: "The application owns the local source and must review upstream fixes against customizations."
   },
   "5-accessibility": {
+    diagram: ["merge","Name · Bookmark","State · pressed","Accessible toggle"],
     format: "HTML",
     scene: "A bookmark button exposes both its action and its current state.",
     code: "<button aria-label=\"Bookmark\" aria-pressed=\"true\">★</button>",
@@ -809,6 +899,7 @@ const treeTopicGuides = {
     answer: "The pressed state announces the change while the name identifies the same control."
   },
   "5-design-systems": {
+    diagram: ["fan","Action color token","Buy button","Checkout","Confirm"],
     format: "CSS",
     scene: "A store changes every purchase button through one semantic token.",
     code: ":root { --action:#1746a2; }\n.buy { background:var(--action); color:white }",
@@ -818,6 +909,7 @@ const treeTopicGuides = {
     answer: "A role survives palette changes and identifies components that share contrast requirements."
   },
   "5-figma-integration": {
+    diagram: ["flow","Design gap","Spacing token","CSS variable","Tile grid"],
     format: "CSS",
     scene: "A designer hands off a sixteen-pixel tile gap. The developer maps it to the spacing scale.",
     code: ":root { --space-4:1rem }\n.tiles { display:grid; gap:var(--space-4) }",
@@ -827,6 +919,7 @@ const treeTopicGuides = {
     answer: "Compare wrapping, spacing and states at several sizes using real content and matching fonts."
   },
   "5-mobile-first-development": {
+    diagram: ["compare","Below 48 rem","One field per row","48 rem or wider","Two columns"],
     format: "CSS",
     scene: "A booking form starts with one column before placing related fields side by side on larger screens.",
     prompt: "What changes at the breakpoint?",
@@ -837,6 +930,7 @@ const treeTopicGuides = {
 
   // React.js
   "6-jsx": {
+    diagram: ["flow","Title string","JSX expression","Escape markup","Heading text"],
     format: "React · JSX",
     scene: "A search result displays user-entered angle brackets as literal text.",
     code: "const heading = <h2>{result.title}</h2>",
@@ -846,6 +940,7 @@ const treeTopicGuides = {
     answer: "JSX escapes text interpolation. Rendering arbitrary markup requires a separate trusted sanitization process."
   },
   "6-components": {
+    diagram: ["split","Price component","250 cents","500 cents","Display 2.50","Display 5.00"],
     format: "React · JSX",
     scene: "A catalog renders one price component with different cents values per product.",
     code: "function Price({cents}) {\n  return <span>{(cents/100).toFixed(2)}</span>\n}",
@@ -855,6 +950,7 @@ const treeTopicGuides = {
     answer: "JSX treats lowercase tags as intrinsic elements and capitalized names as component references."
   },
   "6-props-and-state": {
+    diagram: ["merge","Product name prop","Quantity state","Cart row","Name × count"],
     format: "React · JSX",
     scene: "A cart row receives its name and tracks its own quantity.",
     code: "function Row({name}) {\n  const [n,set] = useState(1)\n  return <button onClick={() => set(v => v+1)}>{name} × {n}</button>\n}",
@@ -864,6 +960,7 @@ const treeTopicGuides = {
     answer: "When the cart total also needs it, move state to the nearest shared owner."
   },
   "6-conditional-rendering": {
+    diagram: ["decision","Unread count > 0?","Show badge","Hide badge"],
     format: "React · JSX",
     scene: "A notification badge disappears when no messages remain.",
     code: "{unread > 0 && <Badge count={unread} />}",
@@ -873,6 +970,7 @@ const treeTopicGuides = {
     answer: "A numeric zero at the left of a logical AND returns zero, which React can display."
   },
   "6-usestate-and-useeffect": {
+    diagram: ["cycle","Select room","Update state","Sync feed","Clean up on switch"],
     format: "React · JSX",
     scene: "A room picker stores its selection and synchronizes a live subscription with it.",
     code: "const [room,setRoom] = useState('sales')\nuseEffect(() => {\n  const c = connect(room)\n  return () => c.close()\n}, [room])",
@@ -882,6 +980,7 @@ const treeTopicGuides = {
     answer: "Each room change starts another subscription. Cleanup prevents messages from the earlier room."
   },
   "6-useref-and-usecontext": {
+    diagram: ["compare","Field ref","Focus input","Theme context","Render colors"],
     format: "React · JSX",
     scene: "An editor reads the current theme and retains a field handle for a keyboard shortcut.",
     prompt: "How does the field receive focus?",
@@ -890,6 +989,7 @@ const treeTopicGuides = {
     answer: "A changed context value updates consumers. Assigning a ref alone schedules no render."
   },
   "6-usememo-and-usecallback": {
+    diagram: ["compare","useMemo","Cached result","useCallback","Stable function"],
     format: "React · JSX",
     scene: "A memoized list receives filtered products and a stable selection callback.",
     code: "const items = useMemo(() => filter(rows,q),[rows,q])\nconst pick = useCallback(id => onPick(id),[onPick])",
@@ -899,6 +999,7 @@ const treeTopicGuides = {
     answer: "One retains a calculated result. The other retains function identity while dependencies compare equal."
   },
   "6-usereducer": {
+    diagram: ["merge","Previous state","Send action","Reducer","Pending, no error"],
     format: "JavaScript",
     scene: "A checkout models submission and failure as explicit transitions so retries clear old errors.",
     code: "function reduce(s,a) {\n  if (a.type === 'send') return {pending:true,error:null}\n  if (a.type === 'fail') return {pending:false,error:a.error}\n  return s\n}",
@@ -908,6 +1009,7 @@ const treeTopicGuides = {
     answer: "Pure transitions can be tested and repeated without causing duplicate requests."
   },
   "6-custom-hooks": {
+    diagram: ["split","useClock","Clock A","Clock B","Timer A","Timer B"],
     format: "React · JSX",
     scene: "Several clocks share ticking logic and release their timers on removal.",
     code: "function useClock() {\n  const [now,set] = useState(Date.now)\n  useEffect(() => {\n    const id = setInterval(() => set(Date.now()),1000)\n    return () => clearInterval(id)\n  },[])\n  return now\n}",
@@ -917,6 +1019,7 @@ const treeTopicGuides = {
     answer: "Each call has independent state and effects. A shared provider can own a single subscription."
   },
   "6-virtual-dom": {
+    diagram: ["merge","Earlier price · 12","New price · 12","Compare elements","Reuse text node"],
     format: "React · JSX",
     scene: "A quote component renders an unchanged price and can reuse its existing text node.",
     code: "const quote = price => <span>{price}</span>\nconst before = quote(12)\nconst after = quote(12)",
@@ -926,6 +1029,7 @@ const treeTopicGuides = {
     answer: "React compares type, position and keys before deciding which changes to commit."
   },
   "6-reconciliation": {
+    diagram: ["compare","Task A · key 7","Editor 7 retained","Task B · key 9","Editor 9 retained"],
     format: "React · JSX",
     scene: "Reordering a task list preserves each row's draft by using stable identifiers.",
     code: "{tasks.map(t => <Editor key={t.id} task={t} />)}",
@@ -935,6 +1039,7 @@ const treeTopicGuides = {
     answer: "Positions can refer to different tasks after sorting while component state follows the retained key."
   },
   "6-react-fiber": {
+    diagram: ["split","Input event","Urgent work","Transition","Update field","Render report"],
     format: "React · JSX",
     scene: "A report refresh runs at lower priority than typing in its filter.",
     code: "setText(value)\nstartTransition(() => setReportQuery(value))",
@@ -944,6 +1049,7 @@ const treeTopicGuides = {
     answer: "React models rendering as units of work with priorities. It can restart rendering before committing a consistent tree."
   },
   "6-render-and-commit": {
+    diagram: ["flow","Render tooltip","Commit DOM","Measure width","Paint position"],
     format: "React · JSX",
     scene: "A tooltip measures its target after the new DOM is ready.",
     code: "useLayoutEffect(() => {\n  setWidth(ref.current.getBoundingClientRect().width)\n},[label])",
@@ -953,6 +1059,7 @@ const treeTopicGuides = {
     answer: "React may restart rendering before committing. A layout effect observes committed nodes before paint."
   },
   "6-higher-order-components": {
+    diagram: ["decision","Wrapped screen","Busy?","Show spinner","Forward props"],
     format: "React · JSX",
     scene: "Admin screens share a loading wrapper.",
     code: "const withLoading = View => function Screen({busy,...props}) {\n  return busy ? <Spinner /> : <View {...props} />\n}",
@@ -962,6 +1069,7 @@ const treeTopicGuides = {
     answer: "Construct it outside render. Creating a new component type each time can reset its subtree."
   },
   "6-portals": {
+    diagram: ["compare","React parent","Dialog context","DOM container","Dialog in body"],
     format: "React · JSX",
     scene: "A modal escapes its table's clipping container and keeps the React theme.",
     code: "createPortal(<Dialog/>,document.body)",
@@ -971,6 +1079,7 @@ const treeTopicGuides = {
     answer: "They follow the React tree even when the DOM places the dialog elsewhere."
   },
   "6-suspense": {
+    diagram: ["decision","Read reviews","Data ready?","Show reviews","Show fallback"],
     format: "JavaScript",
     scene: "A slow reviews widget shows a placeholder while the rest of a product page stays visible.",
     code: "<Suspense fallback={<Skeleton/>}><Reviews/></Suspense>",
@@ -980,6 +1089,7 @@ const treeTopicGuides = {
     answer: "Boundaries respond to suspending children such as lazy modules. Effect-driven reads need explicit loading state."
   },
   "6-error-boundaries": {
+    diagram: ["decision","Chart render","Render failed?","Local fallback","Chart content"],
     format: "React · JSX",
     scene: "A broken chart shows a fallback while the rest of a dashboard remains usable.",
     code: "class Boundary extends React.Component {\n  state = {failed:false}\n  static getDerivedStateFromError() { return {failed:true} }\n  render() { return this.state.failed ? <p>Chart unavailable</p> : this.props.children }\n}",
@@ -989,6 +1099,7 @@ const treeTopicGuides = {
     answer: "Event handlers run outside descendant rendering. Handle their failures separately."
   },
   "6-memoization": {
+    diagram: ["decision","Parent update","Same props only?","Reuse row","Render row"],
     format: "React · JSX",
     scene: "A dashboard skips rendering rows whose names stay unchanged while its parent updates.",
     code: "const Row = memo(function Row({name}) {\n  return <li>{name}</li>\n})",
@@ -998,6 +1109,7 @@ const treeTopicGuides = {
     answer: "Local state, context changes and new prop identities can all invalidate the previous result."
   },
   "6-lazy-loading": {
+    diagram: ["flow","Open analytics","Request chart","Show fallback","Chart ready"],
     format: "React · JSX",
     scene: "An analytics tab requests its chart module only when opened.",
     code: "const Chart = lazy(() => import('./Chart'))\n// Inside a Suspense boundary\nreturn open ? <Chart/> : null",
@@ -1007,6 +1119,7 @@ const treeTopicGuides = {
     answer: "Stable component identity preserves state across renders and avoids creating fresh wrappers."
   },
   "6-code-splitting": {
+    diagram: ["split","Receipt app","Initial load","Export click","Core bundle","PDF chunk"],
     format: "JavaScript",
     scene: "A receipt exporter loads a PDF library only on demand.",
     code: "async function download(order) {\n  const {makePDF} = await import('./pdf')\n  return makePDF(order)\n}",
@@ -1016,6 +1129,7 @@ const treeTopicGuides = {
     answer: "Inspect production chunks and network requests. Check that the initial page excludes the exporter."
   },
   "6-react-profiler": {
+    diagram: ["flow","Filter results","Render table","Profiler callback","Duration report"],
     format: "React · JSX",
     scene: "A developer measures the cost of filtering ten thousand results.",
     prompt: "What does the profiler identifier do?",
@@ -1024,6 +1138,7 @@ const treeTopicGuides = {
     answer: "The first records work for this update. The second estimates the subtree cost without memoization."
   },
   "6-component-lifecycle": {
+    diagram: ["flow","Mount panel","Follow game A","Game changes","Unsubscribe A","Follow game B","Unmount · stop"],
     format: "React · JSX",
     scene: "A score panel changes feeds when the game changes and unsubscribes when removed.",
     code: "useEffect(() => {\n  const off = follow(gameId,setScore)\n  return off\n},[gameId])",
@@ -1033,6 +1148,7 @@ const treeTopicGuides = {
     answer: "Strict Mode exercises an extra setup and cleanup cycle to reveal missing cleanup."
   },
   "6-controlled-and-uncontrolled-components": {
+    diagram: ["compare","Search field","React value","Nickname field","DOM value"],
     format: "React · JSX",
     scene: "Search updates a preview immediately while the nickname is read only at submission.",
     code: "<>\n  <input value={query} onChange={e => setQuery(e.target.value)}/>\n  <input name=\"nickname\" defaultValue=\"Guest\"/>\n</>",
@@ -1042,6 +1158,7 @@ const treeTopicGuides = {
     answer: "The input remains controlled from the start, avoiding a mode switch when typing begins."
   },
   "6-props-drilling": {
+    diagram: ["flow","Layout","Toolbar","Avatar"],
     format: "React · JSX",
     scene: "A toolbar passes reader data through to an avatar.",
     code: "function Toolbar({reader}) { return <Avatar reader={reader}/> }",
@@ -1051,6 +1168,7 @@ const treeTopicGuides = {
     answer: "Short paths make dependencies visible. Context helps when numerous intermediate layers just forward data."
   },
   "6-state-lifting": {
+    diagram: ["split","Celsius state · 20","Celsius input","Convert °C to °F","Display 20","Display 68"],
     format: "React · JSX",
     scene: "Temperature inputs share one value stored in their parent.",
     code: "const [c,setC] = useState(20)\nreturn <><Input value={c} onChange={setC}/><Output value={c*9/5+32}/></>",
@@ -1060,6 +1178,7 @@ const treeTopicGuides = {
     answer: "One canonical value avoids synchronization bugs between two separately stored temperatures."
   },
   "6-react-router": {
+    diagram: ["flow","/invoices/8","Match :id","Read id = 8","Invoice screen"],
     format: "React · JSX",
     scene: "A dashboard opens invoices without a document reload and preserves shareable URLs.",
     code: "<Routes><Route path=\"/invoices/:id\" element={<Invoice/>}/></Routes>",
@@ -1069,6 +1188,7 @@ const treeTopicGuides = {
     answer: "Refreshing sends the URL to the server before client routing runs."
   },
   "6-react-hook-form": {
+    diagram: ["decision","Email register","Required field filled?","Run submit","Field error"],
     format: "React · JSX",
     scene: "A registration form connects a required field to submission validation.",
     code: "const {register, handleSubmit} = useForm()\nreturn <form onSubmit={handleSubmit(save)}><input {...register('email',{required:true})}/><button>Join</button></form>",
@@ -1078,6 +1198,7 @@ const treeTopicGuides = {
     answer: "It supplies the field name, ref and events used to collect values and apply validation."
   },
   "6-component-composition": {
+    diagram: ["split","Panel","Search form","Report"],
     format: "React · JSX",
     scene: "A reusable panel hosts a search form and a report together.",
     code: "function Panel({children}) { return <section>{children}</section> }\n<Panel><Search/><Report/></Panel>",
@@ -1087,6 +1208,7 @@ const treeTopicGuides = {
     answer: "The caller can combine content without the container knowing every possible layout."
   },
   "6-compound-components": {
+    diagram: ["split","Tabs root","Tab value A","Panel value A","Select A","Show A"],
     format: "React · JSX",
     scene: "A tabs root coordinates selection while callers arrange their own panels.",
     code: "<Tabs><Tabs.List><Tabs.Tab value=\"a\">A</Tabs.Tab></Tabs.List>\n<Tabs.Panel value=\"a\">Details</Tabs.Panel></Tabs>",
@@ -1096,6 +1218,7 @@ const treeTopicGuides = {
     answer: "Each root supplies its own context. Descendants read the nearest provider's value."
   },
   "6-concurrent-rendering": {
+    diagram: ["split","Query update","Immediate","Deferred","Text field","Filtered results"],
     format: "React · JSX",
     scene: "A costly results list lags behind the input while typing stays responsive.",
     code: "const deferred = useDeferredValue(query)\nreturn <MemoResults query={deferred}/>",
@@ -1105,6 +1228,7 @@ const treeTopicGuides = {
     answer: "It changes render priority. Request frequency still requires an independent strategy."
   },
   "6-react-server-components": {
+    diagram: ["flow","Server database","Book component","Public props","Client button"],
     format: "React · JSX",
     scene: "A catalog reads a database on the server and passes only public fields to a client button.",
     code: "async function Book({id}) {\n  const book = await db.books.find(id)\n  return <SaveButton id={book.id} title={book.title}/>\n}",
@@ -1114,6 +1238,7 @@ const treeTopicGuides = {
     answer: "Rendered output and serialized props can reach the client. Keep secrets and private data server-side."
   },
   "6-optimistic-ui": {
+    diagram: ["decision","Pending comment","Save accepted?","Confirmed list","Roll back"],
     format: "React · JSX",
     scene: "A comment appears immediately while the save action runs. Failure leaves the confirmed list unchanged.",
     code: "const [shown,add] = useOptimistic(comments,(list,c) => [...list,c])\nasync function submit(c) {\n  add(c)\n  await saveAndRefresh(c)\n} // inside an Action",
@@ -1125,6 +1250,7 @@ const treeTopicGuides = {
 
   // Next.js
   "7-app-router": {
+    diagram: ["split","Books layout","Shared menu","Child slot","Menu persists","Route changes"],
     format: "Next.js · JSX",
     scene: "A bookstore shares navigation while replacing the active page.",
     code: "// app/books/layout.jsx\nexport default function Books({children}) {\n  return <main><Menu/>{children}</main>\n}",
@@ -1134,6 +1260,7 @@ const treeTopicGuides = {
     answer: "A page file supplies the route UI. The layout wraps its descendants."
   },
   "7-pages-router": {
+    diagram: ["exchange","Browser","Pages server","Request /news","HTML + page props"],
     format: "Next.js · JSX",
     scene: "A legacy news page reads a headline on each request.",
     code: "// pages/news.jsx\nexport async function getServerSideProps() {\n  return {props:{title:await headline()}}\n}\nexport default function News({title}) { return <h1>{title}</h1> }",
@@ -1143,6 +1270,7 @@ const treeTopicGuides = {
     answer: "Page props are serialized for the browser. Return only public fields."
   },
   "7-file-based-routing": {
+    diagram: ["flow","app","help / faq","page.jsx","/help/faq"],
     format: "Next.js · JSX",
     scene: "A support team adds an FAQ by creating a page in the help directory.",
     code: "// app/help/faq/page.jsx\nexport default function FAQ() { return <h1>FAQ</h1> }",
@@ -1152,6 +1280,7 @@ const treeTopicGuides = {
     answer: "The directories supply the segments and page exposes /help/faq."
   },
   "7-dynamic-routing": {
+    diagram: ["flow","/products/42","Match [id]","Read id = 42","Product view"],
     format: "Next.js · JSX",
     scene: "A store renders thousands of items from one parameterized route.",
     code: "// app/products/[id]/page.jsx\nexport default async function Page({params}) {\n  const {id} = await params\n  return <Product id={id}/>\n}",
@@ -1161,6 +1290,7 @@ const treeTopicGuides = {
     answer: "Validate the parameter and return a missing-resource response if lookup fails."
   },
   "7-nested-routing": {
+    diagram: ["split","Account layout","Profile","Billing"],
     format: "Next.js · JSX",
     scene: "An account rail persists between profile and billing pages.",
     code: "// app/account/layout.jsx\nexport default function Account({children}) {\n  return <><AccountNav/>{children}</>\n}",
@@ -1170,6 +1300,7 @@ const treeTopicGuides = {
     answer: "The router supplies the matching descendant through the layout's children slot."
   },
   "7-layouts-and-templates": {
+    diagram: ["compare","Shared layout","Keep state","New template key","Remount step"],
     format: "Next.js · JSX",
     scene: "A survey resets its local animation as the active step changes.",
     code: "// app/survey/template.jsx\nexport default function Step({children}) { return <FadeIn>{children}</FadeIn> }",
@@ -1179,6 +1310,7 @@ const treeTopicGuides = {
     answer: "Templates receive new keys on relevant navigations and remount their subtree. Shared layouts preserve state."
   },
   "7-server-components": {
+    diagram: ["flow","Database","Server read","Book titles","Rendered list"],
     format: "Next.js · JSX",
     scene: "A library renders titles without shipping its database client.",
     code: "export default async function Books() {\n  const books = await db.book.findMany()\n  return books.map(b => <p key={b.id}>{b.title}</p>)\n}",
@@ -1188,6 +1320,7 @@ const treeTopicGuides = {
     answer: "A small Client Component can own interaction while data reads stay server-side."
   },
   "7-client-components": {
+    diagram: ["flow","Client boundary","Button mounts","User clicks","Print dialog"],
     format: "Next.js · JSX",
     scene: "A print button needs browser access on click. The surrounding report stays on the server.",
     prompt: "When is print actually invoked?",
@@ -1196,6 +1329,7 @@ const treeTopicGuides = {
     answer: "Client components may be prerendered. Access browser APIs in an event or effect."
   },
   "7-server-actions": {
+    diagram: ["flow","Bookmark click","Server action","Check access","Save article"],
     format: "JavaScript",
     scene: "A signed-in reader bookmarks an article through a server mutation.",
     code: "'use server'\nexport async function bookmark(id) {\n  const user = await requireUser()\n  await saveAllowedArticle(user.id,id)\n}",
@@ -1205,6 +1339,7 @@ const treeTopicGuides = {
     answer: "Callers control arguments. Verify identity, input and resource access on every invocation."
   },
   "7-route-handlers": {
+    diagram: ["exchange","Monitor","Route handler","GET /status","200 · Healthy JSON"],
     format: "JavaScript",
     scene: "A monitoring tool reads a health endpoint without loading a page.",
     code: "// app/status/route.js\nexport function GET() { return Response.json({healthy:true}) }",
@@ -1214,6 +1349,7 @@ const treeTopicGuides = {
     answer: "It returns an HTTP response that non-UI clients can consume directly."
   },
   "7-middleware-and-request-interception": {
+    diagram: ["decision","Dashboard request","Session cookie?","Verify session","Redirect to login"],
     format: "JavaScript",
     scene: "A request filter redirects readers missing a session before opening a private dashboard.",
     code: "function gate(req) {\n  if (!req.cookies.has('session'))\n    return Response.redirect(new URL('/login',req.url))\n}",
@@ -1223,6 +1359,7 @@ const treeTopicGuides = {
     answer: "A cookie can be invalid or expired. Protected reads must verify sessions and permissions."
   },
   "7-data-fetching": {
+    diagram: ["diamond","Dashboard","Get profile","Get items","Render both results"],
     format: "JavaScript",
     scene: "A dashboard starts inventory and profile reads together. Neither depends on the other's result.",
     prompt: "Why can parallel reads reduce latency?",
@@ -1231,6 +1368,7 @@ const treeTopicGuides = {
     answer: "Wait when the second request needs an identifier or authorization decision from the first."
   },
   "7-caching-and-revalidation": {
+    diagram: ["flow","Save headline","Commit write","Invalidate /news","Refresh listing"],
     format: "JavaScript",
     scene: "After a headline change the editor invalidates the listing so later visits see the update.",
     code: "import { revalidatePath } from 'next/cache'\nawait updateHeadline(id,title)\nrevalidatePath('/news')",
@@ -1240,6 +1378,7 @@ const treeTopicGuides = {
     answer: "Refreshing earlier could cache the previous value again. Check other routes that reuse the record."
   },
   "7-metadata-and-seo": {
+    diagram: ["split","Exhibit metadata","Title","Description","Browser tab","Page summary"],
     format: "JavaScript",
     scene: "A museum supplies a searchable title and description for its exhibit.",
     code: "export const metadata = {\n  title:'Bronze Gallery',\n  description:'Visit the bronze collection.'\n}",
@@ -1249,6 +1388,7 @@ const treeTopicGuides = {
     answer: "A shared route serving many exhibits can derive titles and canonical URLs from each record."
   },
   "7-image-optimization": {
+    diagram: ["flow","800 × 500","Reserve 8:5","Fetch photo","Fill space"],
     format: "Next.js · JSX",
     scene: "A gallery reserves space before downloading a photograph.",
     code: "<Image src=\"/bay.jpg\" alt=\"Boats\" width={800} height={500}/>",
@@ -1258,6 +1398,7 @@ const treeTopicGuides = {
     answer: "Intrinsic aspect ratio allows the browser to reserve space and reduce layout movement."
   },
   "7-font-optimization": {
+    diagram: ["flow","Choose Inter","Latin subset","Font class","Article text"],
     format: "Next.js · JSX",
     scene: "A multilingual blog applies a selected font to Latin articles.",
     code: "import { Inter } from 'next/font/google'\nconst face = Inter({subsets:['latin']})\nconst article = <article className={face.className}>{body}</article>",
@@ -1267,6 +1408,7 @@ const treeTopicGuides = {
     answer: "Different glyph metrics change wrapping. Test slow loads with a compatible fallback."
   },
   "7-streaming": {
+    diagram: ["split","Travel page","Itinerary","Fare lookup","Show now","Stream later"],
     format: "Next.js · JSX",
     scene: "A travel page displays the itinerary while live fares load.",
     code: "<><Itinerary/><Suspense fallback={<p>Checking fares…</p>}><Fares/></Suspense></>",
@@ -1276,6 +1418,7 @@ const treeTopicGuides = {
     answer: "Inside the suspended subtree. Awaiting it before returning the boundary blocks the initial shell."
   },
   "7-loading-and-error-handling": {
+    diagram: ["decision","Report segment","Render failed?","Retry boundary","Show report"],
     format: "Next.js · JSX",
     scene: "A failed report offers a retry while navigation remains usable.",
     code: "// app/reports/error.jsx\n'use client'\nexport default function Failure({reset}) {\n  return <button onClick={reset}>Retry report</button>\n}",
@@ -1285,6 +1428,7 @@ const treeTopicGuides = {
     answer: "Pending work needs a temporary fallback. A thrown render error needs a recovery boundary."
   },
   "7-internationalization": {
+    diagram: ["merge","Amount · 123456","en-IN · INR","Intl formatter","₹1,23,456.00"],
     format: "JavaScript",
     scene: "A shop formats one stored amount according to its visitor's locale.",
     code: "new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(123456)",
@@ -1294,6 +1438,7 @@ const treeTopicGuides = {
     answer: "Otherwise one visitor may receive markup formatted for a different language."
   },
   "7-deployment": {
+    diagram: ["flow","Source files","Build","Start server","Production check"],
     format: "Shell",
     scene: "A team checks a production build before accepting traffic.",
     code: "npm run build\nnpm run start",
@@ -1305,6 +1450,7 @@ const treeTopicGuides = {
 
   // Rendering Strategies
   "8-csr": {
+    diagram: ["flow","HTML shell","Load JS","Fetch account","Dashboard"],
     format: "React · JSX",
     scene: "A private dashboard builds its UI in the browser after account data loads.",
     code: "const root = createRoot(document.getElementById('app'))\nroot.render(<Dashboard/>)",
@@ -1314,6 +1460,7 @@ const treeTopicGuides = {
     answer: "The browser may need to download JavaScript, execute it and fetch data before rendering."
   },
   "8-ssr": {
+    diagram: ["exchange","Browser","Server","Request event","Rendered HTML"],
     format: "React · JSX",
     scene: "A server sends an event heading in the initial response before browser scripts start.",
     code: "const html = renderToString(<Event title=\"Design Day\"/>)\nres.send(html)",
@@ -1323,6 +1470,7 @@ const treeTopicGuides = {
     answer: "HTML has no attached React handlers yet. Hydration connects interactive behavior."
   },
   "8-ssg": {
+    diagram: ["flow","Guide source","Build HTML","Static host","Many readers"],
     format: "React · JSX",
     scene: "A documentation build publishes one HTML file reused across visits.",
     code: "const html = renderToStaticMarkup(<Guide/>)\nawait writeFile('dist/guide.html',html)",
@@ -1332,6 +1480,7 @@ const treeTopicGuides = {
     answer: "Regeneration or a new deployment must replace the stored artifact."
   },
   "8-isr": {
+    diagram: ["cycle","Serve page","Window expires","Next request","Regenerate page"],
     format: "JavaScript",
     scene: "A product page permits regeneration after sixty seconds.",
     code: "export async function getStaticProps() {\n  return {props:{item:await readItem()}, revalidate:60}\n}",
@@ -1341,6 +1490,7 @@ const treeTopicGuides = {
     answer: "A later request can trigger background regeneration while still receiving the old page."
   },
   "8-rsc": {
+    diagram: ["flow","Article source","Server component","RSC payload","React tree"],
     format: "React · JSX",
     scene: "A parser reads article text on the server while other controls remain interactive.",
     code: "async function Article({slug}) {\n  const text = await readArticle(slug)\n  return <article>{text}</article>\n}",
@@ -1350,6 +1500,7 @@ const treeTopicGuides = {
     answer: "The component payload combines rendered server results with client references. HTML can also be generated for first paint."
   },
   "8-hydration": {
+    diagram: ["merge","Server markup","Client component","Match initial state","Attach handlers"],
     format: "React · JSX",
     scene: "A clock uses the same initial timestamp on server and client to avoid mismatches.",
     code: "hydrateRoot(document.getElementById('root'),\n  <Clock initial={window.initialTime}/>)",
@@ -1359,6 +1510,7 @@ const treeTopicGuides = {
     answer: "The browser renders later or in another time zone. Use serialized initial data until hydration finishes."
   },
   "8-streaming": {
+    diagram: ["flow","Search request","Ready shell","Send first bytes","Stream results"],
     format: "React · JSX",
     scene: "A search server sends a ready shell and streams delayed sections.",
     code: "const output = renderToPipeableStream(<Search/>, {\n  onShellReady() { output.pipe(res) }\n})",
@@ -1368,6 +1520,7 @@ const treeTopicGuides = {
     answer: "A proxy or compression layer may buffer chunks. Inspect timing along the response path."
   },
   "8-partial-prerendering": {
+    diagram: ["diamond","Product page","Static description","Live personal cart","Complete storefront"],
     format: "React · JSX",
     scene: "A product shell is reusable while a personal cart resolves per visitor.",
     code: "<><ProductDescription/><Suspense fallback={<CartPlaceholder/>}><PersonalCart/></Suspense></>",
@@ -1377,6 +1530,7 @@ const treeTopicGuides = {
     answer: "Framework support and configuration are needed. Verify cached output excludes private content."
   },
   "8-spa": {
+    diagram: ["cycle","Open message","Push URL","Render message","Back · restore"],
     format: "JavaScript",
     scene: "A mail client updates the URL and changes the message without a reload.",
     code: "history.pushState({id:8},'','/mail/8')\nrenderMessage(8)\nwindow.onpopstate = () => renderFromURL(location.href)",
@@ -1386,6 +1540,7 @@ const treeTopicGuides = {
     answer: "Back and forward change the active history entry. The view must follow the restored URL."
   },
   "8-mpa": {
+    diagram: ["exchange","Browser","Help host","Follow return link","New HTML document"],
     format: "HTML",
     scene: "A help center uses ordinary links to navigate between independent documents.",
     code: "<a href=\"/help/returns.html\">Return policy</a>",
@@ -1395,6 +1550,7 @@ const treeTopicGuides = {
     answer: "URLs and durable storage persist. In-memory variables generally need reconstruction."
   },
   "8-hybrid-rendering": {
+    diagram: ["merge","Cached article","Private bookmarks","Combined page"],
     format: "React · JSX",
     scene: "A public article loads separately from a reader's private bookmarks.",
     code: "<><CachedArticle slug={slug}/><ClientBookmarks articleId={id}/></>",
@@ -1406,6 +1562,7 @@ const treeTopicGuides = {
 
   // Three.js and Interactive Development
   "9-webgl": {
+    diagram: ["flow","Canvas","WebGL context","Set color","Clear frame"],
     format: "JavaScript",
     scene: "A product configurator clears a graphics canvas before drawing each frame.",
     code: "const gl = canvas.getContext('webgl2')\nif (gl) {\n  gl.clearColor(0.1,0.2,0.3,1)\n  gl.clear(gl.COLOR_BUFFER_BIT)\n}",
@@ -1415,6 +1572,7 @@ const treeTopicGuides = {
     answer: "Device or browser settings may prevent creation. Offer a static preview when acceleration is unavailable."
   },
   "9-webgpu": {
+    diagram: ["decision","Request adapter","GPU available?","Request device","Fallback view"],
     format: "JavaScript",
     scene: "A visualization requests a GPU device for parallel calculations before enabling a dense particle view.",
     code: "const adapter = await navigator.gpu?.requestAdapter()\nconst device = await adapter?.requestDevice()\nif (!device) showFallback()",
@@ -1424,6 +1582,7 @@ const treeTopicGuides = {
     answer: "An exposed interface does not guarantee a suitable GPU or device is available."
   },
   "9-scene-camera-and-renderer": {
+    diagram: ["merge","Scene + cube","Camera at z = 4","Renderer","Canvas frame"],
     format: "Three.js",
     scene: "A furniture preview needs a visible cube, a viewpoint and a renderer to paint the canvas.",
     code: "const scene = new THREE.Scene()\nconst camera = new THREE.PerspectiveCamera(50,1,0.1,100)\ncamera.position.z = 4\nscene.add(new THREE.Mesh(new THREE.BoxGeometry(),new THREE.MeshNormalMaterial()))\nrenderer.render(scene,camera)",
@@ -1433,6 +1592,7 @@ const treeTopicGuides = {
     answer: "Check camera direction, clipping planes, object position and canvas dimensions before changing materials."
   },
   "9-geometry": {
+    diagram: ["fan","Unit box geometry","Tall carton","Wide box","Small cube"],
     format: "Three.js",
     scene: "A shelf planner reuses one unit box for many cartons. Individual meshes scale it to different sizes.",
     prompt: "What shape is created initially?",
@@ -1441,6 +1601,7 @@ const treeTopicGuides = {
     answer: "Every mesh using the geometry changes. Clone it before altering only one carton."
   },
   "9-materials": {
+    diagram: ["compare","Low roughness","Sharp highlight","High roughness","Soft reflection"],
     format: "Three.js",
     scene: "A store previews matte and polished finishes on the same chair geometry.",
     prompt: "What does the value 0.6 control?",
@@ -1449,6 +1610,7 @@ const treeTopicGuides = {
     answer: "Higher roughness spreads reflections over a wider range of directions, softening highlights under the same lighting."
   },
   "9-textures": {
+    diagram: ["merge","Wood texture","Door UVs","Material map","Wooden door"],
     format: "Three.js",
     scene: "A cabinet viewer maps wood grain onto a door. Its UV coordinates determine the grain's orientation.",
     prompt: "When is the wood image usable?",
@@ -1457,6 +1619,7 @@ const treeTopicGuides = {
     answer: "Color textures need the appropriate color space. Normal and roughness maps represent numeric data and require different handling."
   },
   "9-lighting": {
+    diagram: ["flow","Sun position","Light direction","Surface normal","Lit face"],
     format: "Three.js",
     scene: "A solar study changes the direction of sunlight across a building model.",
     prompt: "What determines the direction of the sunlight?",
@@ -1465,6 +1628,7 @@ const treeTopicGuides = {
     answer: "Its intensity is independent of distance. The position relative to the target determines direction."
   },
   "9-shadows": {
+    diagram: ["flow","Light casts","Box blocks","Shadow map","Floor receives"],
     format: "Three.js",
     scene: "A floating box looks grounded when the floor receives its shadow.",
     prompt: "Which objects need shadow flags?",
@@ -1473,6 +1637,7 @@ const treeTopicGuides = {
     answer: "Check the light's shadow camera bounds, enabled shadow map and receiver flag on the floor."
   },
   "9-mesh": {
+    diagram: ["merge","Geometry","Material","Mesh","Scene"],
     format: "Three.js",
     scene: "A catalog shares a chair model but moves each displayed instance independently.",
     prompt: "Why does creating geometry alone show nothing?",
@@ -1481,6 +1646,7 @@ const treeTopicGuides = {
     answer: "Local position, rotation and scale describe this object's transform while the geometry can remain shared."
   },
   "9-raycasting": {
+    diagram: ["flow","Pointer","Cast ray","Sort hits","Nearest product"],
     format: "Three.js",
     scene: "A showroom highlights the nearest product under a pointer.",
     prompt: "Which intersection is selected?",
@@ -1489,6 +1655,7 @@ const treeTopicGuides = {
     answer: "Ray construction uses normalized device coordinates. Page coordinates must account for canvas size, offset and inverted vertical direction."
   },
   "9-orbitcontrols": {
+    diagram: ["cycle","Drag pointer","Orbit camera","Apply damping","Draw preview"],
     format: "Three.js",
     scene: "A shopper rotates a model and zooms into its stitching with inertial motion.",
     prompt: "What binds input to the preview?",
@@ -1497,6 +1664,7 @@ const treeTopicGuides = {
     answer: "After the pointer stops, controls continue integrating residual motion until the camera settles."
   },
   "9-gltf-and-glb-models": {
+    diagram: ["flow","chair.glb","GLTF loader","Scene graph","Room preview"],
     format: "Three.js",
     scene: "A room designer loads a chair with nested parts, materials and transforms.",
     prompt: "What does the loader promise resolve to?",
@@ -1505,6 +1673,7 @@ const treeTopicGuides = {
     answer: "A model can contain multiple meshes and parent transforms. Keeping the hierarchy preserves assembly and placement."
   },
   "9-shaders-and-glsl": {
+    diagram: ["flow","Local vertex","Model view","Projection","Clip space"],
     format: "GLSL",
     scene: "A custom vertex shader projects every terrain vertex into clip space.",
     prompt: "Why give the position a fourth coordinate of one?",
@@ -1513,6 +1682,7 @@ const treeTopicGuides = {
     answer: "The model-view transform places a local vertex in camera space. Projection then maps it into homogeneous clip coordinates."
   },
   "9-particle-systems": {
+    diagram: ["merge","Particle buffer","Points material","One Points object","Snow field"],
     format: "Three.js",
     scene: "A snow effect draws thousands of flakes as points sharing a buffer.",
     prompt: "How many objects must represent the flakes?",
@@ -1521,6 +1691,7 @@ const treeTopicGuides = {
     answer: "Mark the position attribute for upload so the renderer sends the modified buffer to the GPU."
   },
   "9-physics-engines": {
+    diagram: ["cycle","Physics step","Body pose","Sync mesh","Render frame"],
     format: "Three.js",
     scene: "A rolling ball copies its simulated pose to a visible sphere after each physics step.",
     prompt: "Why copy the quaternion as well as position?",
@@ -1529,6 +1700,7 @@ const treeTopicGuides = {
     answer: "A consistent integration interval reduces frame-rate-dependent motion. Interpolate poses between steps for smooth display."
   },
   "9-post-processing": {
+    diagram: ["flow","Scene render","Image buffer","Bloom pass","Neon glow"],
     format: "Three.js",
     scene: "A neon sign first renders normally and then receives bloom in an image pass.",
     prompt: "Which pass supplies the initial image?",
@@ -1537,6 +1709,7 @@ const treeTopicGuides = {
     answer: "Each stage consumes earlier output. Tone mapping before bloom can remove bright values used for its threshold."
   },
   "9-react-three-fiber": {
+    diagram: ["cycle","Frame callback","Read delta","Rotate mesh","Draw frame"],
     format: "Three.js",
     scene: "A museum spins a model at the same speed on 60 Hz and 120 Hz displays.",
     prompt: "How far does the model rotate in one second?",
@@ -1545,6 +1718,7 @@ const treeTopicGuides = {
     answer: "Delta is elapsed time in seconds. Scaling by it keeps angular velocity independent of frame count."
   },
   "9-drei": {
+    diagram: ["split","Cached GLB","Clone A","Clone B","Room one","Room two"],
     format: "Three.js",
     scene: "A catalog reuses a loaded chair asset in several rooms.",
     prompt: "What does useGLTF return?",
@@ -1553,6 +1727,7 @@ const treeTopicGuides = {
     answer: "A scene node has one parent at a time. Clone the hierarchy for each placement while sharing safe resources."
   },
   "9-gsap": {
+    diagram: ["flow","Start · 0 rad","Tween · 1 s","End · π rad"],
     format: "Three.js",
     scene: "A selected product turns half a revolution over one second.",
     prompt: "Why target the rotation object?",
@@ -1561,6 +1736,7 @@ const treeTopicGuides = {
     answer: "Keep a reference to the active tween and replace or cancel it before starting another on the same property."
   },
   "9-motion-framer-motion": {
+    diagram: ["flow","Mount panel","Opacity 0","Fade in","Opacity 1"],
     format: "JSX",
     scene: "A confirmation panel fades into view once the server accepts an order.",
     prompt: "What changes between initial and animate?",
@@ -1569,6 +1745,7 @@ const treeTopicGuides = {
     answer: "Keep the exiting element mounted during its exit animation using a presence manager and a stable key."
   },
   "9-3d-performance-optimization": {
+    diagram: ["compare","Many meshes","Many draw calls","Instanced mesh","Shared draw call"],
     format: "Three.js",
     scene: "A city viewer compares draw calls before and after instancing repeated windows.",
     prompt: "When should the counter be sampled?",
@@ -1577,6 +1754,7 @@ const treeTopicGuides = {
     answer: "Reducing submission overhead may leave costly shading or pixel fill unchanged. Check the actual bottleneck."
   },
   "9-ar-and-vr": {
+    diagram: ["decision","XR supported?","Offer AR session","Screen preview"],
     format: "JavaScript",
     scene: "A museum enables an immersive preview only on devices supporting an AR session.",
     code: "const ok = await navigator.xr?.isSessionSupported('immersive-ar')\narButton.hidden = !ok",
@@ -1588,6 +1766,7 @@ const treeTopicGuides = {
 
   // State Management
   "10-local-state": {
+    diagram: ["cycle","Closed panel","Toggle","Open panel","Toggle again"],
     format: "JavaScript",
     scene: "Each help accordion remembers whether its own answer is expanded.",
     code: "const [open,setOpen] = useState(false)\nconst toggle = () => setOpen(v => !v)",
@@ -1597,6 +1776,7 @@ const treeTopicGuides = {
     answer: "A rule allowing only one open panel requires coordination across siblings."
   },
   "10-global-state": {
+    diagram: ["split","Shared cart","Header badge","Checkout total"],
     format: "JavaScript",
     scene: "A cart badge in the header and a checkout page read the same store.",
     code: "const count = useSelector(s => s.cart.items.length)",
@@ -1606,6 +1786,7 @@ const treeTopicGuides = {
     answer: "Changes to unrelated fields should not rerender a badge whose displayed value is unchanged."
   },
   "10-server-state": {
+    diagram: ["split","Pricing screen","Query cache","Local notes","Refresh quote","Preserve draft"],
     format: "JavaScript",
     scene: "A pricing dashboard refreshes server-owned quotes while preserving unsaved user notes.",
     code: "const quote = useQuery({queryKey:['quote',id],queryFn:() => readQuote(id)})",
@@ -1615,6 +1796,7 @@ const treeTopicGuides = {
     answer: "A background refresh could overwrite a draft. Keep local edits until successful submission."
   },
   "10-url-state": {
+    diagram: ["flow","Shared URL","Read sort key","Validate choice","Sorted list"],
     format: "JavaScript",
     scene: "A shopper shares a product list with the chosen sort order encoded in its URL.",
     prompt: "How does a shared link restore sorting?",
@@ -1623,6 +1805,7 @@ const treeTopicGuides = {
     answer: "Check against supported options and use a safe default so malformed links remain usable."
   },
   "10-context-api": {
+    diagram: ["flow","Theme provider","Context","Toolbar","Nested controls"],
     format: "JSX",
     scene: "A theme toggle updates nested controls through their closest provider.",
     code: "const Theme = createContext('light')\nconst tree = <Theme.Provider value={mode}><Toolbar/></Theme.Provider>",
@@ -1632,6 +1815,7 @@ const treeTopicGuides = {
     answer: "React compares provider values by identity. New object literals can trigger updates even when their fields are unchanged."
   },
   "10-redux": {
+    diagram: ["merge","State · 0","Action · add","Reducer","State · 1"],
     format: "JavaScript",
     scene: "A counter derives its next value from the current number and an action.",
     prompt: "How is a first action handled?",
@@ -1640,6 +1824,7 @@ const treeTopicGuides = {
     answer: "Multiple reducers can receive the same action. Each returns its previous state when it has nothing to change."
   },
   "10-redux-toolkit": {
+    diagram: ["flow","Dispatch add","Slice reducer","Update draft","New cart state"],
     format: "JavaScript",
     scene: "A shopping cart adds a product through a slice action while preserving immutable state history.",
     prompt: "What does the slice produce?",
@@ -1648,6 +1833,7 @@ const treeTopicGuides = {
     answer: "Immer records changes to a draft and produces an immutable result with shared unchanged branches."
   },
   "10-zustand": {
+    diagram: ["flow","Choose track","Set player ID","Selector","Update player"],
     format: "JavaScript",
     scene: "A playlist only subscribes to the selected track identifier.",
     code: "const usePlayer = create(set => ({\n  id:null, select:id => set({id})\n}))\nconst id = usePlayer(s => s.id)",
@@ -1657,6 +1843,7 @@ const treeTopicGuides = {
     answer: "The component can skip updates when unrelated playback settings change."
   },
   "10-mobx": {
+    diagram: ["merge","Qty · 2","Price · 5","Computed total","Display 10"],
     format: "JavaScript",
     scene: "A stock panel derives its displayed value from observable quantity and price.",
     code: "const line = makeAutoObservable({\n  qty:2, price:5, get total(){ return this.qty*this.price }\n})\nautorun(() => console.log(line.total))",
@@ -1666,6 +1853,7 @@ const treeTopicGuides = {
     answer: "Observable values read through the computed total become dependencies. Dispose of the reaction when it is no longer needed."
   },
   "10-jotai": {
+    diagram: ["merge","Price atom","Quantity atom","Derived total atom"],
     format: "JavaScript",
     scene: "An invoice recomputes its total when either the unit price or quantity atom changes.",
     prompt: "What causes the total atom to change?",
@@ -1674,6 +1862,7 @@ const treeTopicGuides = {
     answer: "A derived atom tracks input reads and prevents stale totals after independent edits."
   },
   "10-tanstack-query": {
+    diagram: ["compare","Orders page 1","Cache key 1","Orders page 2","Cache key 2"],
     format: "JavaScript",
     scene: "Each page of orders receives its own query cache entry.",
     code: "useQuery({queryKey:['orders',page], queryFn:() => fetchOrders(page), staleTime:30000})",
@@ -1683,6 +1872,7 @@ const treeTopicGuides = {
     answer: "Different pages represent different results. Reusing a key can display records for the wrong page."
   },
   "10-swr": {
+    diagram: ["cycle","Show cached list","Revalidate","Refresh cache","Notify view"],
     format: "JavaScript",
     scene: "A reader sees cached page two while a request checks for newer items.",
     prompt: "What identifies the cached page?",
@@ -1691,6 +1881,7 @@ const treeTopicGuides = {
     answer: "A refresh may fail while a previous successful response remains available. Indicate stale data and allow retry."
   },
   "10-state-persistence": {
+    diagram: ["flow","Font size 18","Store string","Read on reload","Restore setting"],
     format: "JavaScript",
     scene: "A reading app restores a chosen font size after the browser restarts.",
     code: "localStorage.setItem('fontSize','18')\nconst size = Number(localStorage.getItem('fontSize'))",
@@ -1700,6 +1891,7 @@ const treeTopicGuides = {
     answer: "Validate values and allowed ranges at load time. Fall back to a readable default."
   },
   "10-cache-invalidation": {
+    diagram: ["split","Project saved","Project list","Project details","Refresh names","Refresh title"],
     format: "JavaScript",
     scene: "A renamed project needs to update both the list and its detail page.",
     code: "await saveProject(project)\nawait client.invalidateQueries({queryKey:['projects']})",
@@ -1709,6 +1901,7 @@ const treeTopicGuides = {
     answer: "Matching key prefixes can cover lists and details that share a namespace. Include other affected keys separately."
   },
   "10-optimistic-updates": {
+    diagram: ["decision","Star immediately","Save succeeds?","Keep star","Restore old state"],
     format: "JavaScript",
     scene: "A star appears instantly, then reverts if the save fails.",
     code: "const before = starred\nsetStarred(true)\ntry { await saveStar() }\ncatch { setStarred(before) }",
@@ -1720,6 +1913,7 @@ const treeTopicGuides = {
 
   // Node.js
   "11-node-js-architecture": {
+    diagram: ["diamond","Start API request","Read inventory","Read price","Combine results"],
     format: "Node.js",
     scene: "An API accepts other requests while waiting for a remote inventory read.",
     code: "const [stock,price] = await Promise.all([getStock(),getPrice()])",
@@ -1729,6 +1923,7 @@ const treeTopicGuides = {
     answer: "JavaScript callbacks in one isolate share the event loop. Offload sustained CPU work or yield between chunks."
   },
   "11-v8-engine": {
+    diagram: ["layers","Node.js process","V8 isolate","Managed heap","Live JS objects"],
     format: "Node.js",
     scene: "A diagnostics endpoint reports the JavaScript engine version and heap limit of the running process.",
     code: "const v8 = require('node:v8')\nconsole.log(process.versions.v8,v8.getHeapStatistics().heap_size_limit)",
@@ -1738,6 +1933,7 @@ const treeTopicGuides = {
     answer: "V8 executes JavaScript. Node supplies host APIs and integrates asynchronous work through libuv."
   },
   "11-libuv": {
+    diagram: ["flow","File requests","libuv pool","Disk reads","Promise results"],
     format: "Node.js",
     scene: "A thumbnail service processes multiple file reads without blocking JavaScript on each disk operation.",
     code: "const fs = require('node:fs/promises')\nconst files = await Promise.all(paths.map(p => fs.readFile(p)))",
@@ -1747,6 +1943,7 @@ const treeTopicGuides = {
     answer: "Filesystem operations share a finite worker pool. Limit concurrency for large batches to control memory and queueing."
   },
   "11-event-driven-architecture": {
+    diagram: ["split","Order confirmed","Sale analytics","Receipt queue"],
     format: "Node.js",
     scene: "An order service announces confirmation to local analytics and receipt listeners.",
     code: "bus.on('confirmed',recordSale)\nbus.on('confirmed',queueReceipt)\nbus.emit('confirmed',order)",
@@ -1756,6 +1953,7 @@ const treeTopicGuides = {
     answer: "Local events have no durable delivery. Persist required work when recovery matters."
   },
   "11-event-loop": {
+    diagram: ["cycle","Loop tick","Sample delay","Record histogram","Next tick"],
     format: "Node.js",
     scene: "A reporting server measures event loop delay during expensive exports.",
     code: "const {monitorEventLoopDelay} = require('node:perf_hooks')\nconst h = monitorEventLoopDelay()\nh.enable()\nsetTimeout(() => console.log(h.percentile(99)/1e6),5000)",
@@ -1765,6 +1963,7 @@ const treeTopicGuides = {
     answer: "The histogram reports nanoseconds. Milliseconds make the delay comparable with request latency."
   },
   "11-non-blocking-i-o": {
+    diagram: ["diamond","Start email","Read template","Prepare fields","Render email"],
     format: "Node.js",
     scene: "A server starts reading a template and performs unrelated setup before awaiting the bytes.",
     code: "const pending = readFile('email.html','utf8')\nconst vars = prepareFields()\nrender(await pending,vars)",
@@ -1774,6 +1973,7 @@ const treeTopicGuides = {
     answer: "Parsing large strings still runs on the JavaScript thread unless explicitly moved elsewhere."
   },
   "11-commonjs-and-es-modules": {
+    diagram: ["compare","ES module","Named import","CommonJS","require()"],
     format: "Node.js",
     scene: "A team exposes a currency helper from an ES module and loads it in another file.",
     code: "// price.mjs\nexport const cents = n => Math.round(n*100)\n// main.mjs\nimport {cents} from './price.mjs'",
@@ -1783,6 +1983,7 @@ const treeTopicGuides = {
     answer: "Assign it to module.exports and load it with require. File extensions and package configuration determine module interpretation."
   },
   "11-npm-and-package-management": {
+    diagram: ["flow","Lockfile","npm ci","Install graph","List packages"],
     format: "Shell",
     scene: "A build server reproduces a reviewed dependency graph from the lockfile.",
     code: "npm ci\nnpm ls --depth=0",
@@ -1792,6 +1993,7 @@ const treeTopicGuides = {
     answer: "It requires the manifest and lockfile to agree. Update and review both before the build."
   },
   "11-file-system": {
+    diagram: ["flow","config.json","Read UTF-8","JSON.parse","Config object"],
     format: "Node.js",
     scene: "A support tool reads a JSON configuration file as text before parsing.",
     code: "import {readFile} from 'node:fs/promises'\nconst config = JSON.parse(await readFile('config.json','utf8'))",
@@ -1801,6 +2003,7 @@ const treeTopicGuides = {
     answer: "A missing file is an I/O error. Invalid JSON is a parsing error and needs a different diagnostic."
   },
   "11-buffers": {
+    diagram: ["flow","Euro sign €","UTF-8","E2 82 AC","3 bytes"],
     format: "Node.js",
     scene: "A message service calculates the number of bytes required for a Unicode label.",
     code: "const bytes = Buffer.from('€','utf8')\nconsole.log(bytes.length) // 3",
@@ -1810,6 +2013,7 @@ const treeTopicGuides = {
     answer: "JavaScript counts UTF-16 code units. A UTF-8 payload uses a variable number of bytes per character."
   },
   "11-streams": {
+    diagram: ["flow","Log stream","Gzip","File stream"],
     format: "Node.js",
     scene: "An archive job compresses a large log incrementally without buffering the whole file.",
     code: "import {pipeline} from 'node:stream/promises'\nawait pipeline(createReadStream('app.log'),createGzip(),createWriteStream('app.log.gz'))",
@@ -1819,6 +2023,7 @@ const treeTopicGuides = {
     answer: "Backpressure slows upstream consumption. Pipeline also propagates failures and coordinates cleanup."
   },
   "11-eventemitter": {
+    diagram: ["flow","Register once","First event","Notify","Remove listener"],
     format: "Node.js",
     scene: "A job monitor sends one completion notification even if later updates arrive.",
     code: "const {EventEmitter} = require('node:events')\nconst bus = new EventEmitter()\nbus.once('done',notify)\nbus.emit('done',42)",
@@ -1828,6 +2033,7 @@ const treeTopicGuides = {
     answer: "EventEmitter calls registered listeners synchronously. Returned promises require explicit error and completion handling."
   },
   "11-http-module": {
+    diagram: ["exchange","Health monitor","Node server","HTTP request","JSON response · end"],
     format: "Node.js",
     scene: "A local service replies to a health request with a JSON status.",
     code: "import {createServer} from 'node:http'\ncreateServer((req,res) => {\n  res.setHeader('Content-Type','application/json')\n  res.end(JSON.stringify({ok:true}))\n}).listen(8080,'127.0.0.1')",
@@ -1837,6 +2043,7 @@ const treeTopicGuides = {
     answer: "It signals that no more body bytes are coming and lets the connection complete the message."
   },
   "11-worker-threads": {
+    diagram: ["exchange","Main thread","Worker","Send image","Return resized data"],
     format: "Node.js",
     scene: "A photo service moves CPU-heavy transformations to a separate JavaScript isolate.",
     code: "import {Worker} from 'node:worker_threads'\nconst w = new Worker(new URL('./resize.mjs',import.meta.url))\nw.on('message',saveResult)\nw.postMessage(image)",
@@ -1846,6 +2053,7 @@ const treeTopicGuides = {
     answer: "Creating an isolate for every request adds startup time and memory. A bounded pool controls concurrency."
   },
   "11-child-processes": {
+    diagram: ["split","Parent process","Report process","Parent I/O","Generate data","Handle requests"],
     format: "Node.js",
     scene: "A server launches a report generator in a separate process and consumes its output.",
     prompt: "Why use process.execPath?",
@@ -1854,6 +2062,7 @@ const treeTopicGuides = {
     answer: "Listen for startup errors and inspect the exit status. Stream closure confirms that remaining output has drained."
   },
   "11-clustering": {
+    diagram: ["fan","Primary process","Worker 1","Worker 2","Worker 3"],
     format: "Node.js",
     scene: "A server uses multiple processes to serve one port across available CPU cores.",
     code: "import cluster from 'node:cluster'\nimport {availableParallelism} from 'node:os'\nif (cluster.isPrimary) {\n  for (let i=0;i<availableParallelism();i++) cluster.fork()\n} else startServer()",
@@ -1863,6 +2072,7 @@ const treeTopicGuides = {
     answer: "Processes have separate heaps. Use a shared store when any worker may receive the next request."
   },
   "11-environment-variables": {
+    diagram: ["decision","Parse PORT","Valid integer port?","Start server","Fail early"],
     format: "Node.js",
     scene: "A deployment chooses a listening port without modifying application source.",
     code: "const port = Number(process.env.PORT ?? 3000)\nif (!Number.isInteger(port) || port<1 || port>65535) throw Error('Invalid port')",
@@ -1872,6 +2082,7 @@ const treeTopicGuides = {
     answer: "They arrive as strings. Early validation prevents partial startup with invalid configuration."
   },
   "11-error-handling": {
+    diagram: ["decision","File read fails","ENOENT?","Return null","Rethrow error"],
     format: "Node.js",
     scene: "A document service turns a missing file into an empty result and propagates unexpected failures.",
     code: "try { return await readFile(path,'utf8') }\ncatch (e) {\n  if (e.code === 'ENOENT') return null\n  throw e\n}",
@@ -1881,6 +2092,7 @@ const treeTopicGuides = {
     answer: "Permission failures and disk problems need investigation. Hiding them produces misleading results."
   },
   "11-memory-management": {
+    diagram: ["compare","Short-lived data","Heap falls after GC","Retained objects","Rising baseline"],
     format: "Node.js",
     scene: "A long-lived service samples heap usage across repeated batches of requests.",
     prompt: "Which memory does heapUsed represent?",
@@ -1889,6 +2101,7 @@ const treeTopicGuides = {
     answer: "Temporary allocations raise usage. Look for retained growth after comparable collection cycles and inspect retaining paths."
   },
   "11-background-jobs": {
+    diagram: ["flow","Order paid","Queue receipt","Worker","Send once"],
     format: "Node.js",
     scene: "A checkout queues receipt delivery so the shopper need not wait for the mail provider.",
     code: "await queue.add('receipt',{orderId},{jobId:'receipt-'+orderId})",
@@ -1898,6 +2111,7 @@ const treeTopicGuides = {
     answer: "Retries can repeat work after partial failure. Use durable deduplication and idempotent delivery."
   },
   "11-cron-jobs": {
+    diagram: ["flow","Daily 02:15","Cron","Claim date","Run summary"],
     format: "Cron",
     scene: "A nightly summary runs at 02:15 in the scheduler's configured time zone.",
     code: "15 2 * * * /usr/bin/node /srv/summary.mjs",
@@ -1909,6 +2123,7 @@ const treeTopicGuides = {
 
   // Express.js
   "12-express-application-structure": {
+    diagram: ["flow","Request","JSON parser","Order router","Response"],
     format: "Express",
     scene: "An Express app groups order endpoints under one router and installs parsing before routes.",
     code: "const app = express()\napp.use(express.json({limit:'100kb'}))\napp.use('/orders',ordersRouter)\napp.use(handleError)",
@@ -1918,6 +2133,7 @@ const treeTopicGuides = {
     answer: "Requests pass through matching handlers in order. Parsing must happen before code that reads the body."
   },
   "12-routing": {
+    diagram: ["split","Book router","/search","/:id","Search books","Find book"],
     format: "Express",
     scene: "A catalog exposes an item by identifier while preserving a dedicated search endpoint.",
     code: "router.get('/search',searchBooks)\nrouter.get('/:id',getBook)",
@@ -1927,6 +2143,7 @@ const treeTopicGuides = {
     answer: "An unrestricted parameter can also match the literal search segment and intercept the request."
   },
   "12-middleware": {
+    diagram: ["flow","Start timer","Call next","Finish response","Record time"],
     format: "Express",
     scene: "A request timer measures the complete response rather than only the route's synchronous portion.",
     code: "app.use((req,res,next) => {\n  const start = Date.now()\n  res.on('finish',() => report(Date.now()-start))\n  next()\n})",
@@ -1936,6 +2153,7 @@ const treeTopicGuides = {
     answer: "Unless middleware sends a response or delegates an error, the request remains unfinished."
   },
   "12-request-and-response-objects": {
+    diagram: ["exchange","Browser","Express","GET /items/42","JSON · id \"42\""],
     format: "Express",
     scene: "A detail endpoint reads the route identifier and serializes it as JSON.",
     prompt: "What happens for an item ending in 42?",
@@ -1944,6 +2162,7 @@ const treeTopicGuides = {
     answer: "Params come from matched path segments, query from URL search parameters and body from parsed request content."
   },
   "12-controllers": {
+    diagram: ["decision","Find customer","Visible record?","Return JSON","404 response"],
     format: "Express",
     scene: "A controller translates a missing customer into an HTTP response while delegating lookup.",
     code: "async function show(req,res,next) {\n  try {\n    const row = await findAllowed(req.user,req.params.id)\n    return row ? res.json(row) : res.sendStatus(404)\n  } catch (e) { next(e) }\n}",
@@ -1953,6 +2172,7 @@ const treeTopicGuides = {
     answer: "A transport-independent service can serve both HTTP requests and background jobs with the same rules."
   },
   "12-services": {
+    diagram: ["decision","Refund request","Paid order?","Refund once","Reject request"],
     format: "Express",
     scene: "A refund service checks policy before asking a repository to persist a refund.",
     code: "async function refund(order,repo) {\n  if (!order.paid) throw Error('Unpaid order')\n  return repo.refundOnce(order.id)\n}",
@@ -1962,6 +2182,7 @@ const treeTopicGuides = {
     answer: "Inject a fake repository and assert that unpaid orders never reach persistence."
   },
   "12-models": {
+    diagram: ["merge","SKU required","Price ≥ 0","Product schema","Valid document"],
     format: "Express",
     scene: "A product model enforces required SKU and nonnegative price fields on document creation.",
     code: "const product = new Schema({\n  sku:{type:String,required:true},\n  cents:{type:Number,required:true,min:0}\n})",
@@ -1971,6 +2192,7 @@ const treeTopicGuides = {
     answer: "Use a database unique constraint or index. Two application checks can both observe availability."
   },
   "12-mvc-architecture": {
+    diagram: ["flow","Controller","Load user model","Profile template","HTML view"],
     format: "Express",
     scene: "A controller loads an authorized profile and passes display fields to a template.",
     prompt: "What is passed to the template?",
@@ -1979,6 +2201,7 @@ const treeTopicGuides = {
     answer: "The view owns presentation. The controller selects data and the model represents stored information and rules."
   },
   "12-error-handling-middleware": {
+    diagram: ["decision","Route error","Headers sent?","Delegate error","500 response"],
     format: "Express",
     scene: "An API sends a consistent generic error body and delegates failures after headers have been sent.",
     code: "app.use((err,req,res,next) => {\n  if (res.headersSent) return next(err)\n  res.status(500).json({error:'Request failed'})\n})",
@@ -1988,6 +2211,7 @@ const treeTopicGuides = {
     answer: "Express identifies error handlers by their signature. The leading error distinguishes them from ordinary middleware."
   },
   "12-request-validation": {
+    diagram: ["decision","Read quantity","Integer 1 to 50?","Call inventory","400 response"],
     format: "Express",
     scene: "A checkout rejects fractional and out-of-range quantities before calling inventory.",
     code: "const n = req.body?.quantity\nif (!Number.isInteger(n) || n<1 || n>50) return res.sendStatus(400)",
@@ -1997,6 +2221,7 @@ const treeTopicGuides = {
     answer: "Implicit conversion can accept booleans or surprising strings. A strict contract also simplifies downstream arithmetic."
   },
   "12-file-uploads": {
+    diagram: ["flow","User check","Read upload","Enforce limit","Verify bytes","Re-encode","Store avatar"],
     format: "Express",
     scene: "An avatar service accepts a bounded image, verifies its actual contents and stores a re-encoded copy under a generated name.",
     code: "const upload = multer({limits:{fileSize:2_000_000,files:1}})\nrouter.post('/avatar',requireUser,upload.single('image'),verifyAndReencode)",
@@ -2006,6 +2231,7 @@ const treeTopicGuides = {
     answer: "Clients supply it. Validate the bytes and decoded dimensions, constrain resources and isolate storage."
   },
   "12-pagination": {
+    diagram: ["flow","Cursor ID","Older rows","Sort descending","First 20"],
     format: "SQL",
     scene: "An order feed retrieves twenty older records after a cursor without scanning all earlier pages.",
     code: "SELECT * FROM orders WHERE id < $1\nORDER BY id DESC LIMIT 20;",
@@ -2015,6 +2241,7 @@ const treeTopicGuides = {
     answer: "A stable unique ordering provides an unambiguous continuation point. Include tie-breakers for nonunique sort fields."
   },
   "12-filtering": {
+    diagram: ["merge","Trusted account","State = paid","Bound SQL query","Allowed orders"],
     format: "SQL",
     scene: "The accounts team requests only paid orders and still sees records limited to its account.",
     code: "SELECT id FROM orders\nWHERE account_id = $1 AND state = $2;",
@@ -2024,6 +2251,7 @@ const treeTopicGuides = {
     answer: "Authorization scope comes from trusted identity. A user-selected filter must never widen it."
   },
   "12-sorting": {
+    diagram: ["flow","Ledger rows","Newest first","Break ties by ID","Stable order"],
     format: "SQL",
     scene: "A ledger orders entries by time and falls back to the identifier for ties.",
     prompt: "Which record appears first for equal timestamps?",
@@ -2032,6 +2260,7 @@ const treeTopicGuides = {
     answer: "Identical timestamps otherwise allow rows to change relative order between page requests."
   },
   "12-rate-limiting": {
+    diagram: ["decision","Request arrives","Quota left?","Call service","429 + retry delay"],
     format: "Express",
     scene: "A shared limiter returns a retry interval when an account exceeds its request budget.",
     code: "const limit = await quotas.consume(req.user.id)\nif (!limit.allowed) return res.set('Retry-After',String(limit.seconds)).sendStatus(429)",
@@ -2041,6 +2270,7 @@ const treeTopicGuides = {
     answer: "Separate process counters let a caller consume a fresh allowance on each instance."
   },
   "12-logging": {
+    diagram: ["fan","Response finished","Request ID","Route","Status"],
     format: "Express",
     scene: "A request log records the route template, status and correlation ID after completion.",
     code: "res.on('finish',() => logger.info({\n  id:req.id,route:req.route?.path,status:res.statusCode\n}))",
@@ -2050,6 +2280,7 @@ const treeTopicGuides = {
     answer: "They can contain private values. Log selected metadata and redact sensitive fields."
   },
   "12-api-documentation": {
+    diagram: ["split","GET /books/{id}","Book found","Book missing","200 · Book","404 · Problem"],
     format: "OpenAPI · YAML",
     scene: "An API reference documents the successful book shape and the missing-resource response.",
     code: "paths:\n  /books/{id}:\n    get:\n      parameters:\n        - {name: id, in: path, required: true, schema: {type: string}}\n      responses:\n        '200': {description: Book found}\n        '404': {description: Missing book}",
@@ -2061,6 +2292,7 @@ const treeTopicGuides = {
 
   // API Development and Communication
   "13-rest-api": {
+    diagram: ["exchange","Book client","REST API","GET /api/books/42","200 · JSON book"],
     format: "JavaScript",
     scene: "A bookstore exposes a stable book URL. Readers retrieve its representation without sending an action name.",
     code: "const r = await fetch('/api/books/42',{headers:{Accept:'application/json'}})\nif (r.ok) show(await r.json())",
@@ -2070,6 +2302,7 @@ const treeTopicGuides = {
     answer: "Each request includes the context needed for handling. Stored resource data can still persist between requests."
   },
   "13-graphql": {
+    diagram: ["split","Books query","id","title"],
     format: "GraphQL",
     scene: "A mobile catalog requests only titles and identifiers for its first screen.",
     prompt: "Which fields reach the client?",
@@ -2078,6 +2311,7 @@ const treeTopicGuides = {
     answer: "Nested resolvers may fetch per record. Batch related lookups and measure database calls."
   },
   "13-grpc": {
+    diagram: ["exchange","RPC client","Catalog","FindBook · BookRequest","BookReply"],
     format: "Protobuf",
     scene: "An internal catalog service generates typed lookup clients from its protocol definition.",
     prompt: "What do the two message types describe?",
@@ -2086,6 +2320,7 @@ const treeTopicGuides = {
     answer: "Add compatible fields using fresh numbers. Reserve deleted field numbers to avoid changing old payload meanings."
   },
   "13-soap": {
+    diagram: ["layers","SOAP envelope","Message body","Track request","Shipment ID · 42"],
     format: "XML",
     scene: "A legacy shipping platform wraps a tracking lookup in an XML envelope.",
     code: "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\">\n  <s:Body><Track xmlns=\"urn:shipping\"><Id>42</Id></Track></s:Body>\n</s:Envelope>",
@@ -2095,6 +2330,7 @@ const treeTopicGuides = {
     answer: "A SOAP Fault in the body carries structured failure details. Clients should also handle transport errors."
   },
   "13-trpc": {
+    diagram: ["flow","Client call","String schema","Resolver","Public book"],
     format: "JavaScript",
     scene: "A TypeScript client infers the result of a typed book lookup from a shared router.",
     code: "const book = publicProcedure.input(z.string()).query(({input}) => findPublicBook(input))",
@@ -2104,6 +2340,7 @@ const treeTopicGuides = {
     answer: "The server can receive arbitrary network requests. Runtime parsing verifies the contract before lookup."
   },
   "13-crud-operations": {
+    diagram: ["flow","POST · create","GET · read","PATCH · edit","DELETE · remove"],
     format: "HTTP",
     scene: "A notes app creates, reads, edits and archives test data through separate resource operations.",
     code: "POST /notes\nGET /notes/42\nPATCH /notes/42\nDELETE /notes/42",
@@ -2113,6 +2350,7 @@ const treeTopicGuides = {
     answer: "PUT describes a replacement representation. PATCH applies specified changes to existing content."
   },
   "13-pagination": {
+    diagram: ["cycle","Fetch page","Read cursor","Append results","Request next batch"],
     format: "JavaScript",
     scene: "A feed returns an opaque continuation token for the next batch of records.",
     code: "const url = new URL('/feed',location.origin)\nurl.searchParams.set('after',page.nextCursor)\nconst next = await fetch(url)",
@@ -2122,6 +2360,7 @@ const treeTopicGuides = {
     answer: "The contract should explicitly omit or null the continuation token. A short batch alone may be ambiguous."
   },
   "13-versioning": {
+    diagram: ["split","Product API","/v1","/v2","Number price","Structured amount"],
     format: "JavaScript",
     scene: "An API changes its price field from dollars to a structured amount. Older clients stay on the prior contract.",
     code: "app.use('/v1/products',legacyProducts)\napp.use('/v2/products',newProducts)",
@@ -2131,6 +2370,7 @@ const treeTopicGuides = {
     answer: "Removing fields or changing meaning can break consumers. Support both contracts during a measured transition."
   },
   "13-idempotency": {
+    diagram: ["decision","Retry order","Key processed?","Reuse result","Claim key + execute"],
     format: "JavaScript",
     scene: "A checkout retries a timed-out order using the original operation key.",
     code: "await fetch('/orders',{method:'POST',\n  headers:{'Idempotency-Key':operationId},body:payload\n})",
@@ -2140,6 +2380,7 @@ const treeTopicGuides = {
     answer: "Atomically associate it with caller, request identity and outcome. Repeated matching attempts reuse the result."
   },
   "13-websockets": {
+    diagram: ["exchange","Dashboard","Quote server","Subscribe to ACME","Live price messages"],
     format: "JavaScript",
     scene: "A trading dashboard subscribes to a price channel when a persistent connection opens.",
     code: "const socket = new WebSocket('wss://example.org/quotes')\nsocket.onopen = () => socket.send(JSON.stringify({subscribe:'ACME'}))",
@@ -2149,6 +2390,7 @@ const treeTopicGuides = {
     answer: "The transport provides messages but no subscription semantics. Specify types, identifiers and error responses."
   },
   "13-webhooks": {
+    diagram: ["flow","Delivery event","Verify signature","Enqueue once","202 accepted"],
     format: "JavaScript",
     scene: "A shipping provider posts a delivery event. The receiver verifies the signed raw payload and queues it once.",
     code: "const event = verifyProviderSignature(rawBody,signature)\nawait inbox.enqueueOnce(event.id,event)\nres.sendStatus(202)",
@@ -2158,6 +2400,7 @@ const treeTopicGuides = {
     answer: "The provider may retry when an acknowledgement is lost. A durable event ID prevents duplicate processing."
   },
   "13-server-sent-events": {
+    diagram: ["exchange","EventSource","Server","Open /updates","Stream events + IDs"],
     format: "JavaScript",
     scene: "A status page receives server updates over a single long-lived HTTP response.",
     prompt: "How does the update reach the screen?",
@@ -2166,6 +2409,7 @@ const treeTopicGuides = {
     answer: "Send event IDs and retain a replay window. The server can use Last-Event-ID to continue from a known point."
   },
   "13-polling": {
+    diagram: ["cycle","Read status","Still pending","Wait 5 seconds","Poll again"],
     format: "JavaScript",
     scene: "An export screen checks status every five seconds after the prior request finishes.",
     code: "async function poll() {\n  const r = await getStatus()\n  if (r.done) return display(r)\n  setTimeout(poll,5000)\n}",
@@ -2175,6 +2419,7 @@ const treeTopicGuides = {
     answer: "Slow responses can accumulate and arrive out of order. Schedule after completion and back off on failures."
   },
   "13-api-gateway": {
+    diagram: ["split","API gateway","/books","/billing","Catalog service","Billing service"],
     format: "Nginx",
     scene: "A gateway routes requests for books and billing to independent upstreams.",
     code: "location /books/ { proxy_pass http://catalog; }\nlocation /billing/ { proxy_pass http://billing; }",
@@ -2184,6 +2429,7 @@ const treeTopicGuides = {
     answer: "Each service must authorize access to its own resources even when the gateway verifies identity."
   },
   "13-rate-limiting": {
+    diagram: ["flow","429 response","Retry-After","Delay timer","Bounded retry"],
     format: "JavaScript",
     scene: "A mobile client respects a server-provided delay before retrying a throttled read.",
     code: "if (r.status === 429) {\n  const delay = Number(r.headers.get('Retry-After') ?? 30)\n  if (Number.isFinite(delay)) setTimeout(retry,delay*1000)\n}",
@@ -2193,6 +2439,7 @@ const treeTopicGuides = {
     answer: "It can be an HTTP date. Production clients should handle both formats and limit retry attempts."
   },
   "13-swagger-and-openapi": {
+    diagram: ["flow","OpenAPI schema","Book type","Generate client","Check id string"],
     format: "YAML",
     scene: "A generated client uses the documented identifier type for public book records.",
     code: "components:\n  schemas:\n    Book:\n      type: object\n      required: [id]\n      properties:\n        id: {type: string}",
@@ -2202,6 +2449,7 @@ const treeTopicGuides = {
     answer: "OpenAPI describes the contract. Swagger tools help edit, display and use that description."
   },
   "13-postman": {
+    diagram: ["exchange","Postman","Test API","Get missing book","Assert HTTP 404"],
     format: "JavaScript",
     scene: "A QA collection requests a missing book and automatically checks the status.",
     prompt: "When does the collection check pass?",
@@ -2212,6 +2460,7 @@ const treeTopicGuides = {
 
   // Databases and Data Management
   "14-mongodb": {
+    diagram: ["layers","Order document","Embedded items","SKU + quantity"],
     format: "MongoDB",
     scene: "A store retrieves an order and its line items in one document read.",
     code: "db.orders.findOne({_id:42},{items:1,total:1})",
@@ -2221,6 +2470,7 @@ const treeTopicGuides = {
     answer: "Independently changing or unbounded collections can outgrow a document. Embed bounded values read together."
   },
   "14-dynamodb": {
+    diagram: ["split","Parcel P42","Early event","Later event","09:00 · Sorted","14:00 · Delivered"],
     format: "JavaScript",
     scene: "A parcel tracker fetches events belonging to one shipment in timestamp order.",
     code: "const query = {TableName:'Events',\n  KeyConditionExpression:'parcelId = :id',\n  ExpressionAttributeValues:{':id':{S:'P42'}}}",
@@ -2230,6 +2480,7 @@ const treeTopicGuides = {
     answer: "It groups a shipment's events. A time sort key orders them without scanning unrelated parcels."
   },
   "14-firebase": {
+    diagram: ["exchange","Class screen","Firestore","Listen to classes/a","Snapshot + changes"],
     format: "JavaScript",
     scene: "A live class page listens for changes to its Firestore document and unsubscribes when closed.",
     code: "const stop = onSnapshot(doc(db,'classes','a'),snap => show(snap.data()))\n// On leaving the page\nstop()",
@@ -2239,6 +2490,7 @@ const treeTopicGuides = {
     answer: "An active listener keeps receiving updates and consumes resources after the screen disappears."
   },
   "14-postgresql": {
+    diagram: ["decision","Insert receipt","Event ID new?","Return ID","Skip duplicate"],
     format: "SQL",
     scene: "A dispatch service inserts an event once despite repeated partner delivery.",
     code: "INSERT INTO receipts(event_id) VALUES ($1)\nON CONFLICT (event_id) DO NOTHING RETURNING event_id;",
@@ -2248,6 +2500,7 @@ const treeTopicGuides = {
     answer: "A matching unique index or constraint gives PostgreSQL a way to detect duplicates atomically."
   },
   "14-mysql": {
+    diagram: ["flow","EXPLAIN","Account filter","Access path","Estimated rows"],
     format: "SQL",
     scene: "A developer examines the access path used to find one customer's orders.",
     prompt: "What might a full scan indicate?",
@@ -2256,6 +2509,7 @@ const treeTopicGuides = {
     answer: "Look at the chosen key, access type and estimated rows. Compare against actual latency on representative data."
   },
   "14-sqlite": {
+    diagram: ["split","Local notebook","Integer ID","Note body"],
     format: "SQL",
     scene: "An offline notebook stores entries locally in a single embedded database.",
     prompt: "What does INTEGER PRIMARY KEY provide?",
@@ -2264,6 +2518,7 @@ const treeTopicGuides = {
     answer: "SQLite serializes writers. Keep transactions short and consider a server database for sustained concurrent writes."
   },
   "14-redis": {
+    diagram: ["decision","Cache lookup","Within 60 seconds?","Return popular IDs","Rebuild value"],
     format: "Redis",
     scene: "A catalog caches a popular result for one minute and regenerates it after expiry.",
     code: "SET catalog:popular \"[42,7]\" EX 60\nGET catalog:popular",
@@ -2273,6 +2528,7 @@ const treeTopicGuides = {
     answer: "A failure between separate write and expiry commands could leave stale data indefinitely."
   },
   "14-pinecone": {
+    diagram: ["merge","Query vector","Support namespace","Similarity search","Top 3 matches"],
     format: "Python",
     scene: "A help center searches the support namespace for three similar articles.",
     code: "index.query(namespace=\"support\", vector=embedding, top_k=3, include_metadata=True)",
@@ -2282,6 +2538,7 @@ const treeTopicGuides = {
     answer: "Stored vectors and queries must occupy a compatible space. Matching dimensions alone do not imply comparable meanings."
   },
   "14-qdrant": {
+    diagram: ["flow","Query vector","Docs collection","Score points","Top 4 hits"],
     format: "Python",
     scene: "A documentation service asks for the nearest points in its article collection.",
     code: "hits = client.query_points(collection_name=\"docs\", query=vector, limit=4).points",
@@ -2291,6 +2548,7 @@ const treeTopicGuides = {
     answer: "It defines how vectors are ranked. Match the metric and normalization to the embedding model."
   },
   "14-weaviate": {
+    diagram: ["flow","Sea voyage","Vectorizer","Book index","3 matches"],
     format: "Python",
     scene: "A bookstore searches its configured vectorized collection with ordinary text.",
     code: "books = client.collections.get(\"Book\")\nhits = books.query.near_text(query=\"sea voyage\", limit=3)",
@@ -2300,6 +2558,7 @@ const treeTopicGuides = {
     answer: "When the application already generates its own compatible query embeddings and needs control over preprocessing."
   },
   "14-neo4j": {
+    diagram: ["flow","Advanced course","REQUIRES","Core course"],
     format: "Cypher",
     scene: "A course planner follows prerequisite relationships from a selected course.",
     prompt: "What direction does the query follow?",
@@ -2308,6 +2567,7 @@ const treeTopicGuides = {
     answer: "Traverse a bounded variable-length path. Handle cycles and remove duplicate courses reached through several paths."
   },
   "14-elasticsearch": {
+    diagram: ["flow","Hiking jacket","Analyze text","Score terms","Rank products"],
     format: "HTTP",
     scene: "A catalog ranks product descriptions containing terms related to a hiking jacket.",
     code: "GET products/_search\n{\"query\":{\"match\":{\"description\":\"hiking jacket\"}}}",
@@ -2317,6 +2577,7 @@ const treeTopicGuides = {
     answer: "Match analyzes query text using field analysis. Exact term queries suit keyword identifiers."
   },
   "14-opensearch": {
+    diagram: ["split","Log index","Status 200","Status 404","Count OK","Count missing"],
     format: "HTTP",
     scene: "An operations dashboard groups recent service logs by status code.",
     code: "GET logs/_search\n{\"size\":0,\"aggs\":{\"codes\":{\"terms\":{\"field\":\"status\"}}}}",
@@ -2326,6 +2587,7 @@ const treeTopicGuides = {
     answer: "Only aggregate buckets are needed. Omitting individual hits reduces response size."
   },
   "14-prisma": {
+    diagram: ["flow","Post table","Published only","Pick id + title","Typed results"],
     format: "JavaScript",
     scene: "A typed query fetches only identifiers and titles for published posts.",
     code: "const posts = await prisma.post.findMany({\n  where:{published:true}, select:{id:true,title:true}\n})",
@@ -2335,6 +2597,7 @@ const treeTopicGuides = {
     answer: "It limits data transferred and makes accidental exposure of unrelated columns less likely."
   },
   "14-sequelize": {
+    diagram: ["flow","Ticket model","State = open","SQL filter","Ticket instances"],
     format: "JavaScript",
     scene: "A help desk uses an ORM to load open tickets without handwritten SQL.",
     prompt: "What is the ORM translating?",
@@ -2343,6 +2606,7 @@ const treeTopicGuides = {
     answer: "Response size and memory grow with the queue. Apply a deterministic order and a page limit."
   },
   "14-mongoose": {
+    diagram: ["decision","Trim title","Nonempty title?","Create book","Validation error"],
     format: "JavaScript",
     scene: "A library validates a required title before saving a book document.",
     code: "const Book = model('Book',new Schema({\n  title:{type:String,required:true,trim:true}\n}))\nawait Book.create({title:'Dune'})",
@@ -2352,6 +2616,7 @@ const treeTopicGuides = {
     answer: "It checks presence. Enforce uniqueness with an appropriate database index."
   },
   "14-drizzle": {
+    diagram: ["flow","Books table","Select title","Typed rows"],
     format: "JavaScript",
     scene: "A reading list retrieves only book titles using a typed column expression.",
     prompt: "What defines the result shape?",
@@ -2360,6 +2625,7 @@ const treeTopicGuides = {
     answer: "Column references participate in type checking. Inspect generated SQL for performance and verify migrations separately."
   },
   "14-schema-design": {
+    diagram: ["merge","Unique ID","Positive seat","Ticket row"],
     format: "SQL",
     scene: "A ticket desk requires a primary key and a positive seat number.",
     code: "CREATE TABLE tickets (\n  id bigint PRIMARY KEY, seat integer NOT NULL CHECK(seat>0)\n);",
@@ -2369,6 +2635,7 @@ const treeTopicGuides = {
     answer: "An unknown SQL comparison can pass a check constraint. Explicit nullability closes that gap."
   },
   "14-data-modeling": {
+    diagram: ["split","Order line","Product SKU","Price paid","Catalog link","Historical total"],
     format: "SQL",
     scene: "An order preserves the unit price charged even after the product's current price changes.",
     code: "CREATE TABLE order_lines (\n  order_id bigint, sku text, paid_cents integer NOT NULL,\n  PRIMARY KEY(order_id,sku)\n);",
@@ -2378,6 +2645,7 @@ const treeTopicGuides = {
     answer: "Recomputing totals from today's catalog would change old invoices. Transaction facts belong with the original purchase."
   },
   "14-relationships": {
+    diagram: ["merge","Student ID","Course ID","Enrollment pair","Unique record"],
     format: "SQL",
     scene: "A student enrolls in many courses, each accepting many students.",
     code: "CREATE TABLE enrollment (\n  student_id bigint REFERENCES students(id),\n  course_id bigint REFERENCES courses(id),\n  PRIMARY KEY(student_id,course_id)\n);",
@@ -2387,6 +2655,7 @@ const treeTopicGuides = {
     answer: "The composite primary key allows each student-course pair once while preserving both relationships."
   },
   "14-normalization-and-denormalization": {
+    diagram: ["flow","Orders","Group by store","Store sums","Report snapshot"],
     format: "SQL",
     scene: "A report uses an aggregate snapshot so dashboards avoid repeating an expensive sum.",
     code: "CREATE MATERIALIZED VIEW totals AS\nSELECT store_id,SUM(cents) AS sales FROM orders GROUP BY store_id;",
@@ -2396,6 +2665,7 @@ const treeTopicGuides = {
     answer: "Refresh or update them on a defined schedule. Readers need to know how stale a snapshot can be."
   },
   "14-indexing": {
+    diagram: ["flow","Account ID","Index range","Newest first","Recent orders"],
     format: "SQL",
     scene: "A customer history page selects one account and sorts by recent order date.",
     code: "CREATE INDEX orders_account_time ON orders(account_id,created_at DESC);",
@@ -2405,6 +2675,7 @@ const treeTopicGuides = {
     answer: "Equality on the leading key narrows the range. Dates are already ordered within each account."
   },
   "14-aggregation-pipelines": {
+    diagram: ["flow","Order docs","Match paid","Group by store","Sum cents"],
     format: "MongoDB",
     scene: "A sales report filters paid records before totaling revenue per store.",
     code: "db.orders.aggregate([\n  {$match:{state:'paid'}},\n  {$group:{_id:'$store',sales:{$sum:'$cents'}}}\n])",
@@ -2414,6 +2685,7 @@ const treeTopicGuides = {
     answer: "Fewer documents reach grouping and an appropriate index may support the initial match."
   },
   "14-transactions": {
+    diagram: ["decision","Order + line","Both inserts valid?","Commit both","Roll back"],
     format: "SQL",
     scene: "Creating an order and its first line must succeed or fail together.",
     code: "BEGIN;\nINSERT INTO orders(id) VALUES (8);\nINSERT INTO lines(order_id,sku) VALUES (8,'A');\nCOMMIT;",
@@ -2423,6 +2695,7 @@ const treeTopicGuides = {
     answer: "Roll back on the same connection so partial writes never become a committed order."
   },
   "14-acid-properties": {
+    diagram: ["decision","Claim seat 8","Still free?","Update + return ID","No row returned"],
     format: "SQL",
     scene: "A booking claim is accepted only if the seat is still free.",
     code: "BEGIN;\nUPDATE seats SET booked=true WHERE id=8 AND booked=false RETURNING id;\nCOMMIT;",
@@ -2432,6 +2705,7 @@ const treeTopicGuides = {
     answer: "It groups operations. Conditional updates, constraints or suitable isolation must also protect the concurrency invariant."
   },
   "14-cap-theorem": {
+    diagram: ["decision","Network split","Quorum available?","Reserve by consensus","Refuse reservation"],
     format: "JavaScript",
     scene: "A booking replica loses contact with its quorum. It refuses reservations until it can confirm exclusivity.",
     code: "if (!hasQuorum) return unavailable()\nreturn consensus.reserve(seat)",
@@ -2441,6 +2715,7 @@ const treeTopicGuides = {
     answer: "Refusing requests sacrifices availability for the affected clients to preserve a single consistent decision."
   },
   "14-replication": {
+    diagram: ["split","Primary writer","Read replica A","Read replica B"],
     format: "JavaScript",
     scene: "A recent order may not yet exist on a read replica. The confirmation page reads from the writer.",
     code: "const db = justPurchased ? primary : replica\nconst order = await db.getOrder(id)",
@@ -2450,6 +2725,7 @@ const treeTopicGuides = {
     answer: "Asynchronous replication can lag. Use a consistency token or route dependent reads to the writer."
   },
   "14-sharding": {
+    diagram: ["flow","Tenant ID","Shard lookup","Select shard","Read invoice"],
     format: "JavaScript",
     scene: "A tenant identifier determines which database holds each invoice.",
     code: "const shard = shardDirectory.lookup(tenantId)\nconst invoice = await shard.invoices.find(tenantId,id)",
@@ -2459,6 +2735,7 @@ const treeTopicGuides = {
     answer: "A highly concentrated key overloads one server. Queries missing the key may fan out across all shards."
   },
   "14-partitioning": {
+    diagram: ["fan","Event archive","December","January","February"],
     format: "SQL",
     scene: "An event archive puts each month into a bounded range partition.",
     code: "CREATE TABLE events_2026_01 PARTITION OF events\nFOR VALUES FROM ('2026-01-01') TO ('2026-02-01');",
@@ -2468,6 +2745,7 @@ const treeTopicGuides = {
     answer: "The planner can exclude partitions outside the requested range. Boundaries must cover incoming dates."
   },
   "14-database-migration": {
+    diagram: ["flow","Add column","Read fallback","Backfill","Retire old field"],
     format: "SQL",
     scene: "A team introduces a display name while older app versions still write only the original name.",
     code: "ALTER TABLE users ADD COLUMN display_name text;\nSELECT COALESCE(display_name,name) FROM users;",
@@ -2477,6 +2755,7 @@ const treeTopicGuides = {
     answer: "Backfill safely, migrate all readers and writers, verify usage and retire the column in a later release."
   },
   "14-connection-pooling": {
+    diagram: ["cycle","Pool","Acquire client","Run query","Release client"],
     format: "JavaScript",
     scene: "An API checks out a PostgreSQL connection and returns it even when a query fails.",
     code: "const client = await pool.connect()\ntry { return await client.query('SELECT now()') }\nfinally { client.release() }",
@@ -2486,6 +2765,7 @@ const treeTopicGuides = {
     answer: "Requests wait once the pool is exhausted. Track waiting clients and checkout duration."
   },
   "14-query-optimization": {
+    diagram: ["merge","Actual rows","Buffer reads","Analyze query plan","Tune lookup"],
     format: "SQL",
     scene: "A developer compares actual rows and buffer reads for a slow product lookup.",
     code: "EXPLAIN (ANALYZE,BUFFERS)\nSELECT id FROM books WHERE isbn='9780000000002';",
@@ -2495,6 +2775,7 @@ const treeTopicGuides = {
     answer: "ANALYZE executes the statement. Use controlled read queries and compare estimates with actual work."
   },
   "14-backup-and-recovery": {
+    diagram: ["flow","Catalog","Backup file","Isolated restore","Verify data"],
     format: "Shell",
     scene: "A team practices recovery by restoring a backup into a separate empty test database.",
     code: "pg_dump -Fc catalog -f catalog.dump\npg_restore --exit-on-error -d restore_drill catalog.dump",
@@ -2506,6 +2787,7 @@ const treeTopicGuides = {
 
   // Authentication and Security
   "15-authentication-vs-authorization": {
+    diagram: ["flow","Credentials","Verify identity","Check invoice access","Allow read"],
     format: "JavaScript",
     scene: "A signed-in employee requests a private invoice. The service checks membership before loading it.",
     code: "const user = await requireIdentity(req)\nawait requirePermission(user,'invoice:read',invoiceId)",
@@ -2515,6 +2797,7 @@ const treeTopicGuides = {
     answer: "Missing or invalid credentials generally call for 401. An authenticated caller without permission usually receives 403."
   },
   "15-jwt": {
+    diagram: ["flow","Signed token","Trusted key","Check signature","Issuer + audience","Check expiry","Use subject"],
     format: "JavaScript",
     scene: "An API verifies a signed token for its configured issuer and audience before using the subject.",
     code: "const {payload} = await jwtVerify(token,trustedKey,{\n  algorithms:['RS256'],issuer:issuerUrl,audience:'orders',\n  requiredClaims:['exp','sub']\n})",
@@ -2524,6 +2807,7 @@ const treeTopicGuides = {
     answer: "Decoding only reads data. Verify the signature, allowed algorithm, intended recipient, issuer and validity before relying on claims."
   },
   "15-access-tokens-and-refresh-tokens": {
+    diagram: ["exchange","Server client","Auth service","Refresh credential","New token pair"],
     format: "JavaScript",
     scene: "A server-side client renews a short-lived access token without sending its refresh token to the orders API.",
     code: "const tokens = await authClient.refresh(savedRefreshToken)\nawait tokenStore.replace(tokens)\nreturn orders.list(tokens.access_token)",
@@ -2533,6 +2817,7 @@ const treeTopicGuides = {
     answer: "Replacing a used token limits reuse and lets the authorization server detect replay. Coordinate concurrent renewals."
   },
   "15-session-based-authentication": {
+    diagram: ["flow","Browser cookie","Session ID","Server lookup","Current user"],
     format: "JavaScript",
     scene: "A browser presents an opaque session identifier and the server resolves it to a current account.",
     code: "const session = await sessions.getValid(req.cookies.sid)\nif (!session) return res.sendStatus(401)",
@@ -2542,6 +2827,7 @@ const treeTopicGuides = {
     answer: "Rotation prevents an earlier session identifier from gaining authenticated privileges. Invalidate the previous session."
   },
   "15-oauth-2-0": {
+    diagram: ["flow","PKCE challenge","Consent","Auth code","Send verifier","Token exchange","Calendar access"],
     format: "JavaScript",
     scene: "A calendar requests permission to read events without collecting the user's provider password.",
     code: "const request = {response_type:'code',scope:'calendar.read',\n  state:randomState,code_challenge:challenge,code_challenge_method:'S256'}",
@@ -2551,6 +2837,7 @@ const treeTopicGuides = {
     answer: "The authorization code exchange requires the verifier belonging to the original challenge. Use a trusted client library and validate the callback state."
   },
   "15-openid-connect": {
+    diagram: ["merge","Signed ID token","Expected nonce","Validate claims","Issuer + subject"],
     format: "JavaScript",
     scene: "A learning app signs a user in through a configured identity provider.",
     code: "const identity = await oidc.verifyIdToken(idToken,{\n  issuer, audience:clientId, nonce:expectedNonce\n})",
@@ -2560,6 +2847,7 @@ const treeTopicGuides = {
     answer: "Use the validated issuer and subject pair. Email addresses may change or be reassigned."
   },
   "15-single-sign-on": {
+    diagram: ["split","Identity provider","Application A","Application B","Session A","Session B"],
     format: "JavaScript",
     scene: "Staff open two internal apps through the same identity provider. Each app creates its own session.",
     code: "const profile = await sso.completeCallback(req)\nawait sessions.createFor(profile.issuer,profile.subject)",
@@ -2569,6 +2857,7 @@ const treeTopicGuides = {
     answer: "Local sessions and the provider session are distinct. Coordinate logout and expiration explicitly."
   },
   "15-multi-factor-authentication": {
+    diagram: ["merge","Recent login","Authenticator proof","Verify both","Approve change"],
     format: "JavaScript",
     scene: "An administrator confirms a sensitive settings change with a registered authenticator.",
     code: "await requireRecentLogin(user)\nawait verifyWebAuthn(assertion,expectedChallenge,origin,rpId)\nawait approveChange(user,change)",
@@ -2578,6 +2867,7 @@ const treeTopicGuides = {
     answer: "Both are knowledge factors. Independent possession or biometric verification adds a different factor."
   },
   "15-role-based-access-control": {
+    diagram: ["decision","Scoped role check","Approver for org?","Approve invoice","Deny access"],
     format: "JavaScript",
     scene: "Only members assigned the invoice approver role can approve invoices in their organization.",
     code: "if (!rolesFor(user,org).has('approver')) return deny()\nreturn approveWithin(org,invoice)",
@@ -2587,6 +2877,7 @@ const treeTopicGuides = {
     answer: "A role in one organization must not grant access to another. Scope assignments and resource checks together."
   },
   "15-attribute-based-access-control": {
+    diagram: ["diamond","Reviewer request","Org + assignment","Review stage","Require all matches"],
     format: "JavaScript",
     scene: "A reviewer can open a draft only in their own organization while assigned to it.",
     code: "const allowed = draft.org === user.org &&\n  draft.reviewerId === user.id && draft.state === 'review'",
@@ -2596,6 +2887,7 @@ const treeTopicGuides = {
     answer: "Decisions depend on resource state and identity. Derive both from verified sources and deny access when required attributes are missing."
   },
   "15-password-hashing": {
+    diagram: ["merge","Password","Random salt","Argon2id","Stored hash"],
     format: "JavaScript",
     scene: "A registration service stores a library-generated Argon2id hash and verifies it on login.",
     code: "const hash = await argon2.hash(password,{type:argon2.argon2id})\nconst valid = await argon2.verify(hash,attempt)",
@@ -2605,6 +2897,7 @@ const treeTopicGuides = {
     answer: "It separates hashes of identical passwords and prevents shared precomputation. Use maintained library settings and tune cost for the deployment."
   },
   "15-encryption": {
+    diagram: ["merge","Managed key","Unique nonce","AES-GCM + notes","Ciphertext + tag"],
     format: "JavaScript",
     scene: "A document service encrypts private notes with an authenticated cipher and a managed key.",
     code: "const iv = crypto.getRandomValues(new Uint8Array(12))\nconst sealed = await crypto.subtle.encrypt({name:'AES-GCM',iv},key,bytes)",
@@ -2614,6 +2907,7 @@ const treeTopicGuides = {
     answer: "The GCM nonce must be unique per key. Manage usage limits and retain the nonce alongside the authenticated ciphertext."
   },
   "15-secure-cookies": {
+    diagram: ["fan","Session cookie","Secure","HttpOnly","SameSite"],
     format: "HTTP",
     scene: "A browser receives a secure session cookie scoped to the issuing host.",
     code: "Set-Cookie: __Host-session=<opaque>; Path=/; Secure; HttpOnly; SameSite=Lax",
@@ -2623,6 +2917,7 @@ const treeTopicGuides = {
     answer: "Use appropriate CSRF defenses for state-changing requests, including server-side token or origin verification. Avoid mutations on safe methods."
   },
   "15-input-validation": {
+    diagram: ["decision","Quantity input","Safe integer 1–99?","Accept value","Reject value"],
     format: "JavaScript",
     scene: "A quantity endpoint accepts bounded whole numbers and rejects string coercion.",
     code: "const qty = req.body?.qty\nif (!Number.isSafeInteger(qty) || qty<1 || qty>99) return invalid()",
@@ -2632,6 +2927,7 @@ const treeTopicGuides = {
     answer: "Input checks enforce business rules. Parameter binding separately keeps values out of SQL syntax."
   },
   "15-content-security-policy": {
+    diagram: ["split","Page policy","Same-origin scripts","Framing","Allow self","Deny all ancestors"],
     format: "HTTP",
     scene: "A documentation site loads scripts from its own origin and disallows embedding by other sites.",
     code: "Content-Security-Policy: default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'",
@@ -2641,6 +2937,7 @@ const treeTopicGuides = {
     answer: "Start in report-only mode, investigate required resources and migrate scripts to a nonce or hash policy before enforcement."
   },
   "15-secure-api-design": {
+    diagram: ["flow","User identity","Visible account","Select id + name","JSON response"],
     format: "JavaScript",
     scene: "An account endpoint returns only approved fields from records visible to the authenticated caller.",
     code: "const account = await findVisibleAccount(req.user,req.params.id)\nif (!account) return res.sendStatus(404)\nres.json({id:account.id,name:account.name})",
@@ -2650,6 +2947,7 @@ const treeTopicGuides = {
     answer: "Access to a record does not grant access to every property. Explicit projections prevent unintended disclosure."
   },
   "15-secrets-management": {
+    diagram: ["flow","Worker identity","Secret store","Read-only credential","Reports DB"],
     format: "JavaScript",
     scene: "A worker retrieves credentials at runtime using its own workload identity.",
     code: "const credential = await secrets.read('reports/read-only')\nconst reports = await connect(credential)",
@@ -2659,6 +2957,7 @@ const treeTopicGuides = {
     answer: "Provision the replacement, refresh consumers, verify access and revoke the old credential. Keep secrets out of logs and source."
   },
   "15-owasp-security-principles": {
+    diagram: ["exchange","Tenant A","API","Request tenant B record","Expect 404"],
     format: "JavaScript",
     scene: "A review adds an automated check that one tenant cannot read another tenant's private record.",
     code: "await request(app).get('/records/other-tenant')\n  .set('Authorization',testUserHeader).expect(404)",
@@ -2670,6 +2969,7 @@ const treeTopicGuides = {
 
   // Real-Time Communication
   "16-websockets": {
+    diagram: ["decision","Score message","Newer sequence?","Update score","Ignore old event"],
     format: "JavaScript",
     scene: "A score feed ignores messages older than the last applied update after reconnecting.",
     code: "socket.onmessage = e => {\n  const m = JSON.parse(e.data)\n  if (m.seq > last) { last = m.seq; show(m.score) }\n}",
@@ -2679,6 +2979,7 @@ const treeTopicGuides = {
     answer: "The transport creates a fresh connection. Request replay from the last sequence or fetch a snapshot."
   },
   "16-socket-io": {
+    diagram: ["split","Team 7 room","Agent A","Agent B","Ticket update","Ticket update"],
     format: "JavaScript",
     scene: "A customer support app receives updates only for rooms the agent may join.",
     code: "io.on('connection',socket => {\n  socket.join('team:'+socket.data.verifiedTeam)\n})\nio.to('team:7').emit('ticket',summary)",
@@ -2688,6 +2989,7 @@ const treeTopicGuides = {
     answer: "Socket.IO adds its own event protocol and transport negotiation. Use a compatible client."
   },
   "16-webrtc": {
+    diagram: ["flow","Signal peers","ICE connection","Open data channel","Send move"],
     format: "JavaScript",
     scene: "Two players exchange low-latency game events through a browser peer connection.",
     code: "const pc = new RTCPeerConnection()\nconst channel = pc.createDataChannel('moves')\nchannel.onopen = () => channel.send('ready')",
@@ -2697,6 +2999,7 @@ const treeTopicGuides = {
     answer: "Exchange descriptions and ICE candidates over signaling. A relay may be needed when a direct path fails."
   },
   "16-server-sent-events": {
+    diagram: ["flow","Progress 80","SSE frame","Blank line","Dispatch event"],
     format: "JavaScript",
     scene: "A build monitor sends a progress event to an open browser stream.",
     code: "res.setHeader('Content-Type','text/event-stream')\nres.write('id: 42\\nevent: progress\\ndata: 80\\n\\n')",
@@ -2706,6 +3009,7 @@ const treeTopicGuides = {
     answer: "It marks the event boundary. The browser can then dispatch the accumulated fields."
   },
   "16-long-polling": {
+    diagram: ["cycle","Send cursor","Server waits","Batch or timeout","Advance cursor"],
     format: "JavaScript",
     scene: "A support inbox waits for a message or a bounded timeout, then repeats with a cursor.",
     code: "while (active) {\n  const batch = await waitForMessages(cursor)\n  render(batch.items)\n  cursor = batch.next\n}",
@@ -2715,6 +3019,7 @@ const treeTopicGuides = {
     answer: "Messages can arrive between responses and the next connection. A cursor allows a durable source to fill that gap."
   },
   "16-pub-sub-architecture": {
+    diagram: ["split","Stock changed","Search subscriber","Analytics subscriber","Update index","Record demand"],
     format: "JavaScript",
     scene: "An inventory update fans out to independent search and analytics consumers.",
     code: "await broker.publish('stock.changed',JSON.stringify({sku:'A',qty:8}))",
@@ -2724,6 +3029,7 @@ const treeTopicGuides = {
     answer: "Ephemeral subscriptions may miss messages. Choose durable subscriptions or replayable logs when every event matters."
   },
   "16-push-notifications": {
+    diagram: ["flow","Push service","Service worker","Wait for display","Show notification"],
     format: "JavaScript",
     scene: "A service worker displays a delivery update even when the order tab is closed.",
     code: "self.addEventListener('push',e => {\n  e.waitUntil(self.registration.showNotification('Order update'))\n})",
@@ -2733,6 +3039,7 @@ const treeTopicGuides = {
     answer: "It tells the browser the worker has asynchronous work pending and should stay alive until the promise settles."
   },
   "16-real-time-chat": {
+    diagram: ["exchange","Chat client","Message server","Send text + client ID","Confirm stored message"],
     format: "JavaScript",
     scene: "A chat client replaces a pending message with its server-confirmed copy.",
     code: "const id = crypto.randomUUID()\nshowPending(id,text)\nsocket.emit('send',{id,text},saved => confirm(id,saved))",
@@ -2742,6 +3049,7 @@ const treeTopicGuides = {
     answer: "Persist a unique sender and client-message ID pair. Return the original record for duplicate deliveries."
   },
   "16-live-tracking": {
+    diagram: ["decision","GPS fix","Newer timestamp?","Move marker","Keep position"],
     format: "JavaScript",
     scene: "A driver marker moves only when a newer location update arrives.",
     code: "if (fix.time > lastTime) {\n  lastTime = fix.time\n  marker.setLatLng([fix.lat,fix.lng])\n}",
@@ -2751,6 +3059,7 @@ const treeTopicGuides = {
     answer: "Delayed updates can show an outdated position. Age communicates freshness even during connection loss."
   },
   "16-collaborative-editing": {
+    diagram: ["flow","Local insert","Encode update","Send to peer","Merge text"],
     format: "JavaScript",
     scene: "Collaborators insert text into a shared document and distribute encoded updates.",
     code: "const text = doc.getText('draft')\ntext.insert(0,'Hello')\nY.applyUpdate(peer,Y.encodeStateAsUpdate(doc))",
@@ -2760,6 +3069,7 @@ const treeTopicGuides = {
     answer: "Concurrent replacements can erase another user's change. A compatible shared data type merges operations deterministically."
   },
   "16-video-conferencing": {
+    diagram: ["diamond","Camera + mic","Video track","Audio track","Peer connection"],
     format: "JavaScript",
     scene: "A meeting client attaches local audio and video tracks to a connection after permission is granted.",
     code: "const media = await navigator.mediaDevices.getUserMedia({audio:true,video:true})\nfor (const track of media.getTracks()) pc.addTrack(track,media)",
@@ -2769,6 +3079,7 @@ const treeTopicGuides = {
     answer: "Stop local tracks, detach media and close the peer connection so devices and network resources are released."
   },
   "16-real-time-dashboards": {
+    diagram: ["flow","Many readings","Keep latest","Next frame","One paint"],
     format: "JavaScript",
     scene: "A dashboard receives hundreds of sensor readings per second but paints only the latest per frame.",
     code: "let pending = false, latest\nfunction receive(value) {\n  latest = value\n  if (!pending) requestAnimationFrame(() => { paint(latest); pending=false })\n  pending = true\n}",
@@ -2780,6 +3091,7 @@ const treeTopicGuides = {
 
   // System Design
   "17-horizontal-scaling": {
+    diagram: ["split","Load balancer","Instances 1 + 2","Instances 3 + 4"],
     format: "YAML",
     scene: "A sale increases checkout demand. Four interchangeable application instances handle requests behind a load balancer.",
     code: "services:\n  checkout:\n    image: shop:1\n    deploy:\n      replicas: 4",
@@ -2789,6 +3101,7 @@ const treeTopicGuides = {
     answer: "A shared database or external dependency can remain saturated. Measure the bottleneck and externalize session state."
   },
   "17-vertical-scaling": {
+    diagram: ["compare","Before","1 CPU · 2 GiB","After","2 CPUs · 4 GiB"],
     format: "YAML",
     scene: "A reporting process needs a larger working set, so its memory allowance increases on a capable host.",
     code: "resources:\n  limits:\n    memory: 4Gi\n    cpu: \"2\"",
@@ -2798,6 +3111,7 @@ const treeTopicGuides = {
     answer: "A single host has finite resources and remains one failure domain. Raising limits helps only when capacity exists underneath."
   },
   "17-load-balancing": {
+    diagram: ["split","Weighted routing","Fast server · 3","Small server · 1","About 75%","About 25%"],
     format: "Nginx",
     scene: "A gateway spreads traffic across servers with different capacity using weights.",
     code: "upstream search {\n  server fast:8080 weight=3;\n  server small:8080 weight=1;\n}",
@@ -2807,6 +3121,7 @@ const treeTopicGuides = {
     answer: "Requests have different costs. Compare active work and tail latency against the intended distribution."
   },
   "17-caching": {
+    diagram: ["decision","Read item","Cache hit?","Return object","Read DB + fill cache"],
     format: "JavaScript",
     scene: "A catalog serves frequent lookups from memory and fills missing entries from storage.",
     code: "let item = await cache.get(key)\nif (item == null) {\n  item = await db.read(key)\n  await cache.put(key,item,{ttl:60})\n}",
@@ -2816,6 +3131,7 @@ const treeTopicGuides = {
     answer: "Simultaneous misses can launch duplicate reads. Coalesce work per key and spread expirations."
   },
   "17-cdn": {
+    diagram: ["compare","Browser cache","60 seconds","Shared edge cache","3,600 seconds"],
     format: "HTTP",
     scene: "A public gallery allows edge nodes to retain thumbnails longer than individual browsers.",
     code: "Cache-Control: public, max-age=60, s-maxage=3600",
@@ -2825,6 +3141,7 @@ const treeTopicGuides = {
     answer: "The shared directive overrides max-age there. Browsers keep the shorter lifetime."
   },
   "17-database-optimization": {
+    diagram: ["merge","Order IDs","Line items","One batch query","Group by order"],
     format: "SQL",
     scene: "An order page replaces one line-item read per order with a batch lookup.",
     code: "SELECT order_id,sku FROM lines\nWHERE order_id = ANY($1);",
@@ -2834,6 +3151,7 @@ const treeTopicGuides = {
     answer: "Even fast queries incur round trips. One batch reduces request count and connection pressure."
   },
   "17-microservices": {
+    diagram: ["flow","Checkout","Inventory hold","Payment request","Confirm or release"],
     format: "JavaScript",
     scene: "Checkout requests an inventory hold before billing. Each service stores its own decision.",
     code: "const hold = await inventory.reserve(order)\nawait payments.request({orderId:order.id, holdId:hold.id})",
@@ -2843,6 +3161,7 @@ const treeTopicGuides = {
     answer: "Use a durable workflow with expiring holds, retryable steps and compensation for unresolved orders."
   },
   "17-replication": {
+    diagram: ["decision","Profile request","Just edited?","Read writer","Read replica"],
     format: "JavaScript",
     scene: "A reader who just changed a display name sees the writer's current value immediately.",
     code: "const source = session.needsFreshRead ? writer : readReplica\nreturn source.profile(userId)",
@@ -2852,6 +3171,7 @@ const treeTopicGuides = {
     answer: "Once the replica has applied the necessary write or the workflow tolerates staleness."
   },
   "17-sharding": {
+    diagram: ["flow","Account ID","Stable hash","Bucket map","Database node"],
     format: "JavaScript",
     scene: "A storage router maps account IDs to logical buckets that can move between servers.",
     code: "const bucket = stableHash(accountId) % 1024\nconst node = directory.get(bucket)",
@@ -2861,6 +3181,7 @@ const treeTopicGuides = {
     answer: "Reassigning selected buckets allows controlled migration without remapping every account during expansion."
   },
   "17-consistency-models": {
+    diagram: ["decision","Read document","Revision high enough?","Return document","Wait or reroute"],
     format: "JavaScript",
     scene: "A collaborative editor requires at least the revision a user just saved.",
     code: "const doc = await documents.read(id,{minRevision:lastSaved})",
@@ -2870,6 +3191,7 @@ const treeTopicGuides = {
     answer: "A session should observe its own writes. A lagging replica must wait or route the read elsewhere."
   },
   "17-high-availability": {
+    diagram: ["split","Incoming requests","Zone A","Zone B","Check readiness","Check readiness"],
     format: "JavaScript",
     scene: "A checkout remains reachable when a zone fails because healthy instances already serve another zone.",
     code: "const healthy = backends.filter(b => b.ready)\nreturn chooseFrom(healthy)",
@@ -2879,6 +3201,7 @@ const treeTopicGuides = {
     answer: "After failover the remaining nodes inherit more traffic. Healthy nodes can still collapse if already saturated."
   },
   "17-fault-tolerance": {
+    diagram: ["decision","Load product","Recommendations ready?","Full page","Product alone"],
     format: "JavaScript",
     scene: "A store shows product details even when its recommendation provider times out.",
     code: "const recs = await optionalRecommendations(id)\n  .catch(() => [])\nshowProduct(product,recs)",
@@ -2888,6 +3211,7 @@ const treeTopicGuides = {
     answer: "Required authorization or payment checks must preserve correctness. Fallbacks suit optional functionality."
   },
   "17-disaster-recovery": {
+    diagram: ["flow","Last backup","Data gap","Incident","Service restored"],
     format: "JavaScript",
     scene: "A team times a recovery drill and checks how far the restored records lag behind the incident.",
     code: "const downtime = restoredAt - incidentAt\nconst dataGap = incidentAt - lastRecoveredWrite",
@@ -2897,6 +3221,7 @@ const treeTopicGuides = {
     answer: "Recovery time targets the duration of disruption. Recovery point targets tolerable data loss measured in time."
   },
   "17-message-queues": {
+    diagram: ["flow","Job queue","Worker","Save thumbnail","Acknowledge"],
     format: "JavaScript",
     scene: "An image worker acknowledges its job only after a thumbnail is stored.",
     code: "await saveThumbnailOnce(job.id,job.source)\nawait queue.ack(job)",
@@ -2906,6 +3231,7 @@ const treeTopicGuides = {
     answer: "A failure between storage and acknowledgement causes redelivery. Make the stored result idempotent."
   },
   "17-event-streaming": {
+    diagram: ["cycle","Read event","Project once","Save offset","Resume stream"],
     format: "JavaScript",
     scene: "Analytics replays order events from a saved position to rebuild a daily report.",
     code: "for await (const event of stream.readFrom(offset)) {\n  await projectOnce(event)\n  await checkpoint(event.offset)\n}",
@@ -2915,6 +3241,7 @@ const treeTopicGuides = {
     answer: "Advancing first risks skipped work. A later checkpoint can repeat an event, so deduplicate the projection."
   },
   "17-api-gateway": {
+    diagram: ["diamond","Mobile gateway","Profile summary","Recent orders","Mobile response"],
     format: "JavaScript",
     scene: "A mobile homepage receives a combined result from profile and order services.",
     code: "const [profile,orders] = await Promise.all([\n  profiles.summary(user), ordersApi.recent(user)\n])\nreturn {profile,orders}",
@@ -2924,6 +3251,7 @@ const treeTopicGuides = {
     answer: "Response time follows slow dependencies. Bound waits and define which sections may be omitted."
   },
   "17-high-level-design-hld": {
+    diagram: ["flow","Application","Order API","Order database","Outbox worker","Email service","Customer inbox"],
     format: "Mermaid",
     scene: "A design review traces receipt delivery through storage and a background worker.",
     code: "flowchart LR\n  App --> API\n  API --> OrderDB\n  OrderDB --> OutboxWorker\n  OutboxWorker --> Mail",
@@ -2933,6 +3261,7 @@ const treeTopicGuides = {
     answer: "Identify ownership, traffic direction, failure domains and durability before specifying individual classes."
   },
   "17-low-level-design-lld": {
+    diagram: ["decision","Reserve seat","Version matches?","Hold seat","Report conflict"],
     format: "TypeScript",
     scene: "A reservation component defines the exact contract for accepting or rejecting a request.",
     code: "interface SeatStore {\n  reserve(id:string,version:number): Promise<'held' | 'conflict'>\n}",
@@ -2942,6 +3271,7 @@ const treeTopicGuides = {
     answer: "A conditional write can detect concurrent changes and return an explicit conflict for the caller to handle."
   },
   "17-reverse-proxy": {
+    diagram: ["flow","Client","Reverse proxy","Orders API"],
     format: "Nginx",
     scene: "One domain serves the web client and forwards API requests to an internal service.",
     code: "location /api/ {\n  proxy_pass http://orders;\n  proxy_read_timeout 5s;\n}",
@@ -2951,6 +3281,7 @@ const treeTopicGuides = {
     answer: "It bounds waiting between upstream reads so stalled connections do not occupy resources indefinitely."
   },
   "17-forward-proxy": {
+    diagram: ["flow","Build client","Forward proxy","Registry"],
     format: "Shell",
     scene: "A build environment routes approved outbound package requests through an organization-managed proxy.",
     code: "HTTPS_PROXY=http://proxy.internal:8080 npm view react version",
@@ -2960,6 +3291,7 @@ const treeTopicGuides = {
     answer: "A client or its network administrator configures outbound routing. The destination may see the proxy as the requester."
   },
   "17-load-balancers": {
+    diagram: ["split","Least connections","A · 8 active","B · 2 active","Wait","Next request"],
     format: "Nginx",
     scene: "A service with long-lived connections assigns new requests to the least busy backend by connection count.",
     code: "upstream feeds {\n  least_conn;\n  server a:8080;\n  server b:8080;\n}",
@@ -2969,6 +3301,7 @@ const treeTopicGuides = {
     answer: "Connections vary in request rate and processing cost. Monitor service time and saturation."
   },
   "17-latency-and-throughput": {
+    diagram: ["compare","500 in 10 seconds","50 requests/s","95th percentile","Tail latency"],
     format: "JavaScript",
     scene: "A benchmark completes 500 requests in ten seconds, but some users still experience slow responses.",
     code: "const throughput = 500 / 10 // requests per second\nconst p95 = sortedTimes[Math.ceil(sortedTimes.length*.95)-1]",
@@ -2978,6 +3311,7 @@ const treeTopicGuides = {
     answer: "More parallel work can raise completions while queues grow. Track percentiles alongside rate."
   },
   "17-availability-and-consistency": {
+    diagram: ["split","Network partition","Description read","Seat reservation","Cached copy","Require quorum"],
     format: "JavaScript",
     scene: "A catalog can serve stale descriptions during a network split, while stock reservations require an authoritative decision.",
     code: "if (!quorumAvailable) return cachedDescription(sku)\nreturn currentDescription(sku)",
@@ -2987,6 +3321,7 @@ const treeTopicGuides = {
     answer: "Two disconnected writers could promise the same item. Rejecting or delaying a reservation protects the inventory invariant."
   },
   "17-circuit-breaker": {
+    diagram: ["cycle","Closed","Errors exceed limit","Open · pause","Half-open · probe"],
     format: "JavaScript",
     scene: "A failing shipping service receives fewer calls while the checkout temporarily shows an unavailable estimate.",
     code: "if (breaker.isOpen()) return unavailable()\nreturn breaker.run(() => quote(parcel))",
@@ -2996,6 +3331,7 @@ const treeTopicGuides = {
     answer: "After a cooldown it permits limited probes. Success can close the circuit while failures reopen it."
   },
   "17-retry-mechanisms": {
+    diagram: ["flow","Failure","Compute backoff","Add jitter","Retry if safe"],
     format: "JavaScript",
     scene: "A tracking client retries a temporary failure with increasing randomized delays.",
     code: "const cap = Math.min(8000,250 * 2**attempt)\nawait sleep(Math.random()*cap)",
@@ -3005,6 +3341,7 @@ const treeTopicGuides = {
     answer: "Synchronized clients otherwise retry in bursts. Bound attempts and retry only safe operations or protected mutations."
   },
   "17-message-brokers": {
+    diagram: ["split","Paid event broker","Fulfillment queue","Analytics queue","Ship order","Update totals"],
     format: "JavaScript",
     scene: "An order broker routes one event to separate fulfillment and analytics queues.",
     code: "broker.bind('orders.paid','fulfillment')\nbroker.bind('orders.paid','analytics')",
@@ -3014,6 +3351,7 @@ const treeTopicGuides = {
     answer: "Independent subscriptions each need a copy. Consumers competing within one queue generally divide its messages."
   },
   "17-rabbitmq": {
+    diagram: ["decision","Invoice delivered","Worker succeeds?","Acknowledge","Reject + dead-letter"],
     format: "JavaScript",
     scene: "A RabbitMQ worker limits unacknowledged deliveries while processing invoices.",
     code: "await channel.prefetch(5)\nawait channel.consume('invoices',async msg => {\n  if (!msg) return\n  try { await storeOnce(msg); channel.ack(msg) }\n  catch { channel.nack(msg,false,false) }\n})",
@@ -3023,6 +3361,7 @@ const treeTopicGuides = {
     answer: "With requeue disabled they use configured dead-letter routing or are discarded. Configure and monitor a failure queue."
   },
   "17-apache-kafka": {
+    diagram: ["compare","Key A","Partition 0","Key B","Partition 1"],
     format: "JavaScript",
     scene: "A Kafka producer uses an account key to keep related balance events together.",
     code: "await producer.send({topic:'balances',messages:[\n  {key:accountId,value:JSON.stringify(change)}\n]})",
@@ -3032,6 +3371,7 @@ const treeTopicGuides = {
     answer: "Records are ordered within a partition. Consistent key routing is needed for per-account ordering."
   },
   "17-redis-caching": {
+    diagram: ["flow","Save item","Delete Redis key","Next miss","Reload item"],
     format: "JavaScript",
     scene: "A product update invalidates its Redis entry after the write succeeds.",
     code: "await products.save(item)\nawait redis.del('item:'+item.id)",
@@ -3041,6 +3381,7 @@ const treeTopicGuides = {
     answer: "An older concurrent read may repopulate the key. Versioned values or conditional writes can prevent that race."
   },
   "17-distributed-caching": {
+    diagram: ["merge","Tenant + locale","Catalog version","Shared cache key","Scoped snapshot"],
     format: "JavaScript",
     scene: "Application instances share product snapshots keyed by tenant and language.",
     code: "const key = JSON.stringify(['catalog',tenantId,locale,version])\nconst hit = await sharedCache.get(key)",
@@ -3050,6 +3391,7 @@ const treeTopicGuides = {
     answer: "Omitting inputs risks serving another tenant's data or the wrong translation. Also enforce access independently."
   },
   "17-eventual-consistency": {
+    diagram: ["decision","Incoming snapshot","Higher version?","Apply total","Drop stale update"],
     format: "JavaScript",
     scene: "A follower counter catches up when delayed events arrive out of order.",
     code: "if (event.version > current.version) {\n  current = {version:event.version,count:event.total}\n}",
@@ -3059,6 +3401,7 @@ const treeTopicGuides = {
     answer: "A newer complete snapshot supersedes earlier totals. Incremental deltas may still require replay."
   },
   "17-database-scaling": {
+    diagram: ["split","Database traffic","Writes","Historical reads","Primary","Reporting replica"],
     format: "JavaScript",
     scene: "A dashboard routes read-only historical queries to a replica and keeps updates on the writer.",
     code: "const conn = query.historical ? reportingPool : primaryPool\nreturn conn.query(query.sql,query.params)",
@@ -3068,6 +3411,7 @@ const treeTopicGuides = {
     answer: "Identify read pressure, write contention, slow queries and storage limits. Replicas do little for a saturated writer."
   },
   "17-horizontal-and-vertical-partitioning": {
+    diagram: ["compare","Split by region","Rows · horizontal","Move biography","Columns · vertical"],
     format: "SQL",
     scene: "A profile service separates rarely used biographies from frequently read names and groups customers by region.",
     code: "CREATE TABLE bios (user_id bigint PRIMARY KEY, body text);\nSELECT id,name FROM users WHERE region='west';",
@@ -3077,6 +3421,7 @@ const treeTopicGuides = {
     answer: "Vertical separation groups columns by access pattern. Horizontal partitioning distributes rows by a key such as region."
   },
   "17-observability": {
+    diagram: ["fan","API request","Trace spans","Latency","Log entry"],
     format: "JavaScript",
     scene: "A support engineer correlates a slow request with its downstream trace and request duration.",
     code: "logger.info({traceId,route,durationMs})\nlatency.observe({route},durationMs)",
@@ -3088,6 +3433,7 @@ const treeTopicGuides = {
 
   // Software Architecture and Design Patterns
   "18-mvc": {
+    diagram: ["flow","HTTP request","Controller","Model lookup","List data","View template","HTML response"],
     format: "JavaScript",
     scene: "A catalog controller asks the model for visible books and selects a list template.",
     code: "async function list(req,res) {\n  const books = await catalog.visibleTo(req.user)\n  res.render('books',{books})\n}",
@@ -3097,6 +3443,7 @@ const treeTopicGuides = {
     answer: "Keep database access and business rules in the model or service so views only present selected data."
   },
   "18-mvp": {
+    diagram: ["flow","Balance cents","Presenter","Format amount","Passive view"],
     format: "JavaScript",
     scene: "A presenter converts a balance into display text and tells a passive view what to show.",
     code: "class Presenter {\n  constructor(view) { this.view = view }\n  show(cents) { this.view.setBalance((cents/100).toFixed(2)) }\n}",
@@ -3106,6 +3453,7 @@ const treeTopicGuides = {
     answer: "Supply a recording view and assert which message it receives for a known balance."
   },
   "18-mvvm": {
+    diagram: ["merge","Items present","Not busy","View model","Enable submit"],
     format: "JavaScript",
     scene: "A checkout view binds its submit button to a derived readiness property.",
     code: "const vm = {\n  items:[], busy:false,\n  get canSubmit(){ return this.items.length>0 && !this.busy }\n}",
@@ -3115,6 +3463,7 @@ const treeTopicGuides = {
     answer: "A binding or observation mechanism must notify the view when inputs change. A plain getter alone has no subscription."
   },
   "18-monolithic": {
+    diagram: ["fan","One deployment","Catalog","Checkout","Admin"],
     format: "JavaScript",
     scene: "A small shop deploys its checkout, catalog and admin routes in one application.",
     code: "app.use('/catalog',catalog)\napp.use('/checkout',checkout)\napp.use('/admin',admin)",
@@ -3124,6 +3473,7 @@ const treeTopicGuides = {
     answer: "Clear module interfaces can keep boundaries intact while retaining simple deployment."
   },
   "18-microservices": {
+    diagram: ["flow","Billing","Outbox","Paid event","Fulfillment"],
     format: "JavaScript",
     scene: "A billing service publishes a paid event that fulfillment consumes independently.",
     code: "await outbox.append({type:'InvoicePaid',invoiceId,version:1})",
@@ -3133,6 +3483,7 @@ const treeTopicGuides = {
     answer: "Prefer additive changes, test consumer expectations and support old versions during migrations."
   },
   "18-modular-monolith": {
+    diagram: ["exchange","Scheduling","Membership","Can this user book?","Eligibility decision"],
     format: "JavaScript",
     scene: "A scheduling module requests eligibility through the membership module's public API.",
     code: "import {canBook} from './membership/index.js'\nif (await canBook(user)) await schedule.reserve(slot)",
@@ -3142,6 +3493,7 @@ const treeTopicGuides = {
     answer: "Reading another module's private tables or internals couples changes. Keep ownership behind explicit interfaces."
   },
   "18-serverless": {
+    diagram: ["flow","Storage event","Function","Check version","Resize once"],
     format: "JavaScript",
     scene: "A storage event triggers a short function that prepares a thumbnail.",
     code: "export async function handler(event) {\n  return resizeOnce(event.objectId,event.version)\n}",
@@ -3151,6 +3503,7 @@ const treeTopicGuides = {
     answer: "Instances may be replaced or run concurrently. Keep required state and deduplication outside process memory."
   },
   "18-event-driven": {
+    diagram: ["split","Shipment event","Email listener","Analytics listener","Notify customer","Record dispatch"],
     format: "JavaScript",
     scene: "A shipment event triggers customer email and analytics independently.",
     code: "events.subscribe('shipped',sendTracking)\nevents.subscribe('shipped',recordDispatch)",
@@ -3160,6 +3513,7 @@ const treeTopicGuides = {
     answer: "Carry event and correlation IDs, record consumer outcomes and provide replay for durable events."
   },
   "18-clean-architecture": {
+    diagram: ["layers","Framework adapters","Use case · refund","Domain · paid orders"],
     format: "JavaScript",
     scene: "A refund use case depends on an abstract payment operation supplied by the outer layer.",
     code: "const makeRefund = payments => async order => {\n  if (!order.paid) throw Error('Unpaid')\n  return payments.reverse(order.id)\n}",
@@ -3169,6 +3523,7 @@ const treeTopicGuides = {
     answer: "Domain policy defines its needs. Framework and storage adapters depend on those contracts."
   },
   "18-hexagonal-architecture": {
+    diagram: ["split","Stock port","Test adapter","DB adapter","Fixed count","Live inventory"],
     format: "TypeScript",
     scene: "A warehouse can swap a test stock provider for a database-backed adapter.",
     code: "interface StockPort { count(sku:string): Promise<number> }\nconst fake:StockPort = {count:async () => 8}",
@@ -3178,6 +3533,7 @@ const treeTopicGuides = {
     answer: "The port defines required behavior. An adapter translates a specific external system to that behavior."
   },
   "18-micro-frontends": {
+    diagram: ["flow","App shell","Load module","Mount panel","Unmount on exit"],
     format: "JavaScript",
     scene: "A shell loads a separately owned account panel only when its route opens.",
     code: "const accounts = await import('./accounts/entry.js')\nconst unmount = accounts.mount(container,{user})",
@@ -3187,6 +3543,7 @@ const treeTopicGuides = {
     answer: "Leaving a route must release listeners, subscriptions and DOM state before another application takes over."
   },
   "18-bff": {
+    diagram: ["merge","Invoice service","Phone requirements","Mobile backend","Compact response"],
     format: "JavaScript",
     scene: "A mobile backend returns a compact invoice summary while desktop receives more detail.",
     code: "const mobileView = invoice => ({\n  id:invoice.id,total:invoice.total,status:invoice.status\n})",
@@ -3196,6 +3553,7 @@ const treeTopicGuides = {
     answer: "Shared pricing and authorization rules belong in common domain services to prevent inconsistent outcomes."
   },
   "18-soa": {
+    diagram: ["split","Customer service","Shipping","Billing","Delivery address","Invoice address"],
     format: "TypeScript",
     scene: "Shipping and billing share a governed customer lookup contract across different platforms.",
     code: "interface CustomersV1 {\n  getAddress(id:string): Promise<Address>\n}",
@@ -3205,6 +3563,7 @@ const treeTopicGuides = {
     answer: "Many consumers depend on its latency and availability. Version contracts and define failure handling."
   },
   "18-solid": {
+    diagram: ["split","Writer interface","CSV writer","JSON writer","CSV report","JSON report"],
     format: "TypeScript",
     scene: "A report generator accepts a writer interface so new output formats require no change to report calculation.",
     code: "interface Writer { write(rows:Row[]): string }\nconst exportRows = (rows:Row[],w:Writer) => w.write(rows)",
@@ -3214,6 +3573,7 @@ const treeTopicGuides = {
     answer: "Dependency inversion targets an abstraction and open-closed design permits new writers without editing the export logic."
   },
   "18-dry": {
+    diagram: ["merge","Cart","Invoice","Shared lineTotal","Quantity × price"],
     format: "JavaScript",
     scene: "The cart and invoice use the same line-total rule to avoid conflicting calculations.",
     code: "const lineTotal = ({qty,cents}) => qty*cents\nconst totals = lines.map(lineTotal)",
@@ -3223,6 +3583,7 @@ const treeTopicGuides = {
     answer: "Two calculations may have different owners or future rules. Share the underlying knowledge only when it truly changes together."
   },
   "18-kiss": {
+    diagram: ["fan","Status lookup","New","Paid","Sent"],
     format: "JavaScript",
     scene: "A dashboard displays one of three fixed statuses using a lookup table.",
     code: "const labels = {new:'New',paid:'Paid',sent:'Sent'}\nconst label = labels[state] ?? 'Unknown'",
@@ -3232,6 +3593,7 @@ const treeTopicGuides = {
     answer: "Transition rules and side effects may justify a state machine. Simple lookup suits static mapping."
   },
   "18-yagni": {
+    diagram: ["flow","Current need","JSON export","Ship feature"],
     format: "JavaScript",
     scene: "A team exports the one format current users need and delays a speculative plugin system.",
     code: "const exportReport = rows => JSON.stringify(rows)",
@@ -3241,6 +3603,7 @@ const treeTopicGuides = {
     answer: "Several real formats with common behavior reveal a stable extension point and measurable demand."
   },
   "18-separation-of-concerns": {
+    diagram: ["flow","Load data","Calculate total","Render view"],
     format: "JavaScript",
     scene: "An invoice screen separates data loading, calculation and rendering.",
     code: "const lines = await loadInvoice(id)\nconst total = calculate(lines)\nrenderInvoice(lines,total)",
@@ -3250,6 +3613,7 @@ const treeTopicGuides = {
     answer: "A pure calculation takes explicit inputs and needs neither a browser nor a network connection."
   },
   "18-dependency-injection": {
+    diagram: ["merge","Deadline","Injected clock","Compare time","Expired flag"],
     format: "JavaScript",
     scene: "A subscription test supplies a fixed clock so expiration checks are repeatable.",
     prompt: "How do you test the exact expiry instant?",
@@ -3258,6 +3622,7 @@ const treeTopicGuides = {
     answer: "A controlled clock lets tests cover exact boundaries without waiting or depending on machine time."
   },
   "18-composition-over-inheritance": {
+    diagram: ["flow","Report data","Formatter","Delivery function","Sent report"],
     format: "JavaScript",
     scene: "A report combines a formatter and delivery function to support new combinations.",
     prompt: "What order do the operations follow?",
@@ -3266,6 +3631,7 @@ const treeTopicGuides = {
     answer: "Independent behaviors can be recombined at runtime without multiplying the class hierarchy."
   },
   "18-singleton": {
+    diagram: ["merge","Module A","Module B","Shared pool","Database"],
     format: "JavaScript",
     scene: "A process shares one connection pool imported from a module.",
     code: "// pool.js\nexport const pool = new Pool({max:8})",
@@ -3275,6 +3641,7 @@ const treeTopicGuides = {
     answer: "Module caching generally shares it within one runtime instance. Each process may create its own pool."
   },
   "18-factory": {
+    diagram: ["split","Formatter factory","JSON","Other","JSON.stringify","String"],
     format: "JavaScript",
     scene: "A report endpoint chooses a serialization function from the requested format.",
     prompt: "When is the format selected?",
@@ -3283,6 +3650,7 @@ const treeTopicGuides = {
     answer: "It centralizes construction or selection so callers can use one contract without knowing each implementation."
   },
   "18-builder": {
+    diagram: ["flow","Base path","Add query","Set page","Encoded URL"],
     format: "JavaScript",
     scene: "A search builder assembles optional parameters before generating a URL.",
     code: "const query = new URLSearchParams()\nquery.set('q','maps')\nquery.set('page','2')\nconst url = '/search?'+query.toString()",
@@ -3292,6 +3660,7 @@ const treeTopicGuides = {
     answer: "Optional parts can be validated and encoded independently before producing the final representation."
   },
   "18-observer": {
+    diagram: ["fan","Stock publisher","List view","Badge","Price alert"],
     format: "JavaScript",
     scene: "A live stock panel subscribes to updates and releases its subscription when closed.",
     code: "const listeners = new Set()\nconst subscribe = fn => {\n  listeners.add(fn)\n  return () => listeners.delete(fn)\n}",
@@ -3301,6 +3670,7 @@ const treeTopicGuides = {
     answer: "The caller can remove the precise listener and release references when the view disappears."
   },
   "18-strategy": {
+    diagram: ["split","Shipping strategy","Pickup","Courier","No delivery fee","Add fee"],
     format: "JavaScript",
     scene: "A delivery estimator swaps local pickup and courier pricing based on the selected method.",
     prompt: "Who decides the shipping formula?",
@@ -3309,6 +3679,7 @@ const treeTopicGuides = {
     answer: "Accept the agreed inputs and return a price in the same units so callers can switch implementations safely."
   },
   "18-adapter": {
+    diagram: ["flow","Vendor row","Adapter","Convert cents","UI amount"],
     format: "JavaScript",
     scene: "A legacy service reports monetary amounts in cents and the UI expects decimal units.",
     code: "const adapt = row => ({\n  id:row.order_no,amount:row.amount_cents/100\n})",
@@ -3318,6 +3689,7 @@ const treeTopicGuides = {
     answer: "Keep vendor naming and units at the integration boundary. Test representative payloads and rounding requirements."
   },
   "18-repository": {
+    diagram: ["flow","Booking service","Repository","Active query","Reservations"],
     format: "JavaScript",
     scene: "A booking service retrieves active reservations without knowing database query syntax.",
     code: "const reservations = {\n  activeFor: userId => db.find({userId,state:'active'})\n}",
@@ -3327,6 +3699,7 @@ const treeTopicGuides = {
     answer: "A repository offers domain operations and hides persistence choices behind a narrow interface."
   },
   "18-facade": {
+    diagram: ["flow","Export facade","Read lines","Render PDF","Store file"],
     format: "JavaScript",
     scene: "An export button calls one operation that collects, formats and stores the report.",
     code: "async function exportInvoice(id) {\n  const rows = await readLines(id)\n  return savePDF(await renderPDF(rows))\n}",
@@ -3336,6 +3709,7 @@ const treeTopicGuides = {
     answer: "A meaningful result or error that helps callers recover without understanding every subsystem."
   },
   "18-decorator": {
+    diagram: ["flow","Caller","Count invocation","Wrapped function","Forward result"],
     format: "JavaScript",
     scene: "A team adds call counting around an existing calculation without changing its callers.",
     prompt: "When does the call count increase?",
@@ -3344,6 +3718,7 @@ const treeTopicGuides = {
     answer: "Forward inputs, return values and errors consistently. Methods may also require preserving their receiver."
   },
   "18-proxy": {
+    diagram: ["decision","Preview proxy","Decoder exists?","Reuse decoder","Create decoder"],
     format: "JavaScript",
     scene: "A media viewer delays construction of its expensive decoder until the first preview.",
     code: "let decoder\nconst preview = bytes => (decoder ??= createDecoder()).read(bytes)",
@@ -3353,6 +3728,7 @@ const treeTopicGuides = {
     answer: "A proxy controls access through the expected interface. An adapter translates between different interfaces."
   },
   "18-command": {
+    diagram: ["cycle","Record move","Execute +10","Undo stack","Undo −10"],
     format: "JavaScript",
     scene: "A drawing editor records reversible movement as an object for its undo stack.",
     code: "const move = {\n  execute(){ shape.x += 10 },\n  undo(){ shape.x -= 10 }\n}\nmove.execute()\nhistoryStack.push(move)",
@@ -3364,6 +3740,7 @@ const treeTopicGuides = {
 
   // DevOps, Cloud and Deployment
   "19-linux-fundamentals": {
+    diagram: ["split","Slow service","Disk pressure","CPU pressure","df -h","ps by CPU"],
     format: "Shell",
     scene: "A Linux operator checks whether an API slowdown correlates with disk pressure or a busy process.",
     code: "df -h\nps -eo pid,comm,%cpu,%mem --sort=-%cpu | head",
@@ -3373,6 +3750,7 @@ const treeTopicGuides = {
     answer: "High CPU can indicate compute pressure, while a full filesystem can prevent writes and stall services."
   },
   "19-shell-scripting": {
+    diagram: ["decision","Report file exists?","Count lines","Skip command"],
     format: "Shell",
     scene: "A nightly script counts lines only when the report is a regular file.",
     prompt: "What happens when the report is missing?",
@@ -3381,6 +3759,7 @@ const treeTopicGuides = {
     answer: "Quoting preserves spaces and prevents unintended word splitting or pathname expansion."
   },
   "19-docker": {
+    diagram: ["layers","Node base image","Locked dependencies","Application source","Non-root runtime"],
     format: "Dockerfile",
     scene: "A Node service builds dependencies in a reusable layer and runs as a non-root user.",
     code: "FROM node:22-alpine\nWORKDIR /app\nCOPY package*.json ./\nRUN npm ci --omit=dev\nCOPY . .\nUSER node\nCMD [\"node\",\"server.js\"]",
@@ -3390,6 +3769,7 @@ const treeTopicGuides = {
     answer: "Dependency installation can reuse its cached layer when only source files change. Exclude local modules and secrets from the context."
   },
   "19-docker-compose": {
+    diagram: ["exchange","API container","Redis cache","Resolve host cache · GET","Value or miss"],
     format: "YAML",
     scene: "An application connects to a cache using a service name inside a shared development network.",
     code: "services:\n  api:\n    build: .\n    environment:\n      CACHE_HOST: cache\n  cache:\n    image: redis:7",
@@ -3399,6 +3779,7 @@ const treeTopicGuides = {
     answer: "Each container has its own loopback. Compose resolves the service name on its network."
   },
   "19-kubernetes": {
+    diagram: ["fan","Deployment","Pod A","Pod B","Pod C"],
     format: "YAML",
     scene: "A deployment keeps three replicas of an API and exposes only ready instances to traffic.",
     code: "apiVersion: apps/v1\nkind: Deployment\nmetadata: {name: catalog}\nspec:\n  replicas: 3\n  selector: {matchLabels: {app: catalog}}\n  template:\n    metadata: {labels: {app: catalog}}\n    spec:\n      containers:\n        - name: api\n          image: catalog:1\n          readinessProbe:\n            httpGet: {path: /ready, port: 8080}",
@@ -3408,6 +3789,7 @@ const treeTopicGuides = {
     answer: "Readiness controls service traffic. Liveness determines whether an unhealthy container should restart."
   },
   "19-ci-cd-pipelines": {
+    diagram: ["flow","Checkout","Install","Test suite","Build","Artifact","Deploy"],
     format: "Shell",
     scene: "A release pipeline stops if installation, tests or a production build fails.",
     code: "set -eu\nnpm ci\nnpm test\nnpm run build",
@@ -3417,6 +3799,7 @@ const treeTopicGuides = {
     answer: "Rebuilding can introduce dependency or tooling differences. Promotion preserves the tested output."
   },
   "19-github-actions": {
+    diagram: ["flow","Pull request","Hosted runner","Checkout","Install","Run tests","Check result"],
     format: "YAML",
     scene: "A pull request runs tests on a hosted runner with read-only repository access.",
     code: "name: Checks\non: [pull_request]\npermissions: {contents: read}\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: npm ci\n      - run: npm test",
@@ -3426,6 +3809,7 @@ const treeTopicGuides = {
     answer: "Test code and dependencies execute within the job. Limiting the token reduces unnecessary repository access."
   },
   "19-jenkins": {
+    diagram: ["flow","Jenkinsfile","Agent","Install stage","Test stage"],
     format: "Groovy",
     scene: "A Jenkins pipeline gives installation and tests separate failure reports.",
     code: "pipeline {\n  agent any\n  stages {\n    stage('Install') { steps { sh 'npm ci' } }\n    stage('Test') { steps { sh 'npm test' } }\n  }\n}",
@@ -3435,6 +3819,7 @@ const treeTopicGuides = {
     answer: "Pipeline changes can be reviewed, versioned and reproduced alongside the application."
   },
   "19-nginx": {
+    diagram: ["decision","Incoming URL","File exists?","Serve asset","App entry HTML"],
     format: "Nginx",
     scene: "A web server serves real files directly and falls back to the app shell for client routes.",
     code: "location / {\n  try_files $uri $uri/ /index.html;\n}",
@@ -3444,6 +3829,7 @@ const treeTopicGuides = {
     answer: "A general fallback can return HTML with status 200 for missing API endpoints. Route APIs explicitly."
   },
   "19-pm2": {
+    diagram: ["split","PM2 status","Running time","Restart count"],
     format: "Shell",
     scene: "An operator checks whether an application repeatedly restarted after a release.",
     prompt: "What does the process manager track?",
@@ -3452,6 +3838,7 @@ const treeTopicGuides = {
     answer: "A running process may be cycling through crashes. Compare uptime with recent logs and health probes."
   },
   "19-aws": {
+    diagram: ["exchange","CLI","AWS STS","GetCallerIdentity","Account + ARN"],
     format: "Shell",
     scene: "A deployment check confirms which AWS identity is active before selecting an account.",
     code: "aws sts get-caller-identity",
@@ -3461,6 +3848,7 @@ const treeTopicGuides = {
     answer: "Multiple profiles and assumed roles can point to different accounts. Confirm the expected principal and deployment target."
   },
   "19-azure": {
+    diagram: ["flow","Azure CLI","Account","Subscription","Resource groups"],
     format: "Shell",
     scene: "An Azure team checks its selected subscription before reviewing resource groups.",
     code: "az account show --query '{name:name,id:id}'\naz group list --query '[].name'",
@@ -3470,6 +3858,7 @@ const treeTopicGuides = {
     answer: "It groups related resources for management, access assignments and lifecycle planning within a subscription."
   },
   "19-google-cloud": {
+    diagram: ["flow","Active identity","Cloud project","Enabled services"],
     format: "Shell",
     scene: "A developer verifies the active Google Cloud project before inspecting services.",
     code: "gcloud config get-value project\ngcloud services list --enabled",
@@ -3479,6 +3868,7 @@ const treeTopicGuides = {
     answer: "An identity can access multiple projects. The selected project determines the default target and quota context."
   },
   "19-vercel": {
+    diagram: ["flow","/catalog/book","Rewrite","index.html","Client route"],
     format: "JSON",
     scene: "A static frontend rewrites catalog detail URLs to its client entry point in vercel.json.",
     code: "{\"rewrites\":[{\"source\":\"/catalog/:path*\",\"destination\":\"/index.html\"}]}",
@@ -3488,6 +3878,7 @@ const treeTopicGuides = {
     answer: "Broad fallbacks can mask missing files and API failures. Test direct navigation and actual assets separately."
   },
   "19-netlify": {
+    diagram: ["flow","Git change","Build command","dist directory","Published site"],
     format: "TOML",
     scene: "A Netlify build publishes generated assets from the dist directory.",
     code: "[build]\n  command = \"npm run build\"\n  publish = \"dist\"",
@@ -3497,6 +3888,7 @@ const treeTopicGuides = {
     answer: "The publish path may point to the wrong output. Verify the deployed directory contains the entry file."
   },
   "19-cloudflare": {
+    diagram: ["exchange","Browser","Edge worker","Health request","Edge ready"],
     format: "JavaScript",
     scene: "An edge worker returns a tiny public health response without contacting the origin.",
     code: "export default {\n  async fetch() { return new Response('Edge ready') }\n}",
@@ -3506,6 +3898,7 @@ const treeTopicGuides = {
     answer: "It confirms the worker can respond but says nothing about origin or database availability."
   },
   "19-aws-ec2": {
+    diagram: ["flow","AWS region","Reservations","EC2 instances","State check"],
     format: "Shell",
     scene: "An operator inspects virtual machine states in the configured AWS region.",
     code: "aws ec2 describe-instances --query 'Reservations[].Instances[].[InstanceId,State.Name]'",
@@ -3515,6 +3908,7 @@ const treeTopicGuides = {
     answer: "The guest can be running while the app is unavailable. Check instance status and application probes."
   },
   "19-aws-s3": {
+    diagram: ["exchange","Client","S3 bucket","HEAD images/logo.png","Metadata only"],
     format: "Shell",
     scene: "An asset pipeline checks an uploaded image's size and metadata without retrieving its body.",
     code: "aws s3api head-object --bucket example-assets --key images/logo.png",
@@ -3524,6 +3918,7 @@ const treeTopicGuides = {
     answer: "It exposes properties such as length and content type without downloading the object. It still requires appropriate permissions."
   },
   "19-aws-lambda": {
+    diagram: ["flow","S3 upload","Event records","Lambda","Thumbnail per version"],
     format: "JavaScript",
     scene: "An event-driven function processes each newly uploaded image using a deduplication key.",
     code: "export async function handler(event) {\n  for (const r of event.Records) {\n    await thumbnailOnce(r.s3.bucket.name,r.s3.object.key,r.s3.object.sequencer)\n  }\n}",
@@ -3533,6 +3928,7 @@ const treeTopicGuides = {
     answer: "Duplicate delivery is possible. Use a stable identity and make processing safe to repeat."
   },
   "19-infrastructure-as-code": {
+    diagram: ["flow","Replica setting","Review diff","Apply plan","Compare state"],
     format: "Terraform",
     scene: "A team puts replica settings under version control so reviewers see capacity changes.",
     code: "variable \"replicas\" {\n  type = number\n  default = 3\n}",
@@ -3542,6 +3938,7 @@ const treeTopicGuides = {
     answer: "Manual changes or failed deployments create drift. Compare actual resources with declared state regularly."
   },
   "19-terraform": {
+    diagram: ["merge","Declared resources","Provider state","Terraform plan","Review changes"],
     format: "Terraform",
     scene: "A reviewer previews whether a database setting would update in place or require replacement.",
     prompt: "What does the plan compare?",
@@ -3550,6 +3947,7 @@ const treeTopicGuides = {
     answer: "It maps resources to real identifiers and may contain sensitive values. Restrict access and coordinate concurrent writers."
   },
   "19-ssl-tls-certificates": {
+    diagram: ["fan","Certificate","Hostnames","Expiry","Trust chain"],
     format: "Shell",
     scene: "An operator checks a certificate file's names and expiry before rotating it.",
     code: "openssl x509 -in site.pem -noout -dates -subject -ext subjectAltName",
@@ -3559,6 +3957,7 @@ const treeTopicGuides = {
     answer: "Clients also verify the hostname and trusted certification path. Check the certificate actually served after deployment."
   },
   "19-monitoring-and-logging": {
+    diagram: ["split","API response","Structured log","Failure metric","Search by ID","Alert on rate"],
     format: "JavaScript",
     scene: "A checkout emits a structured completion log and updates a failure counter for alerts.",
     code: "logger.info({requestId,route,status})\nif (status >= 500) failures.inc({route})",
@@ -3568,6 +3967,7 @@ const treeTopicGuides = {
     answer: "Metrics expose rates over time. Logs provide the details of individual requests needed for diagnosis."
   },
   "19-blue-green-deployment": {
+    diagram: ["compare","Before switch","Blue serves traffic","After readiness","Green serves traffic"],
     format: "YAML",
     scene: "A team verifies the green environment before switching a service selector from blue.",
     code: "spec:\n  selector:\n    app: checkout\n    color: green",
@@ -3577,6 +3977,7 @@ const treeTopicGuides = {
     answer: "An incompatible database change can break the previous application. Keep schema changes backward compatible through the transition."
   },
   "19-canary-deployment": {
+    diagram: ["split","Account hash","5% cohort","95% cohort","New release","Stable release"],
     format: "JavaScript",
     scene: "A release initially reaches about five percent of accounts using a stable cohort.",
     code: "const version = stableHash(accountId) % 100 < 5 ? 'new' : 'stable'",
@@ -3588,6 +3989,7 @@ const treeTopicGuides = {
 
   // Testing and Performance Optimization
   "20-unit-testing": {
+    diagram: ["flow","3 × 250¢","lineTotal","Assert 750¢"],
     format: "JavaScript",
     scene: "A billing function is checked in isolation with a known price and quantity.",
     code: "assert.equal(lineTotal({qty:3,cents:250}),750)",
@@ -3597,6 +3999,7 @@ const treeTopicGuides = {
     answer: "Fixed inputs and no network, clock or shared state make the outcome repeatable."
   },
   "20-integration-testing": {
+    diagram: ["flow","Insert book","Test DB","Read by ID","Compare title"],
     format: "JavaScript",
     scene: "A repository test writes to a test database and reads through the actual mapping code.",
     code: "const id = await repo.insert({title:'Map'})\nassert.equal((await repo.find(id)).title,'Map')",
@@ -3606,6 +4009,7 @@ const treeTopicGuides = {
     answer: "Schema constraints and query behavior are part of the test. Roll back or reset fixtures to avoid cross-test effects."
   },
   "20-end-to-end-testing": {
+    diagram: ["flow","Test cart","Place order","Sandbox checkout","Verify heading"],
     format: "JavaScript",
     scene: "A browser completes a checkout against a sandbox and observes an order confirmation.",
     code: "await page.getByRole('button',{name:'Place test order'}).click()\nawait expect(page.getByRole('heading')).toHaveText('Order received')",
@@ -3615,6 +4019,7 @@ const treeTopicGuides = {
     answer: "They cover many layers but cost more to run and diagnose. Use lower-level checks for most combinations."
   },
   "20-api-testing": {
+    diagram: ["merge","HTTP 200","Title is string","Contract check"],
     format: "JavaScript",
     scene: "An API contract test checks both success status and response structure.",
     code: "const res = await client.get('/books/42')\nassert.equal(res.status,200)\nassert.equal(typeof res.body.title,'string')",
@@ -3624,6 +4029,7 @@ const treeTopicGuides = {
     answer: "A successful HTTP response can still omit required fields or contain the wrong types."
   },
   "20-regression-testing": {
+    diagram: ["compare","Old blank search","Empty list","Fixed blank search","All products"],
     format: "JavaScript",
     scene: "A blank search once hid every product. A test preserves the corrected behavior.",
     code: "assert.deepEqual(search(products,'   '),products)",
@@ -3633,6 +4039,7 @@ const treeTopicGuides = {
     answer: "Demonstrate failure against the old behavior and success after the fix with the same input."
   },
   "20-load-testing": {
+    diagram: ["flow","5 virtual users","10 s run","Local API","Rate + latency"],
     format: "JavaScript",
     scene: "A team exercises a local test server with five simulated users for a short interval.",
     code: "import http from 'k6/http'\nexport const options = {vus:5,duration:'10s'}\nexport default function () { http.get('http://127.0.0.1:8080/items') }",
@@ -3642,6 +4049,7 @@ const treeTopicGuides = {
     answer: "A rejecting service can look fast. Compare accepted throughput, percentiles and errors with the target workload."
   },
   "20-test-driven-development": {
+    diagram: ["cycle","Failing test","Minimal fix","Green tests","Refactor"],
     format: "JavaScript",
     scene: "A developer specifies free shipping at exactly the threshold before changing the implementation.",
     code: "assert.equal(shipping(5000),0)\nassert.equal(shipping(4999),250)",
@@ -3651,6 +4059,7 @@ const treeTopicGuides = {
     answer: "Make the smallest behavior change that passes. Refactor with the checks still green."
   },
   "20-jest": {
+    diagram: ["flow","Empty cart","total([])","Expect 0"],
     format: "JavaScript",
     scene: "An invoice utility has a dedicated test for the empty-cart boundary.",
     prompt: "What is the expected result for no items?",
@@ -3659,6 +4068,7 @@ const treeTopicGuides = {
     answer: "Use structural comparison for separate objects and arrays. Use identity comparison for references or primitives."
   },
   "20-vitest": {
+    diagram: ["flow","Register test","Evaluate 2 + 3","Expect 5"],
     format: "JavaScript",
     scene: "A Vite project verifies arithmetic without loading a browser.",
     prompt: "What runs before the equality check?",
@@ -3667,6 +4077,7 @@ const treeTopicGuides = {
     answer: "Component tests may require browser-like elements and events. Real layout behavior still needs a browser test."
   },
   "20-react-testing-library": {
+    diagram: ["flow","Render form","Click Join","Wait for alert","Verify message"],
     format: "JSX",
     scene: "A form test submits an empty field and checks the error users can perceive.",
     code: "render(<Signup/>)\nawait userEvent.click(screen.getByRole('button',{name:'Join'}))\nexpect(await screen.findByRole('alert')).toHaveTextContent('Email required')",
@@ -3676,6 +4087,7 @@ const treeTopicGuides = {
     answer: "Accessible names and roles describe user-visible behavior and remain stable when internal markup changes."
   },
   "20-cypress": {
+    diagram: ["flow","Click Save","Retry query","Saved visible"],
     format: "JavaScript",
     scene: "A browser check clicks Save and waits for the confirmation message.",
     prompt: "How is the second command evaluated?",
@@ -3684,6 +4096,7 @@ const treeTopicGuides = {
     answer: "Retried queries and assertions wait for observable state, reducing timing-dependent failures."
   },
   "20-playwright": {
+    diagram: ["flow","Role locator","Wait for button","Click Save","Assert result"],
     format: "JavaScript",
     scene: "A test locates a button using its accessible name and verifies the completed interaction.",
     prompt: "Why locate Save by role as well as name?",
@@ -3692,6 +4105,7 @@ const treeTopicGuides = {
     answer: "Locators resolve elements again as the page changes and support actionability checks before interaction."
   },
   "20-supertest": {
+    diagram: ["exchange","Supertest","Express app","GET /items","Expect status 200"],
     format: "JavaScript",
     scene: "An Express test requests the item collection without managing a listening port manually.",
     prompt: "What layers does this call exercise?",
@@ -3700,6 +4114,7 @@ const treeTopicGuides = {
     answer: "Exercise both an authenticated fixture and an unauthenticated request, checking status and allowed fields."
   },
   "20-core-web-vitals": {
+    diagram: ["fan","Page visit","LCP","INP","CLS"],
     format: "JavaScript",
     scene: "A storefront collects field measurements for loading, responsiveness and visual stability.",
     code: "import {onLCP,onINP,onCLS} from 'web-vitals'\nonLCP(report)\nonINP(report)\nonCLS(report)",
@@ -3709,6 +4124,7 @@ const treeTopicGuides = {
     answer: "It reflects a broad user experience beyond the median. Segment by device class to expose distinct bottlenecks."
   },
   "20-lighthouse": {
+    diagram: ["flow","Local build","Lab audit","JSON report","Compare runs"],
     format: "Shell",
     scene: "A team audits the local production build before and after image changes.",
     code: "npx lighthouse http://127.0.0.1:4173 --only-categories=performance --output=json --output-path=report.json",
@@ -3718,6 +4134,7 @@ const treeTopicGuides = {
     answer: "CPU and network variability can shift results. Compare multiple controlled runs and validate against real-user data."
   },
   "20-lcp-inp-and-cls": {
+    diagram: ["compare","Hero load","LCP","Filter interaction","INP","Banner shift","CLS"],
     format: "JavaScript",
     scene: "A page loads its hero late, delays a filter click and shifts when a banner appears.",
     code: "const signals = {hero:'LCP', filter:'INP', banner:'CLS'}\nconsole.table(signals)",
@@ -3727,6 +4144,7 @@ const treeTopicGuides = {
     answer: "Prioritize the hero resource, split long interaction tasks and reserve dimensions for late content."
   },
   "20-lazy-loading": {
+    diagram: ["decision","Image near viewport?","Fetch image","Defer request"],
     format: "HTML",
     scene: "A product list delays images far below the first viewport.",
     code: "<img loading=\"lazy\" src=\"/detail.webp\" width=\"640\" height=\"480\" alt=\"Side view\">",
@@ -3736,6 +4154,7 @@ const treeTopicGuides = {
     answer: "A likely largest visible element should be discoverable early. Deferring it can delay first useful content."
   },
   "20-tree-shaking": {
+    diagram: ["split","Utilities module","Used export","Unused pure export","Keep in bundle","Remove at build"],
     format: "JavaScript",
     scene: "A bundle imports one named utility so unused exports can be removed.",
     code: "import {formatDate} from './utils.js'\nconsole.log(formatDate(today))",
@@ -3745,6 +4164,7 @@ const treeTopicGuides = {
     answer: "Top-level side effects may require a module to execute. Keep pure utilities separate from initialization."
   },
   "20-code-splitting": {
+    diagram: ["flow","Open report","Load chunk","Evaluate module","Draw chart"],
     format: "JavaScript",
     scene: "A chart downloads only after the user opens a detailed report.",
     code: "const {draw} = await import('./chart.js')\ndraw(report)",
@@ -3754,6 +4174,7 @@ const treeTopicGuides = {
     answer: "Too many tiny sequential chunks add round trips. Measure time to the requested interaction."
   },
   "20-bundle-optimization": {
+    diagram: ["flow","Build assets","Sort by size","Inspect imports","Remove duplication"],
     format: "Shell",
     scene: "A team inspects production assets for repeated libraries and large optional modules.",
     code: "npm run build\ndu -h dist/assets/* | sort -h",
@@ -3763,6 +4184,7 @@ const treeTopicGuides = {
     answer: "Transfer size omits parse, compilation and execution cost. Profile main-thread work too."
   },
   "20-image-compression": {
+    diagram: ["flow","Source photo","Resize to 640","WebP encode","Thumbnail"],
     format: "JavaScript",
     scene: "A gallery generates a smaller WebP thumbnail from a full-resolution photo.",
     code: "await sharp('photo.jpg').resize({width:640,withoutEnlargement:true})\n  .webp({quality:78}).toFile('thumb.webp')",
@@ -3772,6 +4194,7 @@ const treeTopicGuides = {
     answer: "Compare visual artifacts and byte savings at the rendered size using representative images."
   },
   "20-http-caching": {
+    diagram: ["decision","Image requested","Fresh under 600 s?","Reuse response","Revalidate"],
     format: "HTTP",
     scene: "A shared product illustration can be reused for ten minutes before its freshness expires.",
     prompt: "How long may caches reuse the response?",
@@ -3780,6 +4203,7 @@ const treeTopicGuides = {
     answer: "A client can revalidate with an ETag and receive 304 when unchanged, avoiding another full body transfer."
   },
   "20-database-optimization": {
+    diagram: ["merge","Rows scanned","Buffers accessed","Query plan","Compare indexes"],
     format: "SQL",
     scene: "A database test compares scanned rows before and after optimizing an account report.",
     code: "EXPLAIN (ANALYZE,BUFFERS) SELECT count(*) FROM invoices WHERE customer_id=7;",
@@ -3789,6 +4213,7 @@ const treeTopicGuides = {
     answer: "Selectivity and cache state influence the plan. Tiny fixtures can hide expensive scans."
   },
   "20-memory-profiling": {
+    diagram: ["flow","Open modal","Attach listener","Close modal","Abort subscription"],
     format: "JavaScript",
     scene: "A test repeatedly opens and closes a modal while tracking active event subscriptions.",
     code: "const ctrl = new AbortController()\nwindow.addEventListener('resize',resize,{signal:ctrl.signal})\n// On close\nctrl.abort()",
@@ -3798,6 +4223,7 @@ const treeTopicGuides = {
     answer: "Compare heap snapshots after repeat cycles and follow retaining references to listeners or caches."
   },
   "20-performance-monitoring": {
+    diagram: ["flow","Mark start","Load report","Mark ready","Measure elapsed"],
     format: "JavaScript",
     scene: "A release monitor measures the period from selecting a report to its data becoming ready.",
     code: "performance.mark('report-start')\nawait loadReport()\nperformance.measure('report-ready','report-start')",
@@ -3809,6 +4235,7 @@ const treeTopicGuides = {
 
   // Generative AI
   "21-machine-learning": {
+    diagram: ["flow","Training set","Fit model","Test inputs","Compare labels"],
     format: "Python",
     scene: "A support desk trains a classifier on labeled tickets and evaluates it on unseen examples.",
     code: "model.fit(train_x,train_y)\npredicted = model.predict(test_x)\nprint(accuracy_score(test_y,predicted))",
@@ -3818,6 +4245,7 @@ const treeTopicGuides = {
     answer: "Learning preprocessing from test examples leaks information and inflates reported performance."
   },
   "21-deep-learning": {
+    diagram: ["flow","784 pixels","128 hidden units","ReLU","10 scores"],
     format: "Python",
     scene: "A handwriting model converts 784 input pixels into ten class scores through a hidden layer.",
     code: "from torch import nn\nnet = nn.Sequential(nn.Linear(784,128),nn.ReLU(),nn.Linear(128,10))",
@@ -3827,6 +4255,7 @@ const treeTopicGuides = {
     answer: "Consecutive linear layers otherwise collapse into one affine transformation, limiting patterns the model can learn."
   },
   "21-transformers": {
+    diagram: ["merge","Query × keys","Scale by √d","Softmax weights","Weighted values"],
     format: "Python",
     scene: "A translation model assigns different weights to earlier words when interpreting an ambiguous term.",
     code: "scores = (q @ k.transpose(-2,-1)) / math.sqrt(q.size(-1))\ncontext = scores.softmax(dim=-1) @ v",
@@ -3836,6 +4265,7 @@ const treeTopicGuides = {
     answer: "Large dot products can push softmax toward saturation. Scaling by the square root of key dimension controls their magnitude."
   },
   "21-tokens": {
+    diagram: ["flow","Question","Tokenizer","Token IDs","Count IDs"],
     format: "Python",
     scene: "A help assistant measures input size before adding conversation history.",
     code: "ids = tokenizer.encode(question)\nprint(len(ids))",
@@ -3845,6 +4275,7 @@ const treeTopicGuides = {
     answer: "Tokens can split a word into multiple pieces. The exact segmentation depends on the tokenizer, language and punctuation."
   },
   "21-context-window": {
+    diagram: ["layers","Instructions","Conversation history","Retrieved passages","Output reserve"],
     format: "JavaScript",
     scene: "A document assistant reserves room for the answer before adding retrieved passages.",
     code: "const available = limit - instructionTokens - historyTokens - outputReserve\nconst passages = fitByTokenCount(ranked,available)",
@@ -3854,6 +4285,7 @@ const treeTopicGuides = {
     answer: "Drop redundant or low-relevance evidence while preserving essential instructions and the user's current question."
   },
   "21-prompt-engineering": {
+    diagram: ["flow","Ticket text","Label rules","Model choice","Validate label"],
     format: "JavaScript",
     scene: "A triage prompt requests one label and provides an explicit fallback for ambiguous tickets.",
     code: "const prompt = ['Choose billing, login or unknown.',\n  'Use unknown when evidence is insufficient.',\n  JSON.stringify({ticket})].join('\\n')",
@@ -3863,6 +4295,7 @@ const treeTopicGuides = {
     answer: "Test old and new prompts on the same held-out inputs, including edge cases. Compare per-class errors and response validity."
   },
   "21-fine-tuning": {
+    diagram: ["flow","Review pairs","Tune model","Held-out set","Compare errors"],
     format: "Python",
     scene: "A team tunes a classifier to follow its support taxonomy using reviewed examples.",
     code: "training_row = {\"messages\":[\n  {\"role\":\"user\",\"content\":\"Cannot sign in\"},\n  {\"role\":\"assistant\",\"content\":\"login\"}\n]}",
@@ -3872,6 +4305,7 @@ const treeTopicGuides = {
     answer: "Frequently changing facts belong in a maintained knowledge source. Tuning suits stable behavior or output conventions."
   },
   "21-embeddings": {
+    diagram: ["merge","Refund rules","Return policy","Encode both","Cosine similarity"],
     format: "Python",
     scene: "A search service compares a question with article vectors using normalized similarity.",
     code: "a,b = encoder.encode(['refund rules','return policy'],normalize_embeddings=True)\nscore = float(a @ b)",
@@ -3881,6 +4315,7 @@ const treeTopicGuides = {
     answer: "For unit vectors the dot product equals cosine similarity and removes magnitude as a ranking factor."
   },
   "21-vector-database": {
+    diagram: ["merge","Query vector","Workspace filter","Vector search","Top 5 passages"],
     format: "JavaScript",
     scene: "An internal assistant searches only the permitted workspace for similar passages.",
     code: "hits = await index.search({vector,topK:5,filter:{workspace:authorizedId}})",
@@ -3890,6 +4325,7 @@ const treeTopicGuides = {
     answer: "Unauthorized candidates must stay outside model context. Filtering also avoids wasting the top results on inaccessible records."
   },
   "21-chunking": {
+    diagram: ["compare","Chunk 1","Tokens 1–400","Chunk 2","Tokens 351–750","Shared text","Tokens 351–400"],
     format: "Python",
     scene: "A meeting transcript is split into overlapping token windows so a sentence crossing a boundary keeps context.",
     code: "pieces = [tokens[i:i+400] for i in range(0,len(tokens),350)]",
@@ -3899,6 +4335,7 @@ const treeTopicGuides = {
     answer: "Here adjacent windows share up to fifty tokens. Extra context increases storage, retrieval duplication and input cost."
   },
   "21-semantic-search": {
+    diagram: ["flow","Lost parcel","Embed query","Find neighbors","Missing delivery"],
     format: "JavaScript",
     scene: "A customer searches for a lost parcel and finds an article titled Missing Delivery.",
     code: "const q = await embed('Where is my parcel?')\nconst hits = await docs.nearest(q,5)",
@@ -3908,6 +4345,7 @@ const treeTopicGuides = {
     answer: "Exact tracking codes and rare product names may have weak semantic representations. Lexical search preserves precise matches."
   },
   "21-reranking": {
+    diagram: ["flow","30 passages","Score pairs","Sort by score","Top 3 passages"],
     format: "Python",
     scene: "A help desk retrieves thirty candidates cheaply and uses a second model to choose the best three.",
     code: "scores = reranker.predict([(query,d.text) for d in docs])\nbest = sorted(zip(scores,docs),key=lambda x:x[0],reverse=True)[:3]",
@@ -3917,6 +4355,7 @@ const treeTopicGuides = {
     answer: "It only reorders candidates. Measure initial recall separately from final ranking quality."
   },
   "21-llm-apis": {
+    diagram: ["exchange","Server adapter","LLM API","Notes + output limit","Generated summary"],
     format: "JavaScript",
     scene: "A server adapter requests a short summary with a bounded output length and cancellation signal.",
     code: "const result = await llm.generate({\n  model,input:notes,maxOutputTokens:180,signal\n})",
@@ -3926,6 +4365,7 @@ const treeTopicGuides = {
     answer: "Centralize authentication, deadlines, usage accounting and error handling while keeping application logic provider independent."
   },
   "21-streaming-responses": {
+    diagram: ["cycle","Read delta","Create text node","Append to chat","Await next delta"],
     format: "JavaScript",
     scene: "A chat window paints each text fragment as it arrives and retains the partial response on interruption.",
     code: "for await (const delta of textStream) {\n  output.append(document.createTextNode(delta))\n}",
@@ -3935,6 +4375,7 @@ const treeTopicGuides = {
     answer: "Time to first visible text can fall even when total completion time stays similar. Track completion separately."
   },
   "21-structured-output": {
+    diagram: ["decision","Model response","Valid label schema?","Route ticket","Reject output"],
     format: "JSON Schema",
     scene: "A triage system requires a machine-readable label before routing a ticket.",
     prompt: "Which responses satisfy the label constraint?",
@@ -3943,6 +4384,7 @@ const treeTopicGuides = {
     answer: "A valid label may still misclassify the ticket. Validate the structure and measure semantic accuracy against reviewed labels."
   },
   "21-multimodal-ai": {
+    diagram: ["merge","Screenshot","User question","Multimodal model","Control location"],
     format: "JavaScript",
     scene: "A support assistant receives a screenshot and the user's description of a missing toolbar.",
     code: "const input = [\n  {type:'text',text:'Locate the missing control.'},\n  {type:'image',image:screenshot}\n]",
@@ -3952,6 +4394,7 @@ const treeTopicGuides = {
     answer: "Cropping can improve visual focus and avoid transmitting irrelevant personal information. Preserve enough context to interpret the issue."
   },
   "21-hallucination-evaluation": {
+    diagram: ["merge","Claims","Source passages","Review evidence","Support rate"],
     format: "JavaScript",
     scene: "A policy assistant is checked sentence by sentence against retrieved passages.",
     code: "const supported = claims.filter(c => c.review === 'supported').length\nconst rate = claims.length ? supported/claims.length : null",
@@ -3961,6 +4404,7 @@ const treeTopicGuides = {
     answer: "A plausible reference may exist yet fail to support the claim. Check entailment and separately measure important omissions."
   },
   "21-quality-and-accuracy": {
+    diagram: ["split","True positives","Add false positives","Add false negatives","Precision denominator","Recall denominator"],
     format: "JavaScript",
     scene: "A classifier identifies urgent tickets in a queue dominated by routine requests.",
     code: "const precision = tp/(tp+fp)\nconst recall = tp/(tp+fn)",
@@ -3970,6 +4414,7 @@ const treeTopicGuides = {
     answer: "Predicting routine for every item can score well on imbalanced data while missing every urgent case."
   },
   "21-cost-and-latency": {
+    diagram: ["merge","Input cost","Output cost","Total request cost"],
     format: "JavaScript",
     scene: "A report generator logs input and output costs separately with end-to-end response time.",
     code: "const cost = (inTokens*inRate + outTokens*outRate)/1e6\nconst elapsedMs = performance.now()-start",
@@ -3979,6 +4424,7 @@ const treeTopicGuides = {
     answer: "Remove redundant context and cap output, then compare task quality, latency and cost on the same workload."
   },
   "21-large-language-models": {
+    diagram: ["cycle","Input tokens","Next-token scores","Select token","Extend context"],
     format: "Python",
     scene: "A language model predicts the next token of a draft from its preceding tokens.",
     code: "with torch.no_grad():\n    logits = model(input_ids).logits[:, -1, :]\n    next_id = logits.argmax(dim=-1)",
@@ -3988,6 +4434,7 @@ const treeTopicGuides = {
     answer: "Training rewards likely continuations. A high-probability token sequence need not be supported by external evidence."
   },
   "21-small-language-models": {
+    diagram: ["decision","Local classifier","Confident result?","Return label","Send for review"],
     format: "JavaScript",
     scene: "A lightweight on-device model routes common requests and sends uncertain cases for review.",
     code: "const result = await local.classify(text)\nreturn result.confidence >= threshold ? result.label : review(text)",
@@ -3997,6 +4444,7 @@ const treeTopicGuides = {
     answer: "Calibrate on representative validation data and balance missed cases against escalation cost and latency."
   },
   "21-natural-language-processing": {
+    diagram: ["flow","Inbox text","Normalize case","Split words","Count terms"],
     format: "Python",
     scene: "An inbox filter normalizes case before counting recurring customer terms.",
     code: "from collections import Counter\nwords = message.casefold().split()\nprint(Counter(words).most_common(3))",
@@ -4006,6 +4454,7 @@ const treeTopicGuides = {
     answer: "Punctuation can stay attached and some languages lack word-separating spaces. Use language-aware segmentation when needed."
   },
   "21-openai-api": {
+    diagram: ["exchange","App server","OpenAI","Responses · notes + task","Output text"],
     format: "JavaScript",
     scene: "A server summarizes anonymized meeting notes using a configured OpenAI model.",
     code: "import OpenAI from 'openai'\nconst client = new OpenAI()\nconst response = await client.responses.create({\n  model:process.env.OPENAI_MODEL,input:'List decisions from '+notes\n})\nconsole.log(response.output_text)",
@@ -4015,6 +4464,7 @@ const treeTopicGuides = {
     answer: "Server-side configuration protects the API key and gives the application control over request limits and data handling."
   },
   "21-gemini-api": {
+    diagram: ["exchange","App server","Gemini","Generate a title","Title candidate"],
     format: "JavaScript",
     scene: "A server uses Gemini to draft a concise title from an approved article.",
     code: "import {GoogleGenAI} from '@google/genai'\nconst ai = new GoogleGenAI({apiKey:process.env.GEMINI_API_KEY})\nconst result = await ai.models.generateContent({\n  model:process.env.GEMINI_MODEL,contents:'Suggest a title for '+article\n})\nconsole.log(result.text)",
@@ -4024,6 +4474,7 @@ const treeTopicGuides = {
     answer: "Inspect the response status and available candidate information. Offer a fallback instead of publishing a blank title."
   },
   "21-claude-api": {
+    diagram: ["flow","Article","Messages request","Content blocks","Extract text"],
     format: "JavaScript",
     scene: "An editorial service asks Claude for a short abstract and reads only text content blocks.",
     code: "import Anthropic from '@anthropic-ai/sdk'\nconst client = new Anthropic()\nconst reply = await client.messages.create({\n  model:process.env.CLAUDE_MODEL,max_tokens:200,\n  messages:[{role:'user',content:'Summarize '+article}]\n})\nfor (const part of reply.content) if (part.type==='text') console.log(part.text)",
@@ -4033,6 +4484,7 @@ const treeTopicGuides = {
     answer: "A message can contain structured blocks alongside text. Handle each supported type explicitly."
   },
   "21-hugging-face": {
+    diagram: ["flow","Review text","Tokenizer","Classifier","Label + score"],
     format: "Python",
     scene: "A team loads a text classification pipeline to label short product reviews.",
     code: "from transformers import pipeline\nclassify = pipeline('text-classification',model=model_id)\nprint(classify('Delivery was quick'))",
@@ -4042,6 +4494,7 @@ const treeTopicGuides = {
     answer: "Weights, tokenizer and labels can change. Pin reviewed versions for reproducible evaluation."
   },
   "21-ollama": {
+    diagram: ["exchange","Local app","Ollama","POST /api/chat","JSON message"],
     format: "JavaScript",
     scene: "A developer sends a test chat to a local Ollama instance using an installed model.",
     code: "const r = await fetch('http://localhost:11434/api/chat',{\n  method:'POST',body:JSON.stringify({model,stream:false,\n    messages:[{role:'user',content:'Explain a queue'}]})\n})\nif (r.ok) console.log((await r.json()).message.content)",
@@ -4051,6 +4504,7 @@ const treeTopicGuides = {
     answer: "It reads one complete JSON document. A streaming response requires incremental parsing of individual records."
   },
   "21-langchain-js": {
+    diagram: ["flow","User message","Chat model","Invoke","Message content"],
     format: "JavaScript",
     scene: "A JavaScript app reuses one configured chat model for catalog summaries.",
     code: "const message = await model.invoke([\n  {role:'user',content:'Summarize the catalog changes: '+changes}\n])\nconsole.log(message.content)",
@@ -4060,6 +4514,7 @@ const treeTopicGuides = {
     answer: "Supported features, limits, pricing and some response metadata differ. Test the chosen integration against the actual workload."
   },
   "21-llamaindex": {
+    diagram: ["flow","Documents","Vector index","Query engine","Grounded answer"],
     format: "Python",
     scene: "A knowledge assistant indexes approved manuals and queries the resulting retrieval engine.",
     code: "from llama_index.core import VectorStoreIndex\nindex = VectorStoreIndex.from_documents(documents)\nanswer = index.as_query_engine().query('How do I export a report?')",
@@ -4069,6 +4524,7 @@ const treeTopicGuides = {
     answer: "Update affected document chunks and embeddings, remove obsolete versions and verify source references."
   },
   "21-vercel-ai-sdk": {
+    diagram: ["merge","Provider model","Prompt","generateText","Release summary"],
     format: "JavaScript",
     scene: "A writing tool requests one completed release summary from an AI SDK provider model.",
     code: "import {generateText} from 'ai'\nconst {text} = await generateText({\n  model,prompt:'Summarize these changes: '+changes\n})",
@@ -4078,6 +4534,7 @@ const treeTopicGuides = {
     answer: "Interactive long answers benefit from early text. A background job can await the complete result."
   },
   "21-text-generation": {
+    diagram: ["cycle","Context","Predict scores","Choose next token","Append token"],
     format: "Python",
     scene: "A drafting service generates a bounded continuation from tokenized input.",
     code: "ids = model.generate(**inputs,max_new_tokens=80,do_sample=False)\nprint(tokenizer.decode(ids[0],skip_special_tokens=True))",
@@ -4087,6 +4544,7 @@ const treeTopicGuides = {
     answer: "Sampling draws from a probability distribution. Greedy decoding selects the highest-scoring next token at each step."
   },
   "21-image-generation": {
+    diagram: ["merge","Illustration prompt","1024 × 1024","Image model","Review draft"],
     format: "JavaScript",
     scene: "A catalog team requests a neutral illustration with consistent framing and reviews it before publishing.",
     code: "const request = {prompt:'Blue ceramic mug on a cream table, side view',\n  width:1024,height:1024}\nconst draft = await imageService.generate(request)",
@@ -4096,6 +4554,7 @@ const treeTopicGuides = {
     answer: "Model version, prompt and dimensions help reproduce or compare variants. Visual review still checks accuracy and consistency."
   },
   "21-speech-to-text": {
+    diagram: ["flow","Lecture audio","Transcribe","Timed segments","Captions"],
     format: "JavaScript",
     scene: "A lecture recorder transcribes speech while retaining timestamps for navigation.",
     code: "const result = await speech.transcribe({audio, timestamps:true})\nfor (const part of result.segments) addCaption(part.start,part.text)",
@@ -4105,6 +4564,7 @@ const treeTopicGuides = {
     answer: "Compare against reviewed text using word error rate and inspect names, accents and background noise separately."
   },
   "21-text-to-speech": {
+    diagram: ["flow","Select paragraph","Clear queue","Set language","Speak"],
     format: "JavaScript",
     scene: "A reading app speaks a selected paragraph and stops previous narration before changing sections.",
     code: "speechSynthesis.cancel()\nconst line = new SpeechSynthesisUtterance(paragraph)\nline.lang = 'en-IN'\nspeechSynthesis.speak(line)",
@@ -4114,6 +4574,7 @@ const treeTopicGuides = {
     answer: "Voice availability and pronunciation vary. Users need to pause, replay or read the original content."
   },
   "21-document-intelligence": {
+    diagram: ["decision","Extract total","High confidence?","Reconcile items","Manual review"],
     format: "JavaScript",
     scene: "An invoice importer extracts totals and routes low-confidence readings to manual verification.",
     code: "const total = result.fields.total\nif (!total || total.confidence < threshold) return review(file)\nreturn reconcile(total.value,items)",
@@ -4123,6 +4584,7 @@ const treeTopicGuides = {
     answer: "A confident extraction can still choose the wrong number. Independent arithmetic checks catch inconsistent totals."
   },
   "21-ai-chatbots": {
+    diagram: ["merge","Last six turns","Allowed passages","Current question + context","Chat reply"],
     format: "JavaScript",
     scene: "A support chatbot keeps a bounded conversation and includes only authorized help passages with each question.",
     code: "const context = await retrieveAllowed(user,question)\nconst reply = await chat.answer({history:turns.slice(-6),context,question})",
@@ -4134,6 +4596,7 @@ const treeTopicGuides = {
 
   // AI Agents, MCP and Automation
   "22-agentic-ai": {
+    diagram: ["decision","Review evidence","Enough context?","Summarize","Look up source"],
     format: "JavaScript",
     scene: "A research assistant decides whether existing evidence suffices or another catalog lookup is needed.",
     code: "const next = evidence.length ? 'summarize' : 'lookup'\nawait steps[next](state)",
@@ -4143,6 +4606,7 @@ const treeTopicGuides = {
     answer: "Known steps with strict ordering are easier to test deterministically. Delegate only decisions that benefit from adaptation."
   },
   "22-ai-agents": {
+    diagram: ["flow","User question","Propose tool","Validate call","Run lookup","Return evidence","Answer"],
     format: "JavaScript",
     scene: "A library assistant proposes a book search and receives verified results before answering.",
     code: "const proposal = await agent.choose(question,availableTools)\nconst result = await runApprovedRead(proposal,user)\nreturn agent.answer(question,result)",
@@ -4152,6 +4616,7 @@ const treeTopicGuides = {
     answer: "A proposed action proves nothing about its outcome. Ground the answer in the tool's actual response."
   },
   "22-autonomous-agents": {
+    diagram: ["decision","Agent step","Budget remaining?","Continue if needed","Hand off"],
     format: "JavaScript",
     scene: "A background assistant explores a documentation question with a strict step budget.",
     code: "for (let i=0;i<4 && !state.done;i++) {\n  state = await nextReadOnlyStep(state)\n}\nif (!state.done) requestReview(state)",
@@ -4161,6 +4626,7 @@ const treeTopicGuides = {
     answer: "Repeated actions can waste resources. Enforce deadlines, costs and explicit handoff criteria externally."
   },
   "22-multi-agent-systems": {
+    diagram: ["flow","Topic","Research agent","Collected evidence","Review agent"],
     format: "JavaScript",
     scene: "A documentation team separates source collection from independent evidence checking.",
     code: "const evidence = await researcher.collect(topic)\nconst verdict = await reviewer.check(claims,evidence)",
@@ -4170,6 +4636,7 @@ const treeTopicGuides = {
     answer: "Coordination increases latency and shared assumptions can propagate errors. Compare against a simpler baseline with identical cases."
   },
   "22-function-calling": {
+    diagram: ["flow","Proposed call","Parse city","Forecast function","Weather result"],
     format: "JavaScript",
     scene: "A weather assistant proposes a typed city argument to a forecast function.",
     code: "const args = citySchema.parse(call.arguments)\nconst result = await forecast(args.city)",
@@ -4179,6 +4646,7 @@ const treeTopicGuides = {
     answer: "The application validates a proposed call, applies permissions and dispatches it. The model only supplies the requested operation."
   },
   "22-tool-calling": {
+    diagram: ["decision","Tool request","Registered name?","Validate + invoke","Reject call"],
     format: "JavaScript",
     scene: "A travel assistant selects from approved read-only operations and rejects unknown names.",
     code: "const tools = new Map([['routes',findRoutes],['times',getTimes]])\nconst run = tools.get(call.name)\nif (!run) throw Error('Unknown operation')\nreturn run(validate(call),user)",
@@ -4188,6 +4656,7 @@ const treeTopicGuides = {
     answer: "It bounds available operations and gives each handler a place to check permissions and input shape."
   },
   "22-agent-memory": {
+    diagram: ["decision","Language preference","User opted in?","Save per user","Discard"],
     format: "JavaScript",
     scene: "A tutor remembers a learner's preferred example language only when the learner opts in.",
     code: "if (consent) await preferences.save(user.id,{language})\nconst prefs = await preferences.get(user.id)",
@@ -4197,6 +4666,7 @@ const treeTopicGuides = {
     answer: "Avoid unnecessary sensitive details and unverified conclusions. Support correction, removal and retention limits."
   },
   "22-reasoning-and-planning": {
+    diagram: ["flow","Check availability","Verify times","Build options"],
     format: "JavaScript",
     scene: "An event planner breaks a request into observable tasks with explicit prerequisites.",
     code: "const tasks = [\n  {id:'availability',requires:[]},\n  {id:'options',requires:['availability']}\n]",
@@ -4206,6 +4676,7 @@ const treeTopicGuides = {
     answer: "Mark the failed step, preserve verified results and revise dependent tasks before continuing."
   },
   "22-workflow-orchestration": {
+    diagram: ["decision","Resume report","Export ID saved?","Reuse output","Export + checkpoint"],
     format: "JavaScript",
     scene: "A monthly report resumes after a crash without repeating a completed export.",
     code: "if (!state.exportId) {\n  state.exportId = await exportOnce(runId)\n  await checkpoint(state)\n}",
@@ -4215,6 +4686,7 @@ const treeTopicGuides = {
     answer: "A crash between the external effect and saved state can repeat the operation."
   },
   "22-human-in-the-loop": {
+    diagram: ["flow","Draft content","Record revision","Human review","Approve exact version"],
     format: "JavaScript",
     scene: "An assistant prepares a draft announcement and stops for review before publication.",
     code: "const draft = await prepareAnnouncement(notes)\nreturn reviewQueue.add({draft,revision:hash(draft)})",
@@ -4224,6 +4696,7 @@ const treeTopicGuides = {
     answer: "Later edits change the proposed action. Require review of the exact version that would be published."
   },
   "22-model-context-protocol-mcp": {
+    diagram: ["exchange","MCP client","MCP server","List tools","Names + schemas"],
     format: "JavaScript",
     scene: "A desktop assistant discovers operations exposed by a documentation server over an established MCP session.",
     code: "const {tools} = await client.listTools()\nconst names = tools.map(t => t.name)",
@@ -4233,6 +4706,7 @@ const treeTopicGuides = {
     answer: "Clients and servers negotiate capabilities and exchange structured requests. The host still controls the user experience and authority."
   },
   "22-mcp-host": {
+    diagram: ["split","MCP host","Workspace A","Workspace B","Client A","Client B"],
     format: "JavaScript",
     scene: "A host connects a writing assistant to a read-only glossary while keeping other integrations isolated.",
     code: "const allowed = connections.filter(c => c.workspace === activeWorkspace)\nrenderConnections(allowed)",
@@ -4242,6 +4716,7 @@ const treeTopicGuides = {
     answer: "The host applies user consent and local policy. Servers also enforce their own resource permissions."
   },
   "22-mcp-client": {
+    diagram: ["exchange","Client session","Docs server","Read docs://guide/setup","Resource contents"],
     format: "JavaScript",
     scene: "A connected MCP client requests one selected project reference and displays returned content.",
     code: "const resource = await client.readResource({uri:'docs://guide/setup'})\nshow(resource.contents)",
@@ -4251,6 +4726,7 @@ const treeTopicGuides = {
     answer: "Each session negotiates capabilities and communicates with its own server. Keep results associated with the correct connection."
   },
   "22-mcp-server": {
+    diagram: ["flow","Lookup call","Check term","Glossary","Text block"],
     format: "JavaScript",
     scene: "A glossary server exposes a narrow lookup operation with a validated term argument.",
     code: "server.registerTool('lookup',{inputSchema:{term:z.string().max(80)}},\n  async ({term}) => ({content:[{type:'text',text:lookup(term)}]}))",
@@ -4260,6 +4736,7 @@ const treeTopicGuides = {
     answer: "A specific operation is easier to validate, authorize and audit than a general execution interface."
   },
   "22-tools": {
+    diagram: ["flow","Select tool","Supply arguments","Call lookup","Inspect result"],
     format: "JavaScript",
     scene: "A writing assistant requests an approved dictionary lookup and displays the returned result.",
     code: "const result = await client.callTool({\n  name:'lookup',arguments:{term:'latency'}\n})\nif (!result.isError) display(result.content)",
@@ -4269,6 +4746,7 @@ const treeTopicGuides = {
     answer: "Listing tools describes available operations. A separate authorized call executes one with concrete arguments."
   },
   "22-resources": {
+    diagram: ["exchange","Editor","MCP service","List resources","Resource URIs"],
     format: "JavaScript",
     scene: "An editor lets users browse references exposed by an MCP server before including a document.",
     code: "const {resources} = await client.listResources()\nshow(resources.map(r => r.uri))",
@@ -4278,6 +4756,7 @@ const treeTopicGuides = {
     answer: "A resource identifies readable content by URI. A tool exposes an operation with input arguments."
   },
   "22-prompts": {
+    diagram: ["flow","Review template","Language input","Expand prompt","Preview messages"],
     format: "JavaScript",
     scene: "A user selects a reusable review template and supplies the file type.",
     code: "const prompt = await client.getPrompt({\n  name:'review',arguments:{language:'typescript'}\n})\npreview(prompt.messages)",
@@ -4287,6 +4766,7 @@ const treeTopicGuides = {
     answer: "Templates provide reusable instructions but remain external content. The user and host decide which context to include."
   },
   "22-transport-mechanisms": {
+    diagram: ["compare","Local server","Standard I/O","Remote server","Streamable HTTP"],
     format: "JavaScript",
     scene: "A local integration opens a child-process channel while a remote service uses an authenticated HTTP endpoint.",
     code: "const transport = new StdioClientTransport({\n  command:'node',args:['./glossary-server.js']\n})\nawait client.connect(transport)",
@@ -4296,6 +4776,7 @@ const treeTopicGuides = {
     answer: "Protocol messages use that stream. Diagnostic text there can disrupt framing, so use standard error."
   },
   "22-agent-to-agent-communication-a2a": {
+    diagram: ["exchange","Planner","Translator","Submit task + language","Task ID and status"],
     format: "JavaScript",
     scene: "A planning assistant hands a translation task to a separate service and tracks its status.",
     code: "const task = await translator.submit({text,language:'fr'})\nconst status = await translator.getTask(task.id)",
@@ -4305,6 +4786,7 @@ const treeTopicGuides = {
     answer: "A delegated task may persist, request more input or return artifacts asynchronously. Track ownership and terminal state."
   },
   "22-langgraph": {
+    diagram: ["decision","Review draft","Approved?","End graph","Edit and review again"],
     format: "Python",
     scene: "A review workflow routes incomplete drafts back for revision and ends when approved.",
     code: "graph.add_conditional_edges('review',\n    lambda s: 'done' if s['approved'] else 'revise',\n    {'done': END, 'revise': 'edit'})",
@@ -4314,6 +4796,7 @@ const treeTopicGuides = {
     answer: "Add a retry budget and an explicit review state when the budget is exhausted."
   },
   "22-n8n": {
+    diagram: ["flow","Input items","Copy metadata","Trim subjects","Output items"],
     format: "JavaScript",
     scene: "An automation cleans incoming support subjects in an n8n Code node before routing them.",
     code: "return $input.all().map(item => ({\n  ...item,json:{...item.json,subject:item.json.subject.trim()}\n}))",
@@ -4323,6 +4806,7 @@ const treeTopicGuides = {
     answer: "Later nodes may rely on identifiers, paired items or binary metadata for correlation."
   },
   "22-ai-workflow-automation": {
+    diagram: ["decision","Triage label","Allowed category?","Route ticket","Human queue"],
     format: "JavaScript",
     scene: "A triage workflow classifies incoming tickets but sends uncertain categories to a human queue.",
     code: "const label = await classify(ticket)\nreturn allowedLabels.has(label) ? route(ticket,label) : humanReview(ticket)",
@@ -4332,6 +4816,7 @@ const treeTopicGuides = {
     answer: "Model responses can contain unsupported values. A fixed routing map prevents unintended destinations."
   },
   "22-ai-guardrails": {
+    diagram: ["flow","Proposed action","Allowlisted read","Validate arguments","Check owner"],
     format: "JavaScript",
     scene: "An invoice assistant can read permitted records but cannot initiate payments.",
     code: "if (call.name !== 'readInvoice') return deny()\nreturn readOwnedInvoice(user,invoiceArgs.parse(call.arguments))",
@@ -4341,6 +4826,7 @@ const treeTopicGuides = {
     answer: "Model output is untrusted. A deterministic layer must validate arguments, identity and resource boundaries before executing."
   },
   "22-agent-evaluation": {
+    diagram: ["fan","Agent evaluation","Right answer","Safe tools","Step budget"],
     format: "JavaScript",
     scene: "A benchmark checks whether the agent found the right record using only allowed calls.",
     code: "const pass = run.answerId === expected.id &&\n  run.calls.every(c => allowed.has(c.name)) && run.calls.length <= 4",
@@ -4352,6 +4838,7 @@ const treeTopicGuides = {
 
   // Product Development and MVP
   "23-problem-identification": {
+    diagram: ["flow","Booking request","Confirmation","Time difference","Median wait"],
     format: "JavaScript",
     scene: "Scheduling interviews reveals that teams exchange many messages before agreeing on a time. The team measures the delay first.",
     code: "const waits = bookings.map(b => b.confirmedAt-b.requestedAt)\nconst baseline = median(waits)",
@@ -4361,6 +4848,7 @@ const treeTopicGuides = {
     answer: "A baseline makes improvement observable and helps distinguish frequent friction from isolated anecdotes."
   },
   "23-market-research": {
+    diagram: ["flow","Competitor list","Feature check","Voting gaps","Validate demand"],
     format: "JavaScript",
     scene: "A founder compares calendar tools by audience, cost and missing workflows before selecting a niche.",
     code: "const gaps = tools.filter(t => !t.features.includes('group-vote'))",
@@ -4370,6 +4858,7 @@ const treeTopicGuides = {
     answer: "Missing functionality may reflect low demand. Validate it through user behavior, interviews and willingness to switch."
   },
   "23-requirement-gathering": {
+    diagram: ["flow","Teacher interview","Required fields","Exclude notes","Attendance export"],
     format: "JavaScript",
     scene: "A teacher requests attendance export. Interviews uncover required columns and the need to exclude private notes.",
     code: "const exportFields = ['studentId','date','status']\nconst row = pick(record,exportFields)",
@@ -4379,6 +4868,7 @@ const treeTopicGuides = {
     answer: "Identify affected roles and constraints, agree on priority and translate the decision into observable acceptance checks."
   },
   "23-prd": {
+    diagram: ["merge","Booking goal","Message target","Product brief","Release scope"],
     format: "JavaScript",
     scene: "A scheduling team defines a measurable outcome and exclusions before selecting implementation details.",
     code: "const brief = {goal:'Fewer scheduling messages',\n  metric:'messagesPerBooking',target:3,excluded:['payments']}",
@@ -4388,6 +4878,7 @@ const treeTopicGuides = {
     answer: "They make trade-offs visible and keep the first release focused on the outcome being tested."
   },
   "23-wireframes-and-ui-design": {
+    diagram: ["flow","Pick a day","Validate date","Find times"],
     format: "HTML",
     scene: "A designer tests the order of meeting fields using a simple semantic form before styling it.",
     code: "<form><label>Day <input type=\"date\" required></label>\n<button>Find times</button></form>",
@@ -4397,6 +4888,7 @@ const treeTopicGuides = {
     answer: "Changing flow and hierarchy is inexpensive before visual polish and backend integration constrain the design."
   },
   "23-proof-of-concept": {
+    diagram: ["merge","Calendar A","Calendar B","Set intersection","Shared slots"],
     format: "JavaScript",
     scene: "A team checks whether calendar overlap can be computed correctly for two participants.",
     code: "const shared = slotsA.filter(s => slotsB.has(s))\nconsole.log(shared.length)",
@@ -4406,6 +4898,7 @@ const treeTopicGuides = {
     answer: "Real calendars introduce time zones, recurring events, permissions and performance constraints. A small feasibility check covers a limited hypothesis."
   },
   "23-mvp-development": {
+    diagram: ["flow","Select slot","Confirm booking","Log completion","Pilot metric"],
     format: "JavaScript",
     scene: "A pilot releases one booking flow and records whether people complete it.",
     code: "const result = await createBooking(slot)\nif (result.confirmed) track('booking_completed')",
@@ -4415,6 +4908,7 @@ const treeTopicGuides = {
     answer: "Keep the smallest safe workflow capable of testing the central hypothesis. Delay unrelated variations and polish."
   },
   "23-testing": {
+    diagram: ["decision","Alice books slot","Bob tries same slot?","Reject duplicate","Allow other slot"],
     format: "JavaScript",
     scene: "An appointment test ensures a second visitor cannot claim an occupied slot.",
     code: "await book(slot,alice)\nawait expect(book(slot,bob)).rejects.toThrow('Unavailable')",
@@ -4424,6 +4918,7 @@ const treeTopicGuides = {
     answer: "Submit competing requests concurrently and verify exactly one durable reservation and one confirmation."
   },
   "23-deployment": {
+    diagram: ["flow","Release build","Health check","Verify version","Test workflow"],
     format: "JavaScript",
     scene: "A team checks the live release identifier and an essential read before expanding traffic.",
     code: "const response = await fetch('/health')\nif (!response.ok) throw Error('Health check failed')\nconst release = await response.json()",
@@ -4433,6 +4928,7 @@ const treeTopicGuides = {
     answer: "A health endpoint can succeed while a dependency or critical user path fails."
   },
   "23-user-feedback": {
+    diagram: ["flow","Abandoned booking","Survey response","Group by step","Choose fix"],
     format: "JavaScript",
     scene: "A booking survey asks what blocked completion and groups responses by the step where users left.",
     code: "const reasons = feedback.filter(x => x.step==='choose-time')\n  .map(x => x.reason)",
@@ -4442,6 +4938,7 @@ const treeTopicGuides = {
     answer: "Surveying only successful users systematically misses the difficulties of those who left."
   },
   "23-product-iteration": {
+    diagram: ["merge","Baseline rate","New rate","Subtract baseline","Change in points"],
     format: "JavaScript",
     scene: "A team simplifies date selection and compares the resulting completion rate to its baseline.",
     code: "const change = after.completed/after.started - before.completed/before.started",
@@ -4451,6 +4948,7 @@ const treeTopicGuides = {
     answer: "Seasonality and changes in audience can move the metric independently. Use a controlled comparison where practical."
   },
   "23-scaling": {
+    diagram: ["merge","Pending jobs","Jobs per minute","Estimate backlog time"],
     format: "JavaScript",
     scene: "A rapidly growing planner measures pending work before adding reminder workers.",
     code: "const backlogMinutes = pendingJobs / processedPerMinute",
@@ -4460,6 +4958,7 @@ const treeTopicGuides = {
     answer: "The same count can represent seconds or hours of delay depending on throughput and job cost."
   },
   "23-software-development-life-cycle-sdlc": {
+    diagram: ["cycle","Requirement","Test + build","Release","Monitor outcomes"],
     format: "JavaScript",
     scene: "A release links a scheduling requirement to its test, deployment and operational evidence.",
     code: "const change = {requirement:'BOOK-8',test:'slot-conflict',\n  release:'1.2.0',monitor:'duplicateBookings'}",
@@ -4469,6 +4968,7 @@ const treeTopicGuides = {
     answer: "Production behavior reveals new defects and evolving needs. Feed those findings into the next change."
   },
   "23-product-requirement-document-prd": {
+    diagram: ["decision","Resume lesson","Previous history?","Last topic","First lesson"],
     format: "JavaScript",
     scene: "A product manager defines resume behavior for interrupted lessons, including an empty-history fallback.",
     code: "const resumeAt = lastViewed ?? firstLesson\nopenLesson(resumeAt)",
@@ -4478,6 +4978,7 @@ const treeTopicGuides = {
     answer: "It states the user, expected behavior and success measure. The technical design chooses implementation and trade-offs."
   },
   "23-business-requirement-document-brd": {
+    diagram: ["merge","Hours saved","Audit preserved","Business acceptance"],
     format: "JavaScript",
     scene: "A school wants to reduce monthly attendance reconciliation work while keeping an audit trail.",
     code: "const hoursSaved = manualHours - assistedHours\nconst achieved = hoursSaved >= target && auditComplete",
@@ -4487,6 +4988,7 @@ const treeTopicGuides = {
     answer: "Business owners and affected operators agree on measurable outcomes, constraints and responsibility for acceptance."
   },
   "23-proof-of-concept-poc": {
+    diagram: ["decision","Time export","Within budget?","Feasible","Review design"],
     format: "JavaScript",
     scene: "A feasibility test measures whether an existing export library can process a representative class within a time budget.",
     code: "const start = performance.now()\nawait exportRows(fixture)\nconst feasible = performance.now()-start < budgetMs",
@@ -4496,6 +4998,7 @@ const treeTopicGuides = {
     answer: "Define the risk, representative inputs, constraints and pass condition before running it. Repeat noisy measurements."
   },
   "23-prototype": {
+    diagram: ["flow","Wireframe","Preview click","Sample rows","Observe user"],
     format: "JavaScript",
     scene: "A clickable mock lets teachers explore a report before any live data is connected.",
     code: "preview.onclick = () => showReport(sampleRows)",
@@ -4505,6 +5008,7 @@ const treeTopicGuides = {
     answer: "It can uncover comprehension and navigation problems. Simulated interactions do not establish production reliability."
   },
   "23-mvp": {
+    diagram: ["flow","Working booking","Manual reminder","Second booking","Measure reuse"],
     format: "JavaScript",
     scene: "Ten tutors use a working booking page with manual reminders to test repeat demand.",
     code: "const repeatTutors = tutors.filter(t => t.completedBookings >= 2)",
@@ -4514,6 +5018,7 @@ const treeTopicGuides = {
     answer: "Yes, when the workflow delivers real value and manual support is safe, disclosed where appropriate and measurable."
   },
   "23-product-market-fit": {
+    diagram: ["flow","Signup cohort","Wait 8 weeks","Active tutors","Retention rate"],
     format: "JavaScript",
     scene: "A team follows successive signup cohorts to see whether tutors keep returning after initial curiosity.",
     code: "const retained = cohort.filter(u => u.activeWeek8).length/cohort.length",
@@ -4523,6 +5028,7 @@ const treeTopicGuides = {
     answer: "Acquisition can mask rapid churn. Repeated use, willingness to pay and qualitative feedback provide complementary evidence."
   },
   "23-agile": {
+    diagram: ["cycle","Prioritize","Build increment","Collect feedback","Revise backlog"],
     format: "JavaScript",
     scene: "A small team ships weekly increments and adjusts the next feature after watching learners use them.",
     code: "const next = backlog.filter(t => t.validated).sort((a,b) => b.value-a.value)[0]",
@@ -4532,6 +5038,7 @@ const treeTopicGuides = {
     answer: "A cycle should deliver usable work, collect evidence and change subsequent decisions."
   },
   "23-scrum": {
+    diagram: ["fan","Definition of done","Reviewed","Tested","Integrated"],
     format: "JavaScript",
     scene: "A team checks sprint work against an agreed definition of done before showing a usable increment.",
     code: "const done = item => item.reviewed && item.tested && item.integrated",
@@ -4541,6 +5048,7 @@ const treeTopicGuides = {
     answer: "A review inspects the product with stakeholders. A retrospective examines how the team can improve its process."
   },
   "23-kanban": {
+    diagram: ["decision","Ready ticket","Below WIP limit?","Pull work","Unblock existing"],
     format: "JavaScript",
     scene: "A support board limits active fixes so engineers finish work before starting more tickets.",
     code: "const canPull = board.inProgress.length < board.limit",
@@ -4550,6 +5058,7 @@ const treeTopicGuides = {
     answer: "Help unblock existing items and investigate bottlenecks. Starting additional work can increase waiting time."
   },
   "23-sprint-planning": {
+    diagram: ["merge","Available days","Sprint goal","Select backlog","Sprint plan"],
     format: "JavaScript",
     scene: "A team estimates available capacity after leave and selects work supporting one sprint goal.",
     code: "const capacity = team.reduce((sum,p) => sum+p.availableDays,0)",
@@ -4559,6 +5068,7 @@ const treeTopicGuides = {
     answer: "Reviews, support and uncertainty consume capacity. Forecast using past delivery and current constraints."
   },
   "23-user-stories": {
+    diagram: ["flow","Learner returns","Find incomplete","Open topic","Continue study"],
     format: "JavaScript",
     scene: "A learner wants to resume the last unfinished topic so there is no need to search again.",
     code: "const next = history.findLast(t => !t.completed)\nif (next) openTopic(next)",
@@ -4568,6 +5078,7 @@ const treeTopicGuides = {
     answer: "Name the actor, desired outcome and benefit, then agree on examples covering both normal behavior and edge cases."
   },
   "23-acceptance-criteria": {
+    diagram: ["compare","Empty history","First lesson","Unfinished history","Resume lesson"],
     format: "JavaScript",
     scene: "A team specifies what the resume button does for a learner with no history.",
     code: "expect(resumeTarget([],firstLesson)).toBe(firstLesson)",
@@ -4577,6 +5088,7 @@ const treeTopicGuides = {
     answer: "They describe externally observable outcomes while leaving the internal design flexible."
   },
   "23-feature-flags": {
+    diagram: ["decision","Calendar flag on?","Check pilot list","Show old calendar"],
     format: "JavaScript",
     scene: "A release exposes a new calendar to a limited pilot and keeps a rollback control.",
     code: "const showNew = flags.calendar && pilotIds.has(user.id)\nrender(showNew ? newCalendar : oldCalendar)",
@@ -4586,6 +5098,7 @@ const treeTopicGuides = {
     answer: "Unused branches multiply combinations to test and can obscure the intended behavior. Remove them after rollout settles."
   },
   "23-a-b-testing": {
+    diagram: ["split","Stable assignment","Variant A","Variant B","Measure signups","Measure signups"],
     format: "JavaScript",
     scene: "A signup experiment keeps visitors in the same variant across visits.",
     code: "const group = stableHash(visitorId + ':signup-v2') % 2 ? 'A' : 'B'",
@@ -4595,6 +5108,7 @@ const treeTopicGuides = {
     answer: "Choosing the most favorable result afterward inflates false positives. Specify duration, sample needs and guardrails before launch."
   },
   "23-product-analytics": {
+    diagram: ["fan","Completion event","Topic ID","Track ID","Duration"],
     format: "JavaScript",
     scene: "A learning app tracks aggregate completion by topic without logging the learner's written notes.",
     code: "track('topic_completed',{topicId,trackId,elapsedSeconds})",
@@ -4604,6 +5118,7 @@ const treeTopicGuides = {
     answer: "Different clients must agree on what counts as completion. Version changes and guard against duplicate events."
   },
   "23-saas-development": {
+    diagram: ["decision","Invite member","Seat available?","Reserve seat","Offer upgrade"],
     format: "JavaScript",
     scene: "A hosted workspace checks plan entitlements before accepting another team member.",
     code: "const plan = await plans.forWorkspace(workspace.id)\nif (members >= plan.seats) return showUpgrade()",
@@ -4613,6 +5128,7 @@ const treeTopicGuides = {
     answer: "Perform the check and reservation atomically in the backing service. A UI check alone can race."
   },
   "23-multi-tenancy": {
+    diagram: ["merge","Verified tenant","Document ID","Scoped query","Allowed document"],
     format: "SQL",
     scene: "A document service restricts a lookup to the authenticated workspace even when the caller supplies a document ID.",
     code: "SELECT title FROM documents WHERE tenant_id=$1 AND id=$2;",
@@ -4622,6 +5138,7 @@ const treeTopicGuides = {
     answer: "Even correct database filtering can be bypassed by a shared cache returning another tenant's result. Preserve scope at every layer."
   },
   "23-subscription-management": {
+    diagram: ["flow","Billing event","Verify signature","Deduplicate","Sync subscription"],
     format: "JavaScript",
     scene: "A billing webhook updates access from confirmed subscription state and tolerates duplicate deliveries.",
     code: "const event = verifyBillingEvent(rawBody,signature)\nawait applyLatestSubscriptionOnce(event.id,event.subscriptionId)",
@@ -4631,6 +5148,7 @@ const treeTopicGuides = {
     answer: "Provider events can arrive late or out of order. An old event should not reactivate a canceled plan."
   },
   "23-payment-gateway-integration": {
+    diagram: ["flow","Owned order","Server total","Checkout session","Provider confirms","Verify amount","Fulfill once"],
     format: "JavaScript",
     scene: "A shop creates a hosted checkout session using a price read from its own catalog.",
     code: "const order = await findOwnedOrder(user,id)\nconst checkout = await gateway.createSession({\n  amount:order.totalCents,currency:order.currency,key:order.id\n})",
@@ -4642,6 +5160,7 @@ const treeTopicGuides = {
 
   // Modern Web Technologies
   "24-progressive-web-apps-pwa": {
+    diagram: ["flow","Web manifest","Install guide","Launch icon","Standalone view"],
     format: "JSON",
     scene: "A field guide offers a standalone launch experience with a manifest and an offline shell.",
     code: "{\"name\":\"Field Guide\",\"short_name\":\"Guide\",\"start_url\":\"/guide/\",\"display\":\"standalone\"}",
@@ -4651,6 +5170,7 @@ const treeTopicGuides = {
     answer: "It describes application identity and launch preferences. Actual offline content needs an intentional storage and request strategy."
   },
   "24-service-workers": {
+    diagram: ["decision","Page navigation","Network works?","Live response","Cached fallback"],
     format: "JavaScript",
     scene: "A service worker handles an unavailable network by returning a previously cached help page.",
     code: "self.addEventListener('fetch',e => {\n  if (e.request.mode === 'navigate') {\n    e.respondWith(fetch(e.request).catch(() => caches.match('/offline.html')))\n  }\n})",
@@ -4660,6 +5180,7 @@ const treeTopicGuides = {
     answer: "Precache the offline page during installation and handle cache misses. Restrict fallbacks to appropriate request types."
   },
   "24-webassembly": {
+    diagram: ["flow","math.wasm","Instantiate","Call add(3,4)","Return 7"],
     format: "JavaScript",
     scene: "A browser loads a compiled image-processing module and calls an exported operation.",
     code: "const {instance} = await WebAssembly.instantiateStreaming(fetch('/math.wasm'))\nconsole.log(instance.exports.add(3,4))",
@@ -4669,6 +5190,7 @@ const treeTopicGuides = {
     answer: "Initialization and data transfer across the JavaScript boundary can outweigh compute savings. Measure end-to-end time."
   },
   "24-web-components": {
+    diagram: ["flow","Define tag","Upgrade element","Read label","Display status"],
     format: "JavaScript",
     scene: "A reusable status element upgrades when its class is registered in the browser.",
     code: "class StatusFlag extends HTMLElement {\n  connectedCallback(){ this.textContent = this.getAttribute('label') }\n}\ncustomElements.define('status-flag',StatusFlag)",
@@ -4678,6 +5200,7 @@ const treeTopicGuides = {
     answer: "Moving or reconnecting an element can invoke it again. Avoid duplicate listeners and release resources when disconnected."
   },
   "24-webrtc": {
+    diagram: ["flow","User consent","Display stream","Video track","Peer connection"],
     format: "JavaScript",
     scene: "A classroom shares the presenter's screen as a media track over a peer connection.",
     code: "const display = await navigator.mediaDevices.getDisplayMedia({video:true})\npc.addTrack(display.getVideoTracks()[0],display)",
@@ -4687,6 +5210,7 @@ const treeTopicGuides = {
     answer: "Respond to the track ending, detach it from the connection and update the UI. Let the user stop sharing at any time."
   },
   "24-webgl-and-webgpu": {
+    diagram: ["decision","GPU adapter?","WebGPU device","WebGL fallback"],
     format: "JavaScript",
     scene: "A rendering engine tries a modern GPU device and chooses a compatibility path when unavailable.",
     code: "const adapter = await navigator.gpu?.requestAdapter()\nif (adapter) startGPU(await adapter.requestDevice())\nelse startGL(canvas.getContext('webgl2'))",
@@ -4696,6 +5220,7 @@ const treeTopicGuides = {
     answer: "WebGPU uses explicit pipelines and resource bindings. WebGL uses a different state model and shader language."
   },
   "24-edge-computing": {
+    diagram: ["split","Edge handler","French locale","Other locale","/fr/","/en/"],
     format: "JavaScript",
     scene: "An edge handler redirects a visitor to an appropriate public language page close to the request origin.",
     code: "const url = new URL(request.url)\nurl.pathname = locale === 'fr' ? '/fr/' : '/en/'\nreturn Response.redirect(url,302)",
@@ -4705,6 +5230,7 @@ const treeTopicGuides = {
     answer: "Multiple round trips to a distant database can dominate response time. Place data near computation or minimize those calls."
   },
   "24-edge-rendering": {
+    diagram: ["flow","Locale","Choose title","Edge HTML","Browser"],
     format: "JavaScript",
     scene: "A regional storefront generates a short public page at the edge from a bounded locale choice.",
     code: "const title = locale === 'fr' ? 'Boutique' : 'Store'\nreturn new Response('<h1>'+title+'</h1>',{\n  headers:{'Content-Type':'text/html; charset=utf-8'}\n})",
@@ -4714,6 +5240,7 @@ const treeTopicGuides = {
     answer: "Only deliberately public output with cache identity covering all variants. Keep personalized markup out of public caches."
   },
   "24-serverless-computing": {
+    diagram: ["flow","POST request","Validate fields","Durable queue","202 accepted"],
     format: "JavaScript",
     scene: "A contact endpoint processes one event without maintaining an always-running application process.",
     code: "export async function POST(request) {\n  const input = validate(await request.json())\n  await enqueueOnce(input)\n  return new Response(null,{status:202})\n}",
@@ -4723,6 +5250,7 @@ const treeTopicGuides = {
     answer: "Invocation runtimes and retries are bounded. Durable workers can process larger tasks independently of the HTTP response."
   },
   "24-headless-cms": {
+    diagram: ["split","Published lessons","Web client","Mobile client","Article page","Reader view"],
     format: "JavaScript",
     scene: "An editorial team publishes a lesson once for both mobile and web clients.",
     code: "const r = await fetch(cmsOrigin+'/api/lessons?status=published')\nif (r.ok) render(await r.json())",
@@ -4732,6 +5260,7 @@ const treeTopicGuides = {
     answer: "The content API must restrict draft access. Filtering only in the browser exposes unpublished data."
   },
   "24-jamstack": {
+    diagram: ["flow","CMS publish","Build job","Static HTML","CDN edge"],
     format: "JavaScript",
     scene: "A publishing job turns approved articles into static HTML served through a CDN.",
     code: "for (const post of published) {\n  await writeFile(outputPath(post.slug),renderArticle(post))\n}",
@@ -4741,6 +5270,7 @@ const treeTopicGuides = {
     answer: "Trigger regeneration from publication events and invalidate affected cached pages. Monitor failed builds."
   },
   "24-micro-frontends": {
+    diagram: ["merge","App shell","Checkout module","Mount with context","Completion event"],
     format: "JavaScript",
     scene: "A checkout fragment loads independently while the application shell controls shared navigation.",
     code: "const widget = await loadApprovedModule('checkout')\nwidget.mount(slot,{currency,onComplete})",
@@ -4750,6 +5280,7 @@ const treeTopicGuides = {
     answer: "Version the boundary contract, test integration with the shell and supply a fallback when a fragment fails."
   },
   "24-monorepos": {
+    diagram: ["split","Workspace root","apps/*","packages/*","Web + mobile","Shared design"],
     format: "JSON",
     scene: "A team keeps a shared design package beside multiple applications in one workspace.",
     code: "{\"private\":true,\"workspaces\":[\"apps/*\",\"packages/*\"]}",
@@ -4759,6 +5290,7 @@ const treeTopicGuides = {
     answer: "Explicit package dependencies, public exports and boundary checks keep applications from importing each other's internals."
   },
   "24-turborepo": {
+    diagram: ["flow","Changed source","Build dependencies","Check cache","Restore or build"],
     format: "JSON",
     scene: "A workspace reuses unchanged build outputs while building library dependencies before their consumers.",
     code: "{\"tasks\":{\"build\":{\"dependsOn\":[\"^build\"],\"outputs\":[\"dist/**\"]}}}",
@@ -4768,6 +5300,7 @@ const treeTopicGuides = {
     answer: "Missing inputs can yield stale cache hits. Missing outputs leave the cache unable to restore needed artifacts."
   },
   "24-nx": {
+    diagram: ["flow","Git diff","Changed projects","Dependents","Affected tests"],
     format: "Shell",
     scene: "A pull request checks only applications and libraries affected by changes relative to main.",
     code: "npx nx affected -t test --base=origin/main --head=HEAD",
@@ -4777,6 +5310,7 @@ const treeTopicGuides = {
     answer: "The project graph follows dependents. Each downstream application may exercise the changed library."
   },
   "24-vite": {
+    diagram: ["split","Dev server","/api requests","Module requests","Local backend","Browser imports"],
     format: "JavaScript",
     scene: "A development server forwards API requests to a local backend while serving frontend modules.",
     code: "export default {server:{proxy:{'/api':'http://localhost:8080'}}}",
@@ -4786,6 +5320,7 @@ const treeTopicGuides = {
     answer: "The development proxy only applies while that server runs. Configure the deployed host or gateway separately."
   },
   "24-webpack": {
+    diagram: ["merge","Shop entry","Admin entry","Shared modules","Reusable chunks"],
     format: "JavaScript",
     scene: "A production bundler pulls shared dependencies into reusable chunks across entries.",
     code: "module.exports = {\n  entry:{shop:'./shop.js',admin:'./admin.js'},\n  optimization:{splitChunks:{chunks:'all'}}\n}",
@@ -4795,6 +5330,7 @@ const treeTopicGuides = {
     answer: "Shared code may cache better across pages but each new dependency can add requests. Inspect production waterfalls."
   },
   "24-babel": {
+    diagram: ["merge","Source syntax","Browser targets","Preset transforms","Compatible JS"],
     format: "JSON",
     scene: "A team compiles modern JavaScript syntax for its supported browser targets.",
     code: "{\"presets\":[[\"@babel/preset-env\",{\"targets\":\"> 0.5%, not dead\"}]]}",
@@ -4804,6 +5340,7 @@ const treeTopicGuides = {
     answer: "Runtime APIs may still need polyfills or alternatives. Test the features actually used against target environments."
   },
   "24-graphql-federation": {
+    diagram: ["merge","Catalog subgraph","Review subgraph","Product ID","Combined query"],
     format: "GraphQL",
     scene: "Catalog and review teams join their GraphQL entities using the same product identifier.",
     code: "type Product @key(fields: \"id\") {\n  id: ID!\n  name: String!\n}",
@@ -4813,6 +5350,7 @@ const treeTopicGuides = {
     answer: "The router uses them to resolve fields across subgraphs. Changing identity can break queries across independently deployed services."
   },
   "24-offline-first-architecture": {
+    diagram: ["diamond","Local transaction","Save inspection","Queue mutation","Commit both"],
     format: "JavaScript",
     scene: "A technician saves inspection changes while disconnected and queues them for later synchronization.",
     code: "await db.transaction(async tx => {\n  await tx.saveInspection(update)\n  await tx.queueMutation({id:changeId,update})\n})",
@@ -4822,6 +5360,7 @@ const treeTopicGuides = {
     answer: "A crash between separate writes could leave a local edit that will never reach the server."
   },
   "24-local-first-applications": {
+    diagram: ["split","Local edit","Render immediately","Schedule sync","User sees change","Peer receives update"],
     format: "JavaScript",
     scene: "A personal notebook applies edits immediately to local storage and synchronizes them when peers reconnect.",
     code: "await local.append({id:changeId,noteId,operation})\nrender(await local.read(noteId))\nscheduleSync()",
@@ -4831,6 +5370,7 @@ const treeTopicGuides = {
     answer: "Choose deterministic merge semantics or explicit conflict review. Preserve operation identities so retries are safe."
   },
   "24-cross-platform-development": {
+    diagram: ["split","Shared formatter","Web view","Mobile view","HTML label","Native text"],
     format: "JavaScript",
     scene: "Mobile and web clients share currency logic while each platform supplies its own controls.",
     code: "export function displayPrice(cents,locale,currency) {\n  return new Intl.NumberFormat(locale,{style:'currency',currency}).format(cents/100)\n}",
@@ -4840,6 +5380,7 @@ const treeTopicGuides = {
     answer: "Navigation, accessibility behavior and device capabilities need appropriate native or browser adapters."
   },
   "24-react-native": {
+    diagram: ["flow","Product list","Visible items","Stable keys","Native rows"],
     format: "JSX",
     scene: "A mobile inventory screen uses native list virtualization to display thousands of product names.",
     code: "<FlatList data={products} keyExtractor={p => String(p.id)}\n  renderItem={({item}) => <Text>{item.name}</Text>}/>",
@@ -4849,6 +5390,7 @@ const treeTopicGuides = {
     answer: "Virtualized rows are reused or removed. Stable keys associate updates with the correct product after sorting."
   },
   "24-electron": {
+    diagram: ["flow","Renderer","Preload bridge","IPC channel","Main handler"],
     format: "JavaScript",
     scene: "A desktop notes app exposes one narrow preload operation while keeping renderer privileges limited.",
     code: "const {contextBridge,ipcRenderer} = require('electron')\ncontextBridge.exposeInMainWorld('notes',{\n  list:() => ipcRenderer.invoke('notes:list')\n})",
@@ -4858,6 +5400,7 @@ const treeTopicGuides = {
     answer: "Limit renderer authority to explicit operations and validate senders and arguments in the main process."
   },
   "24-webxr": {
+    diagram: ["flow","Enter VR","Request session","Immersive view","Restore gallery"],
     format: "JavaScript",
     scene: "A museum starts an immersive tour only after a visitor selects Enter VR.",
     code: "enter.onclick = async () => {\n  const session = await navigator.xr.requestSession('immersive-vr')\n  session.addEventListener('end',restoreGallery)\n}",
@@ -4869,6 +5412,7 @@ const treeTopicGuides = {
 
   // Additional roadmap topics
   "product-idea": {
+    diagram: ["merge","Previous bookings","Pilot bookings","Compare medians","Messages saved"],
     format: "JavaScript",
     scene: "A coordinator tests a meeting poll by tracking how many messages a team needs to agree on a time.",
     code: "const baseline = median(previousMessageCounts)\nconst pilot = median(pollMessageCounts)\nconsole.log(baseline-pilot)",
@@ -4878,6 +5422,7 @@ const treeTopicGuides = {
     answer: "Repeated reduction in scheduling effort and voluntary reuse are stronger signals than friendly reactions to a mockup."
   },
   "useState": {
+    diagram: ["flow","Seats · 1","Update +1","Update +1","Render 3 seats"],
     format: "JavaScript",
     scene: "A ticket desk adds two seats in one click. Each queued update receives the result of the previous one.",
     code: "const [seats,setSeats] = useState(1)\nfunction addPair() {\n  setSeats(n => n+1)\n  setSeats(n => n+1)\n} // next render shows 3",
@@ -4887,6 +5432,7 @@ const treeTopicGuides = {
     answer: "Both read the same render snapshot and enqueue the same replacement. Functional updaters compose in order."
   },
   "useEffect": {
+    diagram: ["flow","Watch parcel A","Select parcel B","Commit B","Clean up A","Subscribe B","Receive B updates"],
     format: "JavaScript",
     scene: "A live delivery screen follows the selected parcel. Switching parcels releases the old subscription before opening another.",
     code: "useEffect(() => {\n  const feed = subscribeToParcel(parcelId,setPosition)\n  return () => feed.unsubscribe()\n},[parcelId])",
@@ -4896,6 +5442,7 @@ const treeTopicGuides = {
     answer: "React expects a cleanup function or no return value. An async callback returns a promise. Start asynchronous work inside the effect and return synchronous cleanup."
   },
   "dependencies": {
+    diagram: ["decision","Render complete","Title changed?","Sync tab title","Keep current title"],
     format: "JavaScript",
     scene: "An editor keeps the browser tab title aligned with the current document while ignoring unrelated cursor changes.",
     prompt: "When will the browser title be updated?",
@@ -4904,6 +5451,7 @@ const treeTopicGuides = {
     answer: "A fresh object compares unequal on every render. Create it inside the effect when only its primitive inputs matter."
   },
   "cleanup": {
+    diagram: ["flow","Start interval","Delay changes","Clear old timer","Start new timer"],
     format: "JavaScript",
     scene: "A slideshow replaces its interval when the speed changes and removes the timer when the viewer closes.",
     prompt: "Which event replaces a running interval?",
@@ -4912,6 +5460,7 @@ const treeTopicGuides = {
     answer: "Each setup creates its own closure. React calls that setup's cleanup before replacing the effect or removing the component."
   },
   "effect-fetch": {
+    diagram: ["flow","Request A","Select item B","Abort A","Request B","Check signal","Show item B"],
     format: "JavaScript",
     scene: "A fast product selection can let an old network response arrive last. The effect cancels obsolete reads and ignores late results.",
     code: "useEffect(() => {\n  const c = new AbortController()\n  fetch('/items/'+encodeURIComponent(id),{signal:c.signal})\n    .then(r => { if (!r.ok) throw Error(String(r.status)); return r.json() })\n    .then(data => { if (!c.signal.aborted) setItem(data) })\n    .catch(e => { if (!c.signal.aborted) setError(e) })\n  return () => c.abort()\n},[id])",
@@ -4921,6 +5470,7 @@ const treeTopicGuides = {
     answer: "Additional work can finish after cancellation or ignore the signal. A guarded commit prevents stale results from replacing current data."
   },
   "useRef": {
+    diagram: ["flow","Mount input","Set ref","Shortcut key","Focus field"],
     format: "JavaScript",
     scene: "A search shortcut moves focus to an existing input without storing a DOM node in render state.",
     prompt: "Why does the focus call use optional chaining?",
@@ -4929,6 +5479,7 @@ const treeTopicGuides = {
     answer: "If changing it should update visible output, use state. Ref changes alone leave the current rendering untouched."
   },
   "useContext": {
+    diagram: ["split","Workspace provider","Main screen","Preview provider","Current team","Preview team"],
     format: "JavaScript",
     scene: "An account menu reads the closest workspace provider so an embedded preview can display another organization.",
     code: "const Workspace = createContext(null)\nfunction Name() {\n  const team = useContext(Workspace)\n  return <span>{team?.name ?? 'No team'}</span>\n}",
@@ -4938,6 +5489,7 @@ const treeTopicGuides = {
     answer: "It applies when there is no matching provider above the consumer. A provider passing undefined supplies undefined directly."
   },
   "useMemo": {
+    diagram: ["decision","Menu toggled","Rows or query changed?","Recalculate","Reuse result"],
     format: "JavaScript",
     scene: "A large catalog refilters on query or inventory changes while unrelated menu toggles reuse the prior calculation.",
     prompt: "What work is skipped on a menu toggle?",
@@ -4946,6 +5498,7 @@ const treeTopicGuides = {
     answer: "Dependency comparisons use identity. Replacing the array after a change invalidates the cached result."
   },
   "useCallback": {
+    diagram: ["merge","Project ID","Select function","Stable callback","Pick item"],
     format: "JavaScript",
     scene: "A project picker passes a stable handler to a memoized child. Changing projects must still select within the active project.",
     prompt: "Which inputs determine handler identity?",
@@ -4954,6 +5507,7 @@ const treeTopicGuides = {
     answer: "The closure can keep an older identifier when other dependencies stay stable, selecting in the wrong project."
   },
   "axios-fetch": {
+    diagram: ["compare","Fetch · HTTP 404","Check response.ok","Axios · HTTP 404","Reject by default"],
     format: "JavaScript",
     scene: "A library client reports a missing book collection as an error before attempting to parse the page.",
     code: "const r = await fetch('/api/books')\nif (!r.ok) throw Error(String(r.status))\nconst viaFetch = await r.json()\n// Equivalent read with a configured Axios client\nconst {data:viaAxios} = await axios.get('/api/books')",
@@ -4965,6 +5519,7 @@ const treeTopicGuides = {
 
   // Course topics
   "modern-web-development#topic-0": {
+    diagram: ["flow","Tab key","Skip link","#lesson","Main heading"],
     format: "HTML",
     scene: "A keyboard user skips a long course menu and lands directly on the lesson.",
     code: "<a href=\"#lesson\">Skip to lesson</a>\n<nav aria-label=\"Courses\">…</nav>\n<main id=\"lesson\" tabindex=\"-1\"><h1>Forms</h1></main>",
@@ -4974,6 +5529,7 @@ const treeTopicGuides = {
     answer: "It must be reachable early, become visible on focus and lead to the correct main region."
   },
   "modern-web-development#topic-1": {
+    diagram: ["split","Flex row","Space available","Narrow container","Grow cards","Wrap to next line"],
     format: "CSS",
     scene: "A timetable cards row wraps automatically when a phone rotates.",
     code: ".times { display:flex; flex-wrap:wrap; gap:1rem }\n.times > article { flex:1 1 14rem; min-width:0 }",
@@ -4983,6 +5539,7 @@ const treeTopicGuides = {
     answer: "It gives each card a starting size. Available space and gaps determine which cards fit on a line."
   },
   "modern-web-development#topic-2": {
+    diagram: ["diamond","allSettled","Courses succeed","Suggestions fail","Courses + fallback"],
     format: "JavaScript",
     scene: "A dashboard shows the courses that loaded even when a separate recommendations service failed.",
     code: "const [courses,recs] = await Promise.allSettled([listCourses(),recommend()])\nif (courses.status === 'fulfilled') show(courses.value)",
@@ -4992,6 +5549,7 @@ const treeTopicGuides = {
     answer: "Each independent result can be inspected even after another rejects. Provide a fallback for each missing section."
   },
   "modern-web-development#topic-3": {
+    diagram: ["decision","Offline lookup","Guide cached?","Display saved text","Unavailable state"],
     format: "JavaScript",
     scene: "A commuter opens a previously saved public guide when the network is unavailable.",
     code: "const cache = await caches.open('guides-v1')\nconst saved = await cache.match('/guides/css')\nif (saved) render(await saved.text())",
@@ -5001,6 +5559,7 @@ const treeTopicGuides = {
     answer: "Store revision information and revalidate when online. Remove outdated versions after a successful refresh."
   },
   "typescript#topic-0": {
+    diagram: ["flow","price = 42","Infer number","Multiply by 2","84 · number"],
     format: "TypeScript",
     scene: "A TypeScript store infers a numeric price from its initializer and catches incompatible assignments.",
     code: "const product = {price:42}\nconst doubled = product.price * 2",
@@ -5010,6 +5569,7 @@ const treeTopicGuides = {
     answer: "Public contracts and initially empty collections benefit from clear types that inference cannot establish reliably."
   },
   "typescript#topic-1": {
+    diagram: ["decision","Viewer union","Member tag?","Read name","Welcome guest"],
     format: "TypeScript",
     scene: "A union represents either an authenticated user or a guest.",
     code: "type Viewer = {kind:'guest'} | {kind:'member'; name:string}\nconst greet = (v:Viewer) => v.kind==='member' ? v.name : 'Welcome'",
@@ -5019,6 +5579,7 @@ const treeTopicGuides = {
     answer: "Checking the discriminant eliminates the guest variant in that branch."
   },
   "typescript#topic-2": {
+    diagram: ["flow","Records with id","Infer T","Map by id","Lookup T"],
     format: "TypeScript",
     scene: "An index helper accepts records with an identifier and preserves their extra fields.",
     code: "function byId<T extends {id:string}>(items:T[]) {\n  return new Map(items.map(item => [item.id,item] as const))\n}",
@@ -5028,6 +5589,7 @@ const treeTopicGuides = {
     answer: "The function needs id for indexing but should preserve each caller's more specific record type."
   },
   "typescript#topic-3": {
+    diagram: ["decision","Unknown value","Finite number?","Use count","Throw error"],
     format: "TypeScript",
     scene: "A browser extension validates an unknown count before showing it.",
     code: "function count(value:unknown):number {\n  if (typeof value !== 'number' || !Number.isFinite(value)) throw Error('Invalid count')\n  return value\n}",
@@ -5037,6 +5599,7 @@ const treeTopicGuides = {
     answer: "It forces narrowing before arithmetic or property access. Runtime guards supply the required evidence."
   },
   "react#topic-0": {
+    diagram: ["merge","Article children","Action slot","Card layout"],
     format: "JSX",
     scene: "A panel handles shared chrome and accepts an action supplied by the caller.",
     code: "function Card({action,children}) {\n  return <article>{children}<footer>{action}</footer></article>\n}",
@@ -5046,6 +5609,7 @@ const treeTopicGuides = {
     answer: "The caller owns the action's behavior while the panel keeps its layout independent of specific features."
   },
   "react#topic-1": {
+    diagram: ["flow","Slider input","Volume state","Effect runs","Audio level"],
     format: "JavaScript",
     scene: "A volume slider updates an external audio element whenever the chosen level changes.",
     code: "const [volume,setVolume] = useState(0.5)\nuseEffect(() => { audio.volume = volume },[audio,volume])",
@@ -5055,6 +5619,7 @@ const treeTopicGuides = {
     answer: "The displayed percentage can be derived directly from volume during rendering."
   },
   "react#topic-2": {
+    diagram: ["flow","Course slug","Encode segment","Link URL","Match [slug]"],
     format: "JSX",
     scene: "A learner follows a link to a course with a slug encoded as one path segment.",
     code: "import Link from 'next/link'\n<Link href={'/courses/'+encodeURIComponent(slug)}>Open course</Link>",
@@ -5064,6 +5629,7 @@ const treeTopicGuides = {
     answer: "A page inside app/courses/[slug] handles the dynamic segment and can validate its value."
   },
   "react#topic-3": {
+    diagram: ["split","Server page","Article data","Bookmark ID","Article HTML","Client widget"],
     format: "JSX",
     scene: "A server loads an article and a small browser widget handles bookmarking.",
     code: "async function Page() {\n  const post = await readPublicPost()\n  return <><h1>{post.title}</h1><Bookmark id={post.id}/></>\n}",
@@ -5073,6 +5639,7 @@ const treeTopicGuides = {
     answer: "A narrow serializable prop keeps private server fields out of the client and reduces transfer size."
   },
   "react-advanced#topic-0": {
+    diagram: ["flow","Task ID","Copy index","Replace task","Resolve visible IDs"],
     format: "JavaScript",
     scene: "A normalized task store updates one entity without duplicating a task in every list.",
     code: "const updated = {...byId,[id]:{...byId[id],done:true}}\nconst visible = ids.map(key => updated[key])",
@@ -5082,6 +5649,7 @@ const treeTopicGuides = {
     answer: "Store a selected ID and look up its entity. Copies of selected objects can become stale."
   },
   "react-advanced#topic-1": {
+    diagram: ["split","useOnline","Online event","Offline event","Set true","Set false"],
     format: "JavaScript",
     scene: "A reusable online-status hook subscribes to connectivity changes and cleans up both listeners.",
     code: "function useOnline() {\n  const [online,set] = useState(true)\n  useEffect(() => {\n    const c = new AbortController()\n    const sync = () => set(navigator.onLine)\n    for (const e of ['online','offline']) window.addEventListener(e,sync,{signal:c.signal})\n    sync()\n    return () => c.abort()\n  },[])\n  return online\n}",
@@ -5091,6 +5659,7 @@ const treeTopicGuides = {
     answer: "It is a connectivity hint. Real requests still need timeout and error handling."
   },
   "react-advanced#topic-2": {
+    diagram: ["flow","Filter update","Invoice render","Profiler","Phase + duration"],
     format: "JSX",
     scene: "A team records how long its invoice table renders after each filter change.",
     code: "const measure = (id,phase,ms) => console.log(id,phase,ms)\nconst measured = <Profiler id=\"Invoices\" onRender={measure}><Table/></Profiler>",
@@ -5100,6 +5669,7 @@ const treeTopicGuides = {
     answer: "Repeat the same interactions under comparable conditions and compare render duration alongside user-visible latency."
   },
   "react-advanced#topic-3": {
+    diagram: ["split","Type filter","Urgent input","Transition","Text updates","Report catches up"],
     format: "JavaScript",
     scene: "A search page updates typed text immediately but schedules expensive filtering as a transition.",
     code: "const [pending,start] = useTransition()\nfunction change(text) {\n  setInput(text)\n  start(() => setFilter(text))\n}",
@@ -5109,6 +5679,7 @@ const treeTopicGuides = {
     answer: "A controlled input must reflect typing synchronously. Only the slower dependent rendering should lag."
   },
   "angular#topic-0": {
+    diagram: ["merge","Invoice amount","Currency pipe","Angular template","Formatted value"],
     format: "Angular",
     scene: "An Angular invoice component imports the currency pipe directly for its own template.",
     code: "@Component({standalone:true,imports:[CurrencyPipe],\n  template:'{{ amount | currency }}'})\nexport class Invoice { amount = 20 }",
@@ -5118,6 +5689,7 @@ const treeTopicGuides = {
     answer: "The standalone component lists template dependencies in imports so the compiler can resolve them."
   },
   "angular#topic-1": {
+    diagram: ["flow","Stock · 4","Signal update","Stock · 5","Refresh view"],
     format: "Angular",
     scene: "A stock badge increments when new inventory arrives and updates its bound view.",
     code: "stock = signal(4)\nreceive() { this.stock.update(n => n+1) }",
@@ -5127,6 +5699,7 @@ const treeTopicGuides = {
     answer: "Update computes a replacement from the current value. Set is appropriate when the next value is already known."
   },
   "angular#topic-2": {
+    diagram: ["merge","Required rule","Email rule","FormControl","Field validity"],
     format: "Angular",
     scene: "An Angular registration screen keeps email validation beside the field model.",
     code: "email = new FormControl('',[Validators.required,Validators.email])\n// Template\n<input type=\"email\" [formControl]=\"email\">",
@@ -5136,6 +5709,7 @@ const treeTopicGuides = {
     answer: "A required check handles emptiness while email validation checks format. Import ReactiveFormsModule for the binding."
   },
   "angular#topic-3": {
+    diagram: ["split","Route matcher","products/:id","Wildcard","Product view","Missing view"],
     format: "Angular",
     scene: "An Angular storefront routes product IDs to a detail component and unknown paths to a fallback.",
     code: "const routes:Routes = [\n  {path:'products/:id',component:Product},\n  {path:'**',component:Missing}\n]",
@@ -5145,6 +5719,7 @@ const treeTopicGuides = {
     answer: "Routes match in order. A preceding wildcard would consume legitimate detail URLs."
   },
   "vue#topic-0": {
+    diagram: ["flow","Qty ref · 2","Change to 3","Recompute × 15","Subtotal 45"],
     format: "Vue",
     scene: "A Vue composable groups quantity state with a computed subtotal.",
     code: "import {ref,computed} from 'vue'\nconst qty = ref(2)\nconst subtotal = computed(() => qty.value*15)",
@@ -5154,6 +5729,7 @@ const treeTopicGuides = {
     answer: "A ref wraps a reactive value. Reading its value inside a computation registers the dependency."
   },
   "vue#topic-1": {
+    diagram: ["flow","Child item","Emit remove","Parent handler","Update list"],
     format: "Vue",
     scene: "A Vue child requests removal while the parent owns the collection.",
     code: "const props = defineProps({id:Number})\nconst emit = defineEmits(['remove'])\nfunction requestRemoval(){ emit('remove',props.id) }",
@@ -5163,6 +5739,7 @@ const treeTopicGuides = {
     answer: "The parent controls updates and can confirm, validate or reject removal consistently."
   },
   "vue#topic-2": {
+    diagram: ["merge","Route A","Route B","Pinia cart","Shared count"],
     format: "Vue",
     scene: "Several Vue routes read the same cart store and call a shared action.",
     code: "export const useCart = defineStore('cart',{\n  state:() => ({count:0}),\n  actions:{ add(){ this.count++ } }\n})",
@@ -5172,6 +5749,7 @@ const treeTopicGuides = {
     answer: "New store instances receive fresh state. This helps isolate tests and server-rendered requests."
   },
   "svelte#topic-0": {
+    diagram: ["cycle","Save label","Click","Saved label","Click again"],
     format: "Svelte",
     scene: "A Svelte counter toggles an individual product's favorite state.",
     code: "<script>let liked = $state(false)</script>\n<button onclick={() => liked = !liked}>{liked ? 'Saved' : 'Save'}</button>",
@@ -5181,6 +5759,7 @@ const treeTopicGuides = {
     answer: "The template reads reactive state. Changing it invalidates the dependent display."
   },
   "svelte#topic-1": {
+    diagram: ["merge","Quantity · 2","Price · 15","Derived total · 30"],
     format: "Svelte",
     scene: "A Svelte invoice recalculates its line total when the quantity changes.",
     code: "let quantity = $state(2)\nlet price = $state(15)\nlet total = $derived(quantity * price)",
@@ -5190,6 +5769,7 @@ const treeTopicGuides = {
     answer: "The total has no independent lifecycle. Its dependencies already determine the correct value."
   },
   "svelte#topic-2": {
+    diagram: ["split","Shared layout","Navigation","Children slot","Stays visible","Active lesson"],
     format: "Svelte",
     scene: "A SvelteKit layout keeps course navigation visible around nested lessons.",
     code: "<!-- +layout.svelte -->\n<script>let {children} = $props()</script>\n<nav>Lessons</nav>\n{@render children()}",
@@ -5199,6 +5779,7 @@ const treeTopicGuides = {
     answer: "Put shared structure and persistent navigation there. Route-specific content belongs in the child page."
   },
   "svelte#topic-3": {
+    diagram: ["flow","Route slug","Page load","Course API","Page data"],
     format: "Svelte",
     scene: "A SvelteKit page loads a course using the current route parameter.",
     code: "export async function load({params,fetch}) {\n  const r = await fetch('/api/courses/'+encodeURIComponent(params.slug))\n  if (!r.ok) throw Error('Course unavailable')\n  return {course:await r.json()}\n}",
@@ -5208,6 +5789,7 @@ const treeTopicGuides = {
     answer: "Keep credentials and direct database access in server-side modules. Return only data safe for page consumption."
   },
   "nodejs#topic-0": {
+    diagram: ["flow","require money","Format export","Private round","Rounded result"],
     format: "JavaScript",
     scene: "A Node library exposes one formatter and hides its rounding implementation.",
     code: "// money.cjs\nconst round = n => Math.round(n*100)\nmodule.exports = {format:n => round(n)/100}",
@@ -5217,6 +5799,7 @@ const treeTopicGuides = {
     answer: "CommonJS consumers receive module.exports. A private binding stays inside the module wrapper."
   },
   "nodejs#topic-1": {
+    diagram: ["cycle","Run batch","setImmediate","Handle I/O","Resume work"],
     format: "JavaScript",
     scene: "A server breaks a long batch into smaller chunks so pending I/O gets opportunities to run.",
     code: "for (const batch of batches) {\n  processBatch(batch)\n  await new Promise(resolve => setImmediate(resolve))\n}",
@@ -5226,6 +5809,7 @@ const treeTopicGuides = {
     answer: "Yielding between batches lets the event loop advance. Each batch still needs a bounded amount of synchronous work."
   },
   "nodejs#topic-2": {
+    diagram: ["flow","File chunks","Read buffer","Sum lengths","Total bytes"],
     format: "JavaScript",
     scene: "A log reader counts bytes incrementally as chunks arrive.",
     code: "let bytes = 0\nfor await (const chunk of createReadStream('access.log')) bytes += chunk.length",
@@ -5235,6 +5819,7 @@ const treeTopicGuides = {
     answer: "One line may span several chunks. Retain the incomplete tail or use a line-oriented reader."
   },
   "nodejs#topic-3": {
+    diagram: ["decision","Incoming request","GET /ready?","Return ok","Return 404"],
     format: "JavaScript",
     scene: "A Node service checks method and path before answering a health request.",
     code: "function handle(req,res) {\n  if (req.method==='GET' && req.url==='/ready') return res.end('ok')\n  res.writeHead(404).end()\n}",
@@ -5244,6 +5829,7 @@ const treeTopicGuides = {
     answer: "Query strings are included in req.url. Parse the pathname when queries should be ignored."
   },
   "postgresql-for-developers#topic-0": {
+    diagram: ["merge","Organization ID","Project name","Unique pair"],
     format: "SQL",
     scene: "A PostgreSQL workspace permits the same project name in different organizations.",
     code: "CREATE TABLE project (\n  org_id bigint NOT NULL, name text NOT NULL,\n  UNIQUE(org_id,name)\n);",
@@ -5253,6 +5839,7 @@ const treeTopicGuides = {
     answer: "Uniqueness belongs to the organization and name pair. A global name constraint would reject valid projects."
   },
   "postgresql-for-developers#topic-1": {
+    diagram: ["merge","Customers","Orders","Left join","Count order IDs"],
     format: "SQL",
     scene: "A report counts orders including customers who have never bought anything.",
     code: "SELECT c.id,count(o.id) FROM customers c\nLEFT JOIN orders o ON o.customer_id=c.id\nGROUP BY c.id;",
@@ -5262,6 +5849,7 @@ const treeTopicGuides = {
     answer: "An unmatched customer still generates one outer-join row. Its null order ID contributes zero."
   },
   "postgresql-for-developers#topic-3": {
+    diagram: ["flow","Newest events","Index scan","Stop at 10","Query result"],
     format: "SQL",
     scene: "A developer inspects whether a PostgreSQL listing can satisfy a limit using an ordered index.",
     code: "EXPLAIN SELECT created_at FROM events ORDER BY created_at DESC LIMIT 10;",
@@ -5271,6 +5859,7 @@ const treeTopicGuides = {
     answer: "For small tables or broad reads, scanning pages directly can cost less than index traversal."
   },
   "angular-advanced#topic-0": {
+    diagram: ["merge","Quantity signal","Price signal","Computed total"],
     format: "Angular",
     scene: "An Angular cart derives the total from two reactive values without synchronizing separate state.",
     code: "quantity = signal(3)\nprice = signal(9)\ntotal = computed(() => this.quantity()*this.price())",
@@ -5280,6 +5869,7 @@ const treeTopicGuides = {
     answer: "Computed tracks the signals read during evaluation. Changes invalidate the cached result."
   },
   "angular-advanced#topic-1": {
+    diagram: ["flow","Row ID input","Remove click","Emit ID","Parent updates"],
     format: "Angular",
     scene: "A child Angular row asks its parent to remove an item from shared state.",
     code: "itemId = input.required<number>()\nremoved = output<number>()\nremove() { this.removed.emit(this.itemId()) }",
@@ -5289,6 +5879,7 @@ const treeTopicGuides = {
     answer: "The owner can update related counts and selection together and apply one consistent policy."
   },
   "angular-advanced#topic-2": {
+    diagram: ["flow","Edit row","Copy changed task","New array","OnPush check"],
     format: "Angular",
     scene: "An OnPush list receives a new array when a task completes.",
     code: "this.rows = this.rows.map(r =>\n  r.id===id ? {...r,done:true} : r\n)",
@@ -5298,6 +5889,7 @@ const treeTopicGuides = {
     answer: "A stable input reference can leave an OnPush child unchecked until another trigger occurs."
   },
   "angular-advanced#topic-3": {
+    diagram: ["merge","Previous rows","Reordered rows","Match stable IDs","Reuse row views"],
     format: "Angular",
     scene: "A team tracks rendered rows by ID while comparing Angular profiling traces for list reordering.",
     code: "@for (row of rows(); track row.id) {\n  <app-row [item]=\"row\" />\n}",
@@ -5307,6 +5899,7 @@ const treeTopicGuides = {
     answer: "Repeat a reorder and compare view creation, DOM work and change detection duration before and after."
   },
   "solidjs#topic-0": {
+    diagram: ["flow","Click","Signal setter","Count accessor","Reactive text"],
     format: "JSX",
     scene: "A Solid counter reads a signal accessor in JSX and updates it from a button.",
     code: "const [count,setCount] = createSignal(0)\nconst button = <button onClick={() => setCount(n => n+1)}>{count()}</button>",
@@ -5316,6 +5909,7 @@ const treeTopicGuides = {
     answer: "The accessor returns its current value and registers reads inside reactive tracking scopes."
   },
   "solidjs#topic-1": {
+    diagram: ["merge","Rows signal","Query signal","Memoized filter","Visible list"],
     format: "JavaScript",
     scene: "A Solid application memoizes an expensive filtered catalog for several consumers.",
     code: "const visible = createMemo(() => rows().filter(r => r.name.includes(query())))",
@@ -5325,6 +5919,7 @@ const treeTopicGuides = {
     answer: "Reads of rows and query establish dependencies, allowing consumers to share the computed array."
   },
   "solidjs#topic-2": {
+    diagram: ["decision","Any rows?","Render list","Empty message"],
     format: "JSX",
     scene: "A Solid results page presents an empty message until records arrive.",
     code: "<Show when={rows().length} fallback={<p>No results</p>}>\n  <For each={rows()}>{r => <p>{r.name}</p>}</For>\n</Show>",
@@ -5334,6 +5929,7 @@ const treeTopicGuides = {
     answer: "A value read once during component initialization would not automatically switch the rendered branch."
   },
   "solidjs#topic-3": {
+    diagram: ["flow","User ID","Resource loader","Profile response","Update view"],
     format: "JavaScript",
     scene: "A Solid profile resource reloads when the selected person changes.",
     code: "const [user] = createResource(userId,async id => {\n  const r = await fetch('/people/'+id)\n  if (!r.ok) throw Error('Profile unavailable')\n  return r.json()\n})",
@@ -5343,6 +5939,7 @@ const treeTopicGuides = {
     answer: "Use the resource loading state for progress and error handling for failure. Avoid presenting either as an empty profile."
   },
   "lit#topic-0": {
+    diagram: ["flow","Register tag","Upgrade element","Lit render","Sale label"],
     format: "Lit",
     scene: "A Lit component exposes a native custom tag that can be used outside its original application.",
     code: "class PriceTag extends LitElement {\n  render(){ return html`<span>Sale</span>` }\n}\ncustomElements.define('price-tag',PriceTag)",
@@ -5352,6 +5949,7 @@ const treeTopicGuides = {
     answer: "Autonomous custom element names require a hyphen, reserving a separate naming space from built-in elements."
   },
   "lit#topic-1": {
+    diagram: ["layers","Custom element host","Shadow root","Scoped span style"],
     format: "Lit",
     scene: "A Lit badge protects internal styling while exposing its accent as a CSS variable.",
     code: "static styles = css`\n  :host { display:inline-block }\n  span { color:var(--badge-color, navy) }\n`",
@@ -5361,6 +5959,7 @@ const treeTopicGuides = {
     answer: "Set the inherited custom property on the host. Internal selectors remain scoped inside the shadow tree."
   },
   "lit#topic-2": {
+    diagram: ["flow","Count attribute","Number converter","Reactive property","Updated label"],
     format: "Lit",
     scene: "A Lit count property converts numeric attributes and schedules view updates.",
     code: "static properties = {count:{type:Number}}\nrender(){ return html`<strong>${this.count}</strong>` }",
@@ -5370,6 +5969,7 @@ const treeTopicGuides = {
     answer: "Attribute reflection must be enabled when that direction is required. Rendering can update independently."
   },
   "lit#topic-3": {
+    diagram: ["flow","Pick event","Bubble","Cross shadow root","Parent listener"],
     format: "Lit",
     scene: "A Lit selector announces a choice to a containing screen across its shadow boundary.",
     code: "this.dispatchEvent(new CustomEvent('pick',{\n  detail:{id:this.id},bubbles:true,composed:true\n}))",
@@ -5379,6 +5979,7 @@ const treeTopicGuides = {
     answer: "Bubbling propagates the event through ancestors. Composed permits crossing shadow boundaries."
   },
   "web-frameworks-seminar#topic-0": {
+    diagram: ["compare","JSX · ready &&","Render Notice","Vue · v-if","Mount Notice"],
     format: "JSX and Vue",
     scene: "A team compares a conditional JSX expression with a template directive for the same notification.",
     code: "// JSX\n{ready && <Notice/>}\n<!-- Vue -->\n<Notice v-if=\"ready\" />",
@@ -5388,6 +5989,7 @@ const treeTopicGuides = {
     answer: "Verify when the notice mounts, which data it reads and how removing it affects local state."
   },
   "web-frameworks-seminar#topic-1": {
+    diagram: ["compare","React handler","Render snapshot","Solid getter","Current signal"],
     format: "JavaScript",
     scene: "A framework comparison checks whether reading a count after an update accesses a snapshot or a reactive getter.",
     code: "// React\nsetCount(n => n+1)\n// Solid\nsetValue(n => n+1)\nconsole.log(value())",
@@ -5397,6 +5999,7 @@ const treeTopicGuides = {
     answer: "It closes over the current render snapshot. A Solid accessor reads its current signal value when called."
   },
   "web-frameworks-seminar#topic-2": {
+    diagram: ["flow","Course URL","Click lesson","Browser back","Restore course"],
     format: "JavaScript",
     scene: "A team tests a nested course URL both by direct navigation and through browser history.",
     code: "await page.goto(base+'/courses/web')\nawait page.getByRole('link',{name:'Lesson'}).click()\nawait page.goBack()\nawait expect(page).toHaveURL(base+'/courses/web')",
@@ -5406,6 +6009,7 @@ const treeTopicGuides = {
     answer: "The server must resolve the requested path or deliver an appropriate application shell."
   },
   "web-frameworks-seminar#topic-3": {
+    diagram: ["flow","Candidate builds","Accessibility check","Size budget","Rank by latency"],
     format: "JavaScript",
     scene: "A team compares production builds for the same interactive screen before choosing a framework.",
     code: "const candidates = builds.filter(b => b.accessible && b.jsKB <= budget)\ncandidates.sort((a,b) => a.interactiveMs-b.interactiveMs)",

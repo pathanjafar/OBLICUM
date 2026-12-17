@@ -105,6 +105,16 @@ try {
     await page.press('.kt-search input', 'Enter');
     await page.waitForSelector('.kt-panel [data-related="cleanup"]');
     const guide = page.locator('.kt-topic-guide');
+    const figure = guide.locator('svg.kt-figure');
+    if (!(await figure.getAttribute('aria-label')).includes('Clean up A')) failures.push('Missing effect cleanup diagram');
+    await guide.locator('[data-action="diagram"]').click();
+    const zoomed = page.locator('.kt-diagram-dialog[open]');
+    await zoomed.locator('[data-action="larger"]').click();
+    if (await zoomed.locator('output').textContent() !== '125%') failures.push('Diagram zoom failed');
+    await zoomed.locator('[data-action="reset-diagram"]').click();
+    await page.keyboard.press('Escape');
+    await zoomed.waitFor({state:'hidden'});
+    await figure.waitFor();
     if (!(await guide.innerText()).includes('selected parcel') ||
         !(await guide.locator('code').innerText()).includes('subscribeToParcel')) {
       failures.push('Missing useEffect example');
@@ -117,6 +127,7 @@ try {
     await page.click('.kt-panel [data-related="effect-fetch"]');
     await page.click('.kt-panel [data-related="13-rest-api"]');
     await page.waitForSelector('.kt-panel h2:text-is("REST API")');
+    if (!(await figure.getAttribute('aria-label')).includes('GET /api/books/42')) failures.push('Stale topic diagram');
     if ((await guide.innerText()).includes('selected parcel') ||
         !(await guide.locator('code').innerText()).includes('/api/books/42')) {
       failures.push('Topic guide did not follow the REST API cross-link');
@@ -124,6 +135,7 @@ try {
     await page.click('.kt-study > details > summary');
     await page.waitForSelector('.kt-study .kt-sample pre');
     await page.goto(base + '?view=tree&track=typescript&topic=topic-2');
+    await figure.waitFor();
     await guide.getByText(/What happens when identifiers repeat/).waitFor();
     if (!(await guide.locator('code').innerText()).includes('byId<T extends')) {
       failures.push('Missing generic syntax in course topic guide');

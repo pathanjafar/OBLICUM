@@ -54,7 +54,9 @@ The coverage table describes the original curriculum matches. All 554 full-stack
 
 The snippets illustrate the relevant step of an application. They may assume imports, mounted components, database tables, mock data or an initialized service client. Product and system design examples also use queries, configuration and diagrams. The reader displays these examples without executing them.
 
-The [guide data](../../tree-topic-guides.js) uses stable topic IDs. Course entries include the course slug to disambiguate local IDs. Where a topic already had a suitable snippet, the guide reads it from the original record. Personal edits take precedence. The coverage test checks that all 604 topics have distinct examples and that the 1,208 question and answer pairs are present.
+Each real-world example has its own diagram. Select the diagram to enlarge it, use the zoom controls for a closer look and press Escape to return to the same topic. Diagram labels are searchable. The [diagram renderer](../../tree-diagrams.js) draws the examples locally as scalable SVG, including text descriptions for screen readers.
+
+The [guide data](../../tree-topic-guides.js) uses stable topic IDs. Course entries include the course slug to disambiguate local IDs. Each diagram stores a layout name followed by the topic-specific labels. Where a topic already had a suitable snippet, the guide reads it from the original record. Personal edits take precedence. The coverage test checks that all 604 topics have distinct diagrams and examples and that the 1,208 question and answer pairs are present.
 
 ## Editorial references
 

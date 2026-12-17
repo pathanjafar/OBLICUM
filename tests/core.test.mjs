@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v18 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v19 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v18');
-  assert.ok(shellStore, 'install must create orbit-shell-v18');
+  const shellStore = stores.get('orbit-shell-v19');
+  assert.ok(shellStore, 'install must create orbit-shell-v19');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v18 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v19 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v18'), true, 'orbit-shell-v18 must be kept');
+  assert.equal(stores.has('orbit-shell-v19'), true, 'orbit-shell-v19 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3870,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v18', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v19', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4049,7 +4049,7 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v18'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v19'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });
 
@@ -4147,8 +4147,8 @@ test('Full-stack map resolves every roadmap entry and keeps review separate from
   assert.equal(updated.root.totals.solved, 0);
 });
 
-test('Every Knowledge Tree topic has an individual scenario, snippet and two interview answers', () => {
-  const { run } = loadCurriculumContext(['player.js','knowledge-tree.js','tree-topic-guides.js',
+test('Every Knowledge Tree topic has a distinct diagram, scenario, snippet and two interview answers', () => {
+  const { run } = loadCurriculumContext(['player.js','knowledge-tree.js','tree-topic-guides.js','tree-diagrams.js',
     'full-stack-topics.js','full-stack-map.js','app.js']);
   const map = run('buildFullStackMap()');
   const courseTopics = run("courses.flatMap(c => buildKnowledgeTree(c).order.filter(n => n.kind === 'Topic'))");
@@ -4157,6 +4157,8 @@ test('Every Knowledge Tree topic has an individual scenario, snippet and two int
   assert.equal(topics.length, 604);
   assert.equal(run('Object.keys(treeTopicGuides).length'), topics.length);
   const questions = new Set(), answers = new Set(), scenes = new Set(), snippets = new Set();
+  const diagrams = new Set();
+  const layout = run('topicDiagramLayout');
   const render = run('topicGuideMarkup');
   for (const topic of topics) {
     const guide = topic.guide;
@@ -4169,15 +4171,32 @@ test('Every Knowledge Tree topic has an individual scenario, snippet and two int
       answers.add(a);
     }
     const html = render(topic);
+    const {rows,links,kind,labels} = layout(guide.diagram);
+    assert.ok(labels.every(label => typeof label === 'string' && label.trim()), topic.id);
+    const ids = Array.from(rows.flat()).sort((a,b) => a-b);
+    const count = kind === 'exchange' ? 2 : labels.length;
+    assert.deepEqual(ids, Array.from({length:count},(_,i) => i), topic.id);
+    for (const {from,to} of links) {
+      assert.ok(ids.includes(from) && ids.includes(to) && from !== to, topic.id);
+    }
+    if (kind !== 'layers') {
+      assert.ok(ids.every(i => links.some(l => l.from === i || l.to === i)),topic.id);
+    }
+    assert.equal((html.match(/<g class="kt-figure-node /g) || []).length,count);
+    assert.match(html, /class="kt-figure" [^>]*role="img" aria-label="[^"]+"/);
+    assert.match(html, /data-action="diagram"/);
+    diagrams.add(JSON.stringify(guide.diagram));
     assert.equal((html.match(/<summary>/g) || []).length, 2);
     assert.match(html, /data-action="copy"/);
   }
   assert.equal(scenes.size, topics.length);
+  assert.equal(diagrams.size, topics.length);
   assert.equal(snippets.size, topics.length);
   assert.equal(questions.size, 2 * topics.length);
   assert.equal(answers.size, 2 * topics.length);
   const react = map.nodes.get('useEffect');
   assert.equal(run('treeMatches')(map.order,'selected parcel')[0], react);
+  assert.equal(run('treeMatches')(map.order,'subscribe B parcel')[0], react);
   const edited = run('buildFullStackMap')([{id:react.id,code:'<img onerror="test">',explanation:'My notes'}]).nodes.get(react.id);
   assert.equal(edited.explanation,'My notes');
   assert.equal(edited.guide, react.guide);
