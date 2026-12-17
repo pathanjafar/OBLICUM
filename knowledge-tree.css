@@ -283,6 +283,13 @@
 .kt-extra { border-bottom: 1px solid var(--line); padding: 11px 0; line-height: 1.6 }
 .kt-extra summary { cursor: pointer; font-weight: 600 }
 .kt-extra p, .kt-extra pre, .kt-extra details { margin-top: 10px }
+.kt-topic-guide { line-height: 1.65 }
+.kt-topic-guide > h3 { color: var(--accent) }
+.kt-topic-guide > p { border-inline-start: 3px solid var(--accent); padding-inline-start: 14px }
+.kt-topic-guide details:first-of-type { border-top: 1px solid var(--line) }
+.kt-topic-guide summary { padding: 3px 0 }
+.kt-topic-guide summary::marker { color: var(--accent) }
+.kt-topic-guide details p { margin: 7px 0 5px; padding-inline-start: 17px }
 .kt-study a { display: block; padding: 5px 0; color: var(--accent); overflow-wrap: anywhere }
 .kt-study .kt-extra { border-top: 1px solid var(--line); margin: 18px 0 }
 .kt-study button.kt-reference {

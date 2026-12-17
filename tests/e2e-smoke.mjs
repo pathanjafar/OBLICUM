@@ -104,14 +104,30 @@ try {
     await page.fill('.kt-search input', 'useEffect');
     await page.press('.kt-search input', 'Enter');
     await page.waitForSelector('.kt-panel [data-related="cleanup"]');
+    const guide = page.locator('.kt-topic-guide');
+    if (!(await guide.innerText()).includes('selected parcel') ||
+        !(await guide.locator('code').innerText()).includes('subscribeToParcel')) {
+      failures.push('Missing useEffect example');
+    }
+    await guide.locator('summary').last().click();
+    await guide.getByText(/React expects a cleanup function/).waitFor();
     await page.click('.kt-panel [data-action="review"]');
     await page.reload();
     await page.waitForSelector('.kt-panel [data-action="review"][aria-pressed="true"]');
     await page.click('.kt-panel [data-related="effect-fetch"]');
     await page.click('.kt-panel [data-related="13-rest-api"]');
     await page.waitForSelector('.kt-panel h2:text-is("REST API")');
+    if ((await guide.innerText()).includes('selected parcel') ||
+        !(await guide.locator('code').innerText()).includes('/api/books/42')) {
+      failures.push('Topic guide did not follow the REST API cross-link');
+    }
     await page.click('.kt-study > details > summary');
     await page.waitForSelector('.kt-study .kt-sample pre');
+    await page.goto(base + '?view=tree&track=typescript&topic=topic-2');
+    await guide.getByText(/What happens when identifiers repeat/).waitFor();
+    if (!(await guide.locator('code').innerText()).includes('byId<T extends')) {
+      failures.push('Missing generic syntax in course topic guide');
+    }
     if (errors.length) failures.push('Knowledge Tree: ' + errors[0]);
     // Keep the small QR transfer fixture below independent of tree edits.
     await page.evaluate(() => {

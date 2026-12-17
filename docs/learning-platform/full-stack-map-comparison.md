@@ -48,8 +48,18 @@ The map contains 5 phases, 24 categories and 114 topic groups. The 543 entries h
 
 Each category supplies one shared applied example, process diagram, practice prompt with an answer and interview question with an answer. Topics with linked investigations can also display their existing worked examples and challenges. Review marks are independent of course completion and exercise results. The map uses the existing browser storage and backup mechanism. It introduces no new database tables or creation controls.
 
+## Individual topic guides
+
+The coverage table describes the original curriculum matches. All 554 full-stack topics and the 50 additional entries under **Course topics** now have individual guides. Each guide pairs the explanation with a real-world situation, a copyable snippet and two answered interview questions. The first question walks through the example. Open the follow-up to check a design decision, trade-off or edge case. The 24 category exercises remain separate.
+
+The snippets illustrate the relevant step of an application. They may assume imports, mounted components, database tables, mock data or an initialized service client. Product and system design examples also use queries, configuration and diagrams. The reader displays these examples without executing them.
+
+The [guide data](../../tree-topic-guides.js) uses stable topic IDs. Course entries include the course slug to disambiguate local IDs. Where a topic already had a suitable snippet, the guide reads it from the original record. Personal edits take precedence. The coverage test checks that all 604 topics have distinct examples and that the 1,208 question and answer pairs are present.
+
 ## Editorial references
 
 The [React effect guide](https://react.dev/reference/react/useEffect) describes the setup and cleanup cycle. The [Three.js fundamentals](https://threejs.org/manual/en/fundamentals.html) explain how the scene, camera and renderer work together. The [MCP architecture guide](https://modelcontextprotocol.io/docs/learn/architecture) covers hosts, clients and servers.
 
 The notes on browser and server protections draw on [MDN's CSP guide](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CSP) and OWASP guidance on [authentication](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html), [REST APIs](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html) and [file uploads](https://cheatsheetseries.owasp.org/cheatsheets/File_Upload_Cheat_Sheet.html).
+
+The security follow-ups use OWASP guidance on [password storage](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) and [CSRF prevention](https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html). The provider examples use the [OpenAI quickstart](https://platform.openai.com/docs/quickstart), [Gemini quickstart](https://ai.google.dev/gemini-api/docs/quickstart), [Claude Messages API](https://platform.claude.com/docs/en/api/typescript/messages/create), [Ollama chat API](https://docs.ollama.com/api/chat) and [AI SDK text generation guide](https://ai-sdk.dev/docs/reference/ai-sdk-core/generate-text).

@@ -87,10 +87,21 @@ function buildKnowledgeTree(item, changes = []) {
     titles.add(title.toLowerCase());
     concepts ??= add(root, 'concepts', 'Overview', 'Course topics', guides[item.slug][0]);
     const context = item.topicNotes?.[title] || teachingNotes.get(title) || item.description;
-    add(concepts, 'topic-' + index, 'Topic', title, context);
+    const topic = add(concepts, 'topic-' + index, 'Topic', title, context);
+    attachTopicGuide(topic, item.slug + '#' + topic.id);
   });
 
   return indexKnowledgeTree(root, nodes, changes);
+}
+
+// The offline inventory also builds trees without loading the reader assets.
+// Apply defaults before indexing so the learner's saved edits always win.
+function attachTopicGuide(node, key) {
+  if (typeof treeTopicGuides === 'undefined') return;
+  const guide = treeTopicGuides[key];
+  if (!guide) return;
+  node.guide = guide;
+  if (guide.code) node.code = guide.code;
 }
 
 function indexKnowledgeTree(root, nodes, changes) {
@@ -149,7 +160,9 @@ function treeMatches(order, query) {
     if (title === phrase) exact.push(node);
     else if (words.every(w => title.includes(w))) names.push(node);
     else {
-      const text = [title, node.explanation, node.code, node.exercise?.goal, node.task].join(' ').toLowerCase();
+      const g = node.guide;
+      const text = [title, node.explanation, node.code, node.exercise?.goal, node.task,
+        g?.scene, g?.prompt, g?.walkthrough, g?.question, g?.answer].join(' ').toLowerCase();
       if (words.every(w => text.includes(w))) content.push(node);
     }
   }
@@ -354,6 +367,20 @@ function treeCodeBlock(source, label = 'Code example') {
     <pre tabindex="0"><code>${highlightCodeMarkup(source).trimEnd()}</code></pre></div>`;
 }
 
+function topicGuideMarkup(node) {
+  const g = node.guide;
+  const qa = (question, answer, expanded) => `<details class="kt-extra"${expanded ? ' open' : ''}>
+    <summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`;
+  return `<section class="kt-topic-guide">
+    <h3>Real-world example</h3>
+    <p>${escapeHtml(g.scene)}</p>
+    ${node.code ? treeCodeBlock(node.code, node.customCode ? 'Your code' : g.format + ' snippet') : ''}
+    <h3>Interview questions</h3>
+    ${qa(g.prompt, g.walkthrough, !node.customCode)}
+    ${qa(g.question, g.answer, false)}
+  </section>`;
+}
+
 async function renderTreeExamples(host, node, signal) {
   const x = node.exercise || node.study;
   host.parentElement.onclick = async event => {
@@ -375,7 +402,9 @@ async function renderTreeExamples(host, node, signal) {
     host.innerHTML = `<dl class="kt-case"><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
       <dt>${escapeHtml(x.resultLabel)}</dt><dd>${escapeHtml(x.detail)}</dd></dl>`;
   }
-  if (node.examples?.length && !node.customCode) {
+  if (node.guide) {
+    host.innerHTML = topicGuideMarkup(node);
+  } else if (node.examples?.length && !node.customCode) {
     host.innerHTML = node.examples.map(sample => treeCodeBlock(sample.text, sample.lang || 'Code example')).join('');
   } else if (node.code) {
     host.insertAdjacentHTML('beforeend', treeCodeBlock(x?.kind === 'code' ? node.code.replaceAll('§','____') : node.code));

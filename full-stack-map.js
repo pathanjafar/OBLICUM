@@ -438,7 +438,8 @@ const fullStackDetails = {
   ],
   '6-useref-and-usecontext': [
     { id:'useRef', title:'useRef', description:'Keep a DOM handle or another mutable value between renders without causing a re-render. Use state if the value is displayed.', example:'const input = useRef(null)\nconst focus = () => input.current?.focus()' },
-    { id:'useContext', title:'useContext', source:['roadmap-react#lesson-9'] }
+    { id:'useContext', title:'useContext', source:['roadmap-react#lesson-9'],
+      description:'Call useContext at the top level of a component to read the closest matching provider above it. React subscribes that component to the context. When the provider value changes, consumers receive the new value even if an intermediate parent is memoized. Keep frequently changing values separate from stable settings to limit unnecessary updates.' }
   ],
   '6-usememo-and-usecallback': [
     { id:'useMemo', title:'useMemo', description:'Cache a computed value between renders while its dependencies stay equal. Measure expensive calculations before introducing caching.', example:'const visible = useMemo(() => filter(rows, query), [rows, query])' },
@@ -486,12 +487,13 @@ function buildFullStackMap(changes = []) {
     node.category = category.title;
     node.categoryId = category.id;
     node.code = record.example || first?.code || '';
+    attachTopicGuide(node, record.id);
     if (!record.description && first) {
       node.sections = first.sections;
       node.task = first.task;
       node.answer = first.answer;
     }
-    if (!record.example && !first?.customCode) node.examples = first?.examples;
+    if (!node.guide && !record.example && !first?.customCode) node.examples = first?.examples;
     node.study = first?.study;
     node.progress = reviewed.has(node.id) ? 'Reviewed' : '';
     for (const detail of fullStackDetails[record.id] || []) addTopic(node, detail, category, node);
@@ -598,7 +600,7 @@ function fullStackReading(node) {
     ${references.length ? `<h3>In the curriculum</h3>${references.map(ref =>
       `<a href="${esc(ref.href)}">${esc(ref.title)} ↗${ref.progress ? ' · ' + esc(ref.progress) : ''}</a>`).join('')}` : ''}
     <details class="kt-extra">
-      <summary>Applied example${node.category ? ' · ' + esc(node.category) : ''}</summary>
+      <summary>${node.guide ? 'Category practice' : 'Applied example'}${node.category ? ' · ' + esc(node.category) : ''}</summary>
       ${node.explanation !== scene.summary ? `<p>${esc(scene.summary)}</p>` : ''}
       <ol class="kt-flow">${scene.flow.map(stage=>`<li>${esc(stage)}</li>`).join('')}</ol>
       ${treeCodeBlock(scene.example,'Example')}
