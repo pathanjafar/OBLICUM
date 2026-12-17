@@ -73,6 +73,7 @@ function isArraySetKey(key) {
   return (
     key.startsWith('orbit-school.completed.') ||
     key === 'orbit-school.saved.v1' ||
+    key === 'orbit.knowledge-tree.reviewed.v1' ||
     key === 'orbit.roadmap.project.v1'
   );
 }

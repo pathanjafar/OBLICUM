@@ -659,6 +659,7 @@ async function renderRoute() {
   const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio','tree'].includes(view);
   const scripts=[...LAZY_CURRICULUM_SCRIPTS];
   if(view==='tree')scripts.push('knowledge-tree.js');
+  if(view==='tree' && params.get('track')==='full-stack')scripts.push('full-stack-topics.js','full-stack-map.js');
   if(view==='study' && params.get('exercise')?.startsWith('explore-')){
     scripts.push(studyPackFor(params.get('exercise')).file,'study-labs.js');
   }

@@ -99,6 +99,19 @@ try {
     await page.waitForSelector('.kt-card[data-node^="exercise-"]');
     await page.click('.kt [data-action="in"]');
     await page.click('.kt [data-action="fit"]');
+    await page.click('.kt-master');
+    await page.waitForSelector('[data-node="full-stack"]');
+    await page.fill('.kt-search input', 'useEffect');
+    await page.press('.kt-search input', 'Enter');
+    await page.waitForSelector('.kt-panel [data-related="cleanup"]');
+    await page.click('.kt-panel [data-action="review"]');
+    await page.reload();
+    await page.waitForSelector('.kt-panel [data-action="review"][aria-pressed="true"]');
+    await page.click('.kt-panel [data-related="effect-fetch"]');
+    await page.click('.kt-panel [data-related="13-rest-api"]');
+    await page.waitForSelector('.kt-panel h2:text-is("REST API")');
+    await page.click('.kt-study > details > summary');
+    await page.waitForSelector('.kt-study .kt-sample pre');
     if (errors.length) failures.push('Knowledge Tree: ' + errors[0]);
     // Keep the small QR transfer fixture below independent of tree edits.
     await page.evaluate(() => {
