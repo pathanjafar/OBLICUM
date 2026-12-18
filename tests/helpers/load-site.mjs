@@ -59,7 +59,9 @@ export const ALL_CURRICULUM_FILES = [
   'topic-exercises.js',
   'theory-extensions.js',
   'study-topics.js',
-  'study-guide.js'
+  'study-guide.js',
+  'full-stack-topics.js',
+  'course-topics.js'
 ];
 
 function createStorage() {

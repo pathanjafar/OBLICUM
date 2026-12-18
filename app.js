@@ -20,6 +20,7 @@ function escapeHtml(value) {
 function linkTo(target, index) {
   const query = new URLSearchParams(params);
   query.delete('lesson');
+  query.delete('topic');
   query.delete('step');
   query.delete('goal');
   if (target) query.set('course',target.slug);
@@ -119,7 +120,7 @@ function updateList() {
   const words=(params.get('q')||'').trim().toLowerCase().split(/\s+/).filter(Boolean);
   const matches=courses.filter(c=>{
     if(c.roadmap && !allView && !savedView)return false;
-    const text=[c.title,c.description,c.tag,...c.topics,...lessons[c.slug].map(u=>u.title)].join(' ').toLowerCase();
+    const text=[c.title,c.description,c.tag,...c.topics,...lessons[c.slug].map(u=>u.title),...courseTopicMatches(c.slug).map(t=>t.title)].join(' ').toLowerCase();
     return (!savedView||saved.has(c.slug)) && (!params.get('eco')||c.ecosystem.toLowerCase()===params.get('eco')) &&
       (!params.get('level')||c.level.toLowerCase()===params.get('level')||c.roadmap?.topics.some(t=>roadmapLevels[t.level].toLowerCase()===params.get('level'))) && words.every(w=>text.includes(w));
   });
@@ -188,11 +189,12 @@ function outline(c) {
     <div class="overview-mark">${mark(c,true)}<a class="eco" href="?view=all&eco=${c.ecosystem.toLowerCase()}">${c.ecosystem}</a></div>
     <h1>${c.index===0?'Learn Modern <br>Web Development':c.title}</h1><p class="subtitle">${subtitle}</p><p class="lead">${outcome}</p>
     <div class="actions"><a class="primary" href="${linkTo(c,Math.max(0,next))}">${completed.size?(next<0?'Review course':'Continue learning'):'Start the first lesson'}</a>${completed.size>=lessons[c.slug].length&&lessons[c.slug].length?`<a class="secondary" href="?view=portfolio&amp;cert=${escapeHtml(c.slug)}#certificates">Certificate</a>`:''}<a class="secondary" href="?view=study&amp;track=${c.slug}">Find a topic</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
-    ${overview.statsHtml}</div>
+    ${overview.statsHtml}${topicLessonJump(c)}</div>
     ${beforeCourseMarkup(c)}
     <section class="outline outline-cards" id="outline">
       <div class="outline-head" id="lessons"><h2>Course modules</h2>${overview.jumpStripHtml}</div>
       ${overview.modulesHtml}
+      ${topicLessonOutline(c)}
       ${extensionOutline(c)}
       ${nextCourseMarkup(c)}
       ${overview.howHtml}
@@ -576,6 +578,9 @@ function searchSite() {
   for(const c of courses) {
     const courseText=[c.title,c.description,...c.topics,guides[c.slug][0]].join(' ').toLowerCase();
     if(terms.every(t=>courseText.includes(t)))found.push([c,undefined,c.title,c.roadmap?'Roadmap track':'Course overview']);
+    if(trimmed)for(const t of courseTopicMatches(c.slug,terms)){
+      found.push([c,undefined,t.title,c.title+' · '+t.group,t.href]);
+    }
     if(trimmed)lessons[c.slug].forEach((u,i)=>{
       const lessonText=[c.title,u.section,u.title,u.introduction,theoryNote(c,i),u.task||u.challenge].join(' ').toLowerCase();
       if(terms.every(t=>lessonText.includes(t)))found.push([c,i,u.title,c.roadmap?'Roadmap · '+c.title:c.title]);
@@ -656,10 +661,12 @@ async function renderRoute() {
   params=parseRouteParams(location.search,location.hash,location.protocol);
   const rawHash=typeof location!=='undefined'?(location.hash||''):'';
   const view=params.get('view')||(!params.has('course')&&rawHash.includes('sync-backup=')?'sync':null);
-  const needsLazy=params.has('course')||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio','tree'].includes(view);
+  const needsLazy=['course','q','level','eco'].some(key=>params.has(key))||['study','all','saved','online','plan','roadmap','sync','dashboard','review','portfolio','tree'].includes(view);
   const scripts=[...LAZY_CURRICULUM_SCRIPTS];
-  if(view==='tree')scripts.push('knowledge-tree.js','tree-topic-guides.js','tree-diagrams.js');
-  if(view==='tree' && params.get('track')==='full-stack')scripts.push('full-stack-topics.js','full-stack-map.js');
+  const topicLesson=params.has('course') && params.has('topic');
+  if(topicLesson)scripts.push('course-topic-checks.js');
+  if(view==='tree'||topicLesson)scripts.push('knowledge-tree.js','tree-topic-guides.js','tree-diagrams.js');
+  if(view==='tree' && params.get('track')==='full-stack')scripts.push('full-stack-map.js');
   if(view==='study' && params.get('exercise')?.startsWith('explore-')){
     scripts.push(studyPackFor(params.get('exercise')).file,'study-labs.js');
   }
@@ -691,7 +698,8 @@ async function renderRoute() {
   updateNav();
   if(course){
     const n=Number(params.get('lesson'));
-    if(Number.isInteger(n)&&n>=1&&n<=lessons[course.slug].length)renderLesson(course,n-1,{signal});
+    if(topicLesson)renderTopicLesson(course,params.get('topic'));
+    else if(Number.isInteger(n)&&n>=1&&n<=lessons[course.slug].length)renderLesson(course,n-1,{signal});
     else if(course.roadmap)renderTrackOverview(course);
     else outline(course);
   }else if(params.has('course')){

@@ -86,7 +86,8 @@ function studyTopics(c) {
     const extras = exercises.filter(x => x.lesson === index + 1);
     const href = '?course=' + encodeURIComponent(c.slug) + '&lesson=' + (index + 1);
     return { index, unit, href, practice, extras, done: done.has(index),
-      searchable: [c.title, unit.title, unit.introduction, theoryNote(c,index), ...extras.flatMap(x => [x.title, x.goal, x.code, x.answer, x.alternative, x.reason, x.principle, x.walkthrough])].join(' ').toLowerCase() };
+      searchable: [c.title, unit.title, unit.introduction, theoryNote(c,index), linkedTopicNames(c.slug,'lesson-'+index),
+        ...extras.flatMap(x => [linkedTopicNames(c.slug,'exercise-'+x.id),x.title, x.goal, x.code, x.answer, x.alternative, x.reason, x.principle, x.walkthrough])].join(' ').toLowerCase() };
   });
 }
 
@@ -130,7 +131,10 @@ function renderStudyGuide() {
     const words = search.value.toLowerCase().trim().split(/\s+/);
     const rows = topics.filter(t => (!open.checked || !t.done || t.extras.some(x => !x.done)) &&
       words.every(word => t.searchable.includes(word)));
-    main.querySelector('#study-count').textContent = rows.length + (rows.length === 1 ? ' topic' : ' topics');
+    const extra = topicLessons(c.slug).filter(t => (!open.checked || !topicLessonDone(t)) &&
+      words.every(w => (t.group+' '+linkedTopicNames(c.slug,t.id)).toLowerCase().includes(w)));
+    const count = rows.length + extra.length;
+    main.querySelector('#study-count').textContent = count + (count === 1 ? ' topic' : ' topics');
     list.innerHTML = rows.map(t => `<article class="study-topic" id="topic-${t.index+1}"${location.hash === '#topic-' + (t.index+1) ? ' aria-current="location"' : ''}>
       ${lessonRingSvg(t.index + 1, t.done ? 1 : 0, t.done ? 'completed' : '')}
       <div><small>${escapeHtml(t.unit.section || t.unit.level || c.level)}${t.done ? ' · Completed' : ''}</small>
@@ -139,7 +143,7 @@ function renderStudyGuide() {
       <a href="${t.href}&step=${t.practice}">Practice</a></div>
       ${t.extras.some(x=>!open.checked || !x.done) ? `<p class="mini-title">Quick exercises</p><ul aria-label="Quick exercises">${t.extras.filter(x => !open.checked || !x.done).map(x =>
         `<li><a href="${studyUrl(c.slug,x.id)}"><span>${x.kind==='theory'?x.level+' · ':''}${escapeHtml(x.title)}</span><small>${x.done ? '✓ Solved' : 'Try →'}</small></a></li>`).join('')}</ul>` : ''}
-      </div></article>`).join('') || '<p class="empty">No topics match. <button type="button" class="secondary" id="study-reset">Show all topics</button></p>';
+      </div></article>`).join('') + topicLessonOutline(c,extra,!!search.value) || '<p class="empty">No topics match. <button type="button" class="secondary" id="study-reset">Show all topics</button></p>';
     const reset = list.querySelector('#study-reset');
     if (reset) reset.onclick = () => { search.value = ''; open.checked = false; update(); search.focus(); };
   }
@@ -193,6 +197,7 @@ function renderConceptExercise(c, x, next, related) {
     <div class="study-layout concept-layout${lab ? ' investigation' : ''}">
       <article>
         <h1>${title}</h1>
+        ${topicBacklinks(c.slug,'exercise-'+x.id)}
         ${lab ? studyReading(x) : extended ? `<p>${escapeHtml(x.principle)}</p><h2>Worked example</h2>
           <pre><code>${escapeHtml(x.code)}</code></pre><p>${escapeHtml(x.walkthrough)}</p>` :
           `<dl><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
@@ -265,6 +270,7 @@ function renderStudyExercise(c, exercises, x) {
     <div class="study-layout study-challenge">
       <section><p class="study-eyebrow" id="study-state">${x.done ? '✓ Solved · Try again' : 'Fill the gap'}</p>
       <h1>${title}</h1>
+      ${topicBacklinks(c.slug,'exercise-'+x.id)}
       <fieldset class="choices"><legend>${escapeHtml(x.goal)}</legend>
         ${choices.map((choice,i) => `<button type="button" class="choice" data-snippet="${i}" aria-pressed="false"><b>${i ? 'B' : 'A'}</b><code>${escapeHtml(choice)}</code></button>`).join('')}
       </fieldset>

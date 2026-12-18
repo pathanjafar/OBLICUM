@@ -44,6 +44,8 @@ const LAZY_CURRICULUM_SCRIPTS = [
   'theory-extensions.js',
   'study-topics.js',
   'study-guide.js',
+  'full-stack-topics.js',
+  'course-topics.js',
   'player.js'
 ];
 
@@ -111,6 +113,8 @@ const SCRIPT_LOADED_PROBES = {
   ...Object.fromEntries(studyPacks.map(({file,read})=>[file,read])),
   'study-labs.js': () => typeof bindStudyLab === 'function',
   'study-guide.js': () => typeof renderStudyGuide === 'function',
+  'full-stack-topics.js': () => typeof fullStackCategories !== 'undefined',
+  'course-topics.js': () => typeof courseTopicIndex !== 'undefined',
   'player.js': () => typeof renderLesson === 'function'
 };
 

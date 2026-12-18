@@ -1363,7 +1363,7 @@ test('router.js ensureScripts deduplicates script tags in sequential order and r
   const LAZY_CURRICULUM_SCRIPTS = run('LAZY_CURRICULUM_SCRIPTS');
 
   assert.equal(Array.isArray(LAZY_CURRICULUM_SCRIPTS), true);
-  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 46);
+  assert.equal(LAZY_CURRICULUM_SCRIPTS.length, 48);
   assert.equal(LAZY_CURRICULUM_SCRIPTS[0], 'roadmap-content.js');
   assert.equal(LAZY_CURRICULUM_SCRIPTS[LAZY_CURRICULUM_SCRIPTS.length - 1], 'player.js');
 
@@ -2006,7 +2006,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   vm.runInNewContext(swSource, swScope, { filename: 'sw.js' });
 
-  // 1. Install caches shell assets into orbit-shell-v19 without downloading vendor/
+  // 1. Install caches shell assets into orbit-shell-v20 without downloading vendor/
   const installPromises = [];
   for (const fn of listeners.get('install') || []) {
     fn({ waitUntil(p) { installPromises.push(p); } });
@@ -2014,13 +2014,13 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
   await Promise.all(installPromises);
   assert.ok(skipWaitingCalls >= 0);
 
-  const shellStore = stores.get('orbit-shell-v19');
-  assert.ok(shellStore, 'install must create orbit-shell-v19');
+  const shellStore = stores.get('orbit-shell-v20');
+  assert.ok(shellStore, 'install must create orbit-shell-v20');
   assert.ok(shellStore.has('https://orbit.school/app.js'), 'install must cache app.js');
   assert.ok(shellStore.has('https://orbit.school/player.css'), 'install must cache player.css');
   assert.equal([...shellStore.keys()].some(k => k.includes('/vendor/')), false, 'install must NOT precache 39.6 MB vendor/');
 
-  // 2. Activate prunes outdated caches while preserving orbit-shell-v19 & orbit-vendor-v1, and calls clients.claim()
+  // 2. Activate prunes outdated caches while preserving orbit-shell-v20 & orbit-vendor-v1, and calls clients.claim()
   await cachesApi.open('orbit-shell-v0');
   await cachesApi.open('stale-temp-cache');
   await cachesApi.open('orbit-vendor-v1');
@@ -2033,7 +2033,7 @@ test('sw.js routes /vendor/ cache-first, app shell stale-while-revalidate with i
 
   assert.equal(stores.has('orbit-shell-v0'), false, 'outdated cache orbit-shell-v0 must be deleted');
   assert.equal(stores.has('stale-temp-cache'), true, 'unrelated caches must be kept');
-  assert.equal(stores.has('orbit-shell-v19'), true, 'orbit-shell-v19 must be kept');
+  assert.equal(stores.has('orbit-shell-v20'), true, 'orbit-shell-v20 must be kept');
   assert.equal(stores.has('orbit-vendor-v1'), true, 'orbit-vendor-v1 must be kept');
   assert.equal(claimCalls, 1, 'activate must call clients.claim()');
   assert.deepEqual(reloaded, ['https://orbit.school/?course=css'], 'a page running the old scripts must reload once');
@@ -3870,7 +3870,7 @@ test('sw.js cacheFirst and staleWhileRevalidate survive QuotaExceededError durin
   const cfRes = await swScope.cacheFirst({ url: 'https://orbit.school/vendor/acorn/acorn.js' }, 'orbit-vendor-v1', cachesApi, swScope.fetch);
   assert.equal(cfRes.body, 'ok:https://orbit.school/vendor/acorn/acorn.js');
 
-  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v19', cachesApi, swScope.fetch);
+  const swr = swScope.staleWhileRevalidate({ url: 'https://orbit.school/app.js' }, 'orbit-shell-v20', cachesApi, swScope.fetch);
   const swrRes = await swr.responsePromise;
   assert.equal(swrRes.body, 'ok:https://orbit.school/app.js');
   await swr.backgroundPromise;
@@ -4049,7 +4049,7 @@ test('build-site.mjs bundles PNG PWA icons, woff2 fonts, OG metadata, and dist/s
   assert.match(distCss, /vendor\/fonts\/ibm-plex-mono/);
 
   const distSw = readFileSync(new URL('../dist/sw.js', import.meta.url), 'utf8');
-  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v19'/);
+  assert.match(distSw, /SHELL_CACHE\s*=\s*'orbit-shell-v20'/);
   assert.match(distSw, /\/\/ build-digest: [a-f0-9]{12}/);
 });
 
@@ -4224,4 +4224,58 @@ test('Knowledge Tree stores only edits, preserves the curriculum and rejects sta
   assert.equal(item.title, original.root.title);
   assert.ok(Object.keys(run('exportProgressBackup().data')).some(key => key.endsWith(item.slug)));
   assert.equal(build(item, [{ id: 'unknown', parent: 'course', title: 'Extra' }]).nodes.size, original.nodes.size);
+});
+
+test('All 604 tree guides lead to real course destinations with reciprocal topic links', () => {
+  const {run} = loadCurriculumContext(['player.js','knowledge-tree.js','tree-topic-guides.js',
+    'tree-diagrams.js','full-stack-map.js','course-topic-checks.js','app.js']);
+  const map = run('buildFullStackMap()');
+  const courses = run('courses');
+  const trees = new Map(courses.map(c => [c.slug,run('buildKnowledgeTree')(c)]));
+  const index = run('courseTopicIndex');
+  const sources = new Map();
+  for (const [slug,tree] of [...trees, ['full-stack',map]]) {
+    for (const topic of tree.order.filter(t => t.kind === 'Topic')) {
+      sources.set(slug+'#'+topic.id, topic);
+    }
+  }
+  assert.equal(sources.size,604);
+  assert.equal(index.references.size,sources.size);
+  const backlinks = run('topicBacklinks');
+  for (const [key,topic] of sources) {
+    const refs = index.references.get(key);
+    assert.ok(refs?.length,key);
+    for (const ref of refs) {
+      const [slug,id] = ref.split('#');
+      const target = trees.get(slug)?.nodes.get(id);
+      assert.ok(target?.href,ref);
+      assert.equal(target.href,run('courseReferenceHref')(ref),key);
+      if (ref === refs[0]) assert.equal(topic.href,target.href,key);
+      const [track,node] = key.split('#');
+      assert.ok(backlinks(slug,id).includes('track='+track+'&amp;topic='+node+'"'),key);
+    }
+  }
+  for (const record of run('fullStackCategories.flatMap(c => c.groups.flatMap(g => g.topics))')) {
+    if (record.source) assert.deepEqual(index.references.get('full-stack#'+record.id),record.source);
+  }
+  assert.equal(map.nodes.get('16-webrtc').href,map.nodes.get('24-webrtc').href);
+  assert.equal(map.nodes.get('18-mvc').href,map.nodes.get('12-mvc-architecture').href);
+  assert.equal(map.nodes.get('cleanup').href,'?view=study&track=roadmap-react&exercise=explore-effects');
+  const checks = run('courseTopicChecks');
+  const extra = [...index.byCourse.values()].flat();
+  assert.equal(extra.length,227);
+  assert.equal(new Set(extra.map(t => t.href)).size,extra.length);
+  assert.equal(new Set(extra.map(t => t.title.toLowerCase())).size,extra.length);
+  assert.equal(Object.keys(checks).length,extra.length);
+  const coreTitles = new Set(run('Object.values(lessons).flat().map(t => t.title.toLowerCase())'));
+  for (const t of extra) {
+    const key = t.key.replace(/^full-stack#/,'');
+    assert.ok(!coreTitles.has(t.title.toLowerCase()),key);
+    const [question,correct,other] = checks[key];
+    assert.ok(question && correct && other && correct !== other,key);
+    const node = trees.get(t.slug).nodes.get(t.id);
+    assert.ok(node.guide?.diagram && node.code && node.explanation,key);
+    assert.ok(run('courseTopicMatches')(t.slug,[t.title.toLowerCase()]).some(row=>row.href===t.href),key);
+    assert.ok(run('topicLessonOutline')(courses.find(c=>c.slug===t.slug)).includes(t.href.replace('&','&amp;')),key);
+  }
 });

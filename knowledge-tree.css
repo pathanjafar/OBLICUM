@@ -396,3 +396,36 @@
 @media (max-width:360px) {
   .kt-tools button { padding-inline: 4px; font-size: 12px }
 }
+
+/* Course outlines, topic lessons and links back to the map. */
+.topic-lessons, .course-tree-links { margin-block: 24px; min-width: 0; overflow-wrap: anywhere }
+.topic-lessons > p { color: var(--muted); margin: 6px 0 16px }
+.topic-lessons details, .course-tree-links {
+  border: 1px solid var(--line); border-radius: var(--r2); background: var(--bg);
+}
+.topic-lessons details + details { margin-top: 10px }
+.topic-lessons summary, .course-tree-links summary {
+  padding: 15px 18px; cursor: pointer; font-weight: 600; color: var(--ink); line-height: 1.45;
+}
+.topic-lessons small { margin-left: 6px; color: var(--muted); font: var(--t1) var(--mono) }
+.topic-lessons ul { padding: 0 18px 10px; margin: 0; list-style: none }
+.topic-lessons li a, .course-tree-links a {
+  display: flex; gap: 10px; justify-content: space-between; align-items: center;
+  padding-block: 12px; min-height: 44px; border-top: 1px solid var(--line); color: var(--accent);
+  font-size: var(--t2); line-height: 1.5;
+}
+.topic-lessons li a span { font-size: var(--t1); flex-shrink: 0 }
+.course-tree-links a { margin-inline: 18px }
+.topic-reader .kt-topic-guide > h3 { margin: 24px 0 10px }
+.topic-reader .kt-sample pre { background: transparent; margin: 0 }
+.topic-reader .kt-sample h3 { color: inherit }
+.topic-reader .kt-sample button { color: inherit; cursor: pointer }
+.topic-reader .concept-check .choice { align-items: center }
+.topic-reader .concept-check legend { margin-block: 8px 14px }
+.topic-reader #topic-feedback:not(:empty) { margin-top: 16px; line-height: 1.6 }
+.topic-reader .actions a { white-space: normal; height: auto; text-align: left }
+@media (min-width: 960px) {
+  .topic-reader .concept-work { position: sticky; top: 96px }
+  .topic-lessons ul { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 28px }
+  .study-index .topic-lessons ul { display: block }
+}

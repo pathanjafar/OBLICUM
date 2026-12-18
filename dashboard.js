@@ -703,6 +703,7 @@ function renderCourseShowcaseCard(c, options = {}) {
   const hits = words.length
     ? units.map((unit, index) => ({ unit, index })).filter(({ unit }) => words.every(w => unit.title.toLowerCase().includes(w))).slice(0, 3)
     : [];
+  const related = words.length && typeof courseTopicMatches === 'function' ? courseTopicMatches(c.slug,words).slice(0,3) : [];
   const status = units.length && done >= units.length
     ? '<span class="mod-pill mod-pill-done">Completed</span>'
     : started ? `<a class="course-row-continue" href="${dashEscape(href(resolveCourseActiveLesson(c.slug, units, completedSet, lastActivity)))}" aria-label="Continue ${dashEscape(c.title)}">Continue</a>` : '';
@@ -710,7 +711,8 @@ function renderCourseShowcaseCard(c, options = {}) {
   return `<article class="course-row" id="${dashEscape((options.idPrefix || 'card-') + c.slug)}">
     <span class="course-row-mark" aria-hidden="true">${dashEscape(symbol)}</span>
     <div class="course-row-copy"><h3><a href="${dashEscape(href())}">${dashEscape(c.title)}</a></h3><p>${dashEscape(summary)}</p>
-      ${hits.length ? `<p class="course-row-hits">Lessons: ${hits.map(({ unit, index }) => `<a href="${dashEscape(href(index))}">${dashEscape(unit.title)}</a>`).join(', ')}</p>` : ''}</div>
+      ${hits.length ? `<p class="course-row-hits">Lessons: ${hits.map(({ unit, index }) => `<a href="${dashEscape(href(index))}">${dashEscape(unit.title)}</a>`).join(', ')}</p>` : ''}
+      ${related.length ? `<p class="course-row-hits">Topics · ${related.map(t => `<a href="${dashEscape(t.href)}">${dashEscape(t.title)}</a>`).join(', ')}</p>` : ''}</div>
     <div class="course-row-meta"><span>${units.length} ${units.length === 1 ? 'lesson' : 'lessons'}</span><span>${dashEscape(level)}</span></div>
     <div class="course-row-state">${started ? cardProgressMarkup(c.slug, store) : ''}${status}</div>
     ${typeof bookmark === 'function' ? bookmark(c) : ''}

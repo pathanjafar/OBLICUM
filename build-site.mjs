@@ -28,6 +28,8 @@ export const SITE_RUNTIME_ASSETS = [
   'tree-diagrams.js',
   'full-stack-topics.js',
   'full-stack-map.js',
+  'course-topics.js',
+  'course-topic-checks.js',
   'offline-cache.js',
   'sw.js',
   'manifest.webmanifest',

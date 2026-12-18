@@ -821,3 +821,36 @@ const fullStackCategories = [
     ] },
   ] },
 ];
+
+// The roadmap groups several hooks together. Give each a separate destination
+// and connect the effect lifecycle to the existing interactive examples.
+const fullStackDetails = {
+  '23-problem-identification': [
+    { id:'product-idea', title:'Product idea', description:'Describe a user, a recurring problem and one outcome you could measure. Before building a scheduling tool, observe how a team currently books meetings and count the messages needed to agree on a time.' }
+  ],
+  '6-usestate-and-useeffect': [
+    { id:'useState', title:'useState', source:['roadmap-react#lesson-2'] },
+    { id:'useEffect', title:'useEffect', source:['roadmap-react#exercise-explore-effects','roadmap-react#lesson-7'],
+      description:'Use an effect to synchronize a committed component with an external system. React runs setup after commit. When a dependency changes, React runs the previous cleanup before the new setup. Cleanup also runs on unmount. Keep calculations that need no external system in the render itself.' }
+  ],
+  useEffect: [
+    { id:'dependencies', title:'Dependency array', description:'Include each reactive value read by the effect. React compares dependency values using Object.is. Omitting the list schedules the effect after every commit. An empty list suits setup that reads no changing props or state.',
+      example:'useEffect(() => { document.title = title }, [title])' },
+    { id:'cleanup', title:'Cleanup function', description:'Return a function that releases the resources acquired by this setup. The function closes over the original subscription, so a later change can release the right resource.',
+      example:'useEffect(() => {\n  const id = setInterval(tick, delay)\n  return () => clearInterval(id)\n}, [tick, delay])' },
+    { id:'effect-fetch', title:'API fetching', source:['roadmap-javascript#exercise-explore-js-cancel'],
+      description:'A second request may finish before the first. Cancel stale work and guard state updates when the key changes. Prefer the framework data layer when it already manages caching and server rendering.' }
+  ],
+  '6-useref-and-usecontext': [
+    { id:'useRef', title:'useRef', description:'Keep a DOM handle or another mutable value between renders without causing a re-render. Use state if the value is displayed.', example:'const input = useRef(null)\nconst focus = () => input.current?.focus()' },
+    { id:'useContext', title:'useContext', source:['roadmap-react#lesson-9'],
+      description:'Call useContext at the top level of a component to read the closest matching provider above it. React subscribes that component to the context. When the provider value changes, consumers receive the new value even if an intermediate parent is memoized. Keep frequently changing values separate from stable settings to limit unnecessary updates.' }
+  ],
+  '6-usememo-and-usecallback': [
+    { id:'useMemo', title:'useMemo', description:'Cache a computed value between renders while its dependencies stay equal. Measure expensive calculations before introducing caching.', example:'const visible = useMemo(() => filter(rows, query), [rows, query])' },
+    { id:'useCallback', title:'useCallback', description:'Cache a function identity while dependencies stay equal. A stable callback can avoid invalidating a memoized child. Keep captured values in the dependency list.', example:'const choose = useCallback(id => select(projectId, id), [projectId, select])' }
+  ],
+  '2-fetch-api': [
+    { id:'axios-fetch', title:'Axios and Fetch', description:'Fetch resolves for HTTP error responses, so inspect response.ok. Axios normally rejects responses outside the successful status range. Normalize errors at the client boundary and handle cancellations separately.', example:'const res = await fetch("/api/books")\nif (!res.ok) throw Error(String(res.status))\nconst books = await res.json()' }
+  ]
+};

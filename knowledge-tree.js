@@ -88,8 +88,30 @@ function buildKnowledgeTree(item, changes = []) {
     concepts ??= add(root, 'concepts', 'Overview', 'Course topics', guides[item.slug][0]);
     const context = item.topicNotes?.[title] || teachingNotes.get(title) || item.description;
     const topic = add(concepts, 'topic-' + index, 'Topic', title, context);
-    attachTopicGuide(topic, item.slug + '#' + topic.id);
+    const key = item.slug + '#' + topic.id;
+    attachTopicGuide(topic, key);
+    const [ref] = courseTopicIndex.references.get(key) || [];
+    if (ref) topic.href = courseReferenceHref(ref);
   });
+
+  // Extension lessons have stable addresses and their own check progress.
+  // Catalog concepts above already occupy a node in this course.
+  const extensions = new Map();
+  for (const lesson of topicLessons(item.slug)) {
+    if (nodes.has(lesson.id)) {
+      if (topicLessonDone(lesson)) nodes.get(lesson.id).progress = 'Complete';
+      continue;
+    }
+    if (!extensions.has(lesson.group)) {
+      const group = add(root, 'extension-' + lesson.id, 'Topic group', lesson.group,
+        topicLessons(item.slug).filter(t => t.group === lesson.group).map(t => t.title).join(' · '));
+      extensions.set(lesson.group, group);
+    }
+    const topic = add(extensions.get(lesson.group), lesson.id, 'Topic lesson', lesson.title,
+      lesson.explanation, lesson.code, lesson.href);
+    attachTopicGuide(topic, lesson.guideKey);
+    if (topicLessonDone(lesson)) topic.progress = 'Complete';
+  }
 
   return indexKnowledgeTree(root, nodes, changes);
 }
@@ -383,9 +405,8 @@ function topicGuideMarkup(node) {
   </section>`;
 }
 
-async function renderTreeExamples(host, node, signal) {
-  const x = node.exercise || node.study;
-  host.parentElement.onclick = async event => {
+function bindExampleCopy(container) {
+  container.onclick = async event => {
     const copy = event.target.closest('[data-action="copy"]');
     if (!copy) return;
     const code = copy.closest('.kt-sample').querySelector('code');
@@ -400,6 +421,11 @@ async function renderTreeExamples(host, node, signal) {
       copy.textContent = 'Selected';
     }
   };
+}
+
+async function renderTreeExamples(host, node, signal) {
+  const x = node.exercise || node.study;
+  bindExampleCopy(host.parentElement);
   if (x?.kind === 'case') {
     host.innerHTML = `<dl class="kt-case"><dt>Starting condition</dt><dd>${escapeHtml(x.start)}</dd>
       <dt>${escapeHtml(x.resultLabel)}</dt><dd>${escapeHtml(x.detail)}</dd></dl>`;
@@ -731,7 +757,7 @@ function renderKnowledgeTree({ signal }) {
       ${path.length ? `<nav class="kt-path" aria-label="Topic path">${path.map(p=>`<button data-related="${escapeHtml(p.id)}">${escapeHtml(p.title)}</button>`).join(' / ')}</nav>` : ''}
       <h2>${escapeHtml(node.title)}</h2>
       <div class="kt-actions">
-        ${node.href ? `<a class="kt-source" href="${escapeHtml(node.href)}">Open ${node.kind.toLowerCase()} →</a>` : ''}
+        ${node.href ? `<a class="kt-source" href="${escapeHtml(node.href)}">Open ${node.kind === 'Topic' ? 'in Courses' : node.kind.toLowerCase()} →</a>` : ''}
         ${canFocus ? treeButton('focus','focus','Focus branch',true) : ''}
         ${master && node.kind === 'Topic' ? `<button type="button" data-action="review" aria-pressed="${!!node.progress}">${node.progress ? '✓ Reviewed' : 'Mark reviewed'}</button>` : ''}
       </div>

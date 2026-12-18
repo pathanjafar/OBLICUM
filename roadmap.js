@@ -414,11 +414,12 @@ function renderTrackOverview(c) {
   main.innerHTML=`<div class="overview"><div class="band"><div class="trail">${backLink('Full-stack roadmap','?view=roadmap')}</div>
     ${mark(c,true)}<h1>${escapeHtml(c.title)}</h1><p class="lead">${escapeHtml(c.description)}</p>
     <div class="actions roadmap-actions"><a class="primary" href="${linkTo(c,Math.max(next,0))}">${completed.size?(next<0?'Review lessons':'Continue learning'):'Start the first lesson'}</a><a class="secondary" href="?view=study&amp;track=${c.slug}">Topics &amp; practice</a>${bookmark(c,true)}${typeof courseShareButtonMarkup==='function'?courseShareButtonMarkup():''}</div>
-    ${overview.statsHtml}</div>
+    ${overview.statsHtml}${topicLessonJump(c)}</div>
     ${beforeCourseMarkup(c)}
     <section id="outline" class="outline outline-cards">
       <div class="outline-head" id="lessons"><h2>Track modules</h2>${overview.jumpStripHtml}</div>
       ${overview.modulesHtml}
+      ${topicLessonOutline(c)}
       ${nextCourseMarkup(c)}
       ${overview.howHtml}
       <dl class="facts"><div><dt>How it runs</dt><dd>${overview.runtimeHtml}</dd></div></dl>

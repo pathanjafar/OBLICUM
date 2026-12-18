@@ -141,6 +141,55 @@ try {
       failures.push('Missing generic syntax in course topic guide');
     }
     if (errors.length) failures.push('Knowledge Tree: ' + errors[0]);
+    await page.click('.kt-panel .kt-source');
+    await page.click('.course-tree-links summary');
+    await page.waitForSelector('.course-tree-links [href*="track=typescript&topic=topic-2"]');
+    const topicPage = await browser.newPage({viewport:{width:375,height:812}});
+    topicPage.on('pageerror', error => failures.push('Course topic: ' + error.message));
+    await topicPage.goto(base + '?view=all&q=DynamoDB');
+    await topicPage.click('.course-row-hits a:text-is("DynamoDB")');
+    await topicPage.waitForSelector('.topic-reader h1:text-is("DynamoDB")');
+    await topicPage.click('#theme');
+    await topicPage.click('.kt-diagram button');
+    await topicPage.waitForSelector('.kt-diagram-dialog[open]');
+    await topicPage.keyboard.press('Escape');
+    await topicPage.click('.choice:has-text("random partition")');
+    await topicPage.waitForSelector('[data-result="wrong"]');
+    await topicPage.click('.choice:has-text("shared partition")');
+    await topicPage.waitForSelector('[data-result="right"]');
+    await topicPage.reload();
+    await topicPage.waitForSelector('#topic-state:has-text("Complete")');
+    if (await topicPage.evaluate(() => document.documentElement.scrollWidth > innerWidth ||
+        localStorage.getItem('orbit-school.completed.roadmap-databases'))) failures.push('Topic overflow or core progress changed');
+    await topicPage.click('.course-tree-links summary');
+    await topicPage.click('.course-tree-links a');
+    await topicPage.waitForSelector('.kt-panel h2:text-is("DynamoDB")');
+    await topicPage.click('.kt-panel .kt-source');
+    await topicPage.click('.topic-reader .back');
+    await topicPage.waitForSelector('#topic-lessons a:has-text("DynamoDB"):has-text("Complete")');
+    await topicPage.goto(base+'?view=study&track=roadmap-databases');
+    await topicPage.fill('#study-search','Pinecone');
+    await topicPage.click('#study-list a:has-text("Pinecone")');
+    await topicPage.waitForSelector('.topic-reader h1:text-is("Pinecone")');
+    // Exercise each optional lesson's real renderer in a narrow viewport.
+    const broken = await topicPage.evaluate(() => {
+      const invalid = [];
+      for (const c of courses) {
+        for (const lesson of topicLessons(c.slug)) {
+          renderTopicLesson(c,lesson.id);
+          const reader = document.querySelector('.topic-reader');
+          if (reader.querySelector('h1').textContent !== lesson.title ||
+              !reader.querySelector('.kt-sample code')?.textContent.trim() ||
+              !reader.querySelector('svg.kt-figure') ||
+              !reader.querySelector('.course-tree-links a') ||
+              reader.querySelectorAll('button.choice').length !== 2 ||
+              document.documentElement.scrollWidth > innerWidth) invalid.push(lesson.title);
+        }
+      }
+      return invalid;
+    });
+    if (broken.length) failures.push('Invalid topic lesson layout: ' + broken.join(', '));
+    await topicPage.close();
     // Keep the small QR transfer fixture below independent of tree edits.
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage)) {
