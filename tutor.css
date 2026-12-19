@@ -1,0 +1,84 @@
+/* A single persistent companion, independent of the lesson scroll area. */
+#tutor-open, #tutor {
+  position: fixed; inset: auto max(18px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) auto;
+  z-index: 12; margin: 0; box-shadow: 0 8px 32px #17102125, 0 2px 6px #17102114;
+}
+#tutor-open:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 9px; padding: 12px 18px; border: 0;
+  border-radius: 32px; background: var(--dark); color: var(--on-dark);
+  font-size: var(--t1); font-weight: 700;
+}
+#tutor-open:hover { box-shadow: 0 0 0 3px var(--accent) }
+#tutor {
+  padding: 0; width: min(408px,100vw - 36px); height: min(635px,100dvh - 42px);
+  max-width: none; max-height: none; background: var(--bg); color: var(--ink);
+  border: 1px solid var(--line); border-radius: 21px; font-size: var(--t1);
+  overflow: hidden;
+}
+#tutor[open] { display: grid; grid-template-rows: auto minmax(0,1fr) auto }
+#tutor[open].tutor-full { inset: 0; width: 100%; height: 100dvh; border: none; border-radius: 0 }
+body:has(#tutor.tutor-full[open]) { overflow: hidden }
+#tutor [hidden] { display: none }
+#tutor :is(.tutor-bar,.tutor-compose,.tutor-image) { display: flex; align-items: center; gap: 4px }
+#tutor .tutor-bar { padding: 15px; border-bottom: 1px solid var(--line) }
+#tutor .tutor-bar div { min-width: 0; flex: 1; margin-inline: 7px }
+#tutor .tutor-bar strong { font-size: 16px; letter-spacing: -.4px }
+#tutor .tutor-logo, #tutor button:not([hidden]) {
+  display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 36px; height: 36px; padding: 0; color: var(--ink); background: transparent;
+  border: 0; border-radius: 12px;
+}
+#tutor .tutor-logo, #tutor button:not([hidden]):hover { background: var(--wash); color: var(--accent) }
+#tutor-topic { display: block; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+#tutor .tutor-scroll { overflow: auto; overscroll-behavior: contain; padding: 20px }
+#tutor :is(.tutor-welcome,.tutor-log,form) { margin-inline: auto; width: 100%; max-width: 760px }
+#tutor .tutor-welcome { padding: clamp(0px,4vh,50px) 2px 0 }
+#tutor h2 { font-size: clamp(21px,3vw,25px); line-height: 1.3; letter-spacing: -.8px; margin: 0; max-width: 22ch }
+#tutor p { margin: 8px 0 18px; color: var(--muted); font-size: 14px }
+#tutor .tutor-welcome button:not([hidden]) {
+  display: flex; width: fit-content; height: auto; padding: 10px 14px; text-align: left;
+  border-radius: 14px; border: 1px solid var(--line); margin-bottom: 8px; font-weight: 600;
+}
+#tutor .tutor-log > div { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; margin-bottom: 16px }
+#tutor .tutor-question { margin-left: auto; max-width: 88%; width: fit-content; background: var(--wash); padding: 10px 14px; border-radius: 16px 16px 4px 16px }
+#tutor .tutor-answer::before { display: block; content: "Orbit Tutor"; color: var(--accent); font-weight: 700; margin-bottom: 3px }
+#tutor pre { margin-block: 4px; padding: 14px; background: #1e1d26; color: #f7f4fa; font: 13px/1.65 var(--mono); overflow: auto; border-radius: 10px }
+#tutor form { padding: 0 14px 12px; min-width: 0 }
+#tutor [role=status] { margin: 6px 4px; font-size: 13px }
+#tutor [role=status]:empty { display: none }
+#tutor .tutor-compose { border: 1px solid var(--line); border-radius: 16px; padding: 6px; background: var(--surface) }
+#tutor .tutor-compose:focus-within { border-color: var(--accent) }
+#tutor textarea {
+  padding: 7px 3px; width: 100%; min-width: 0; border: none; outline: 0; color: var(--ink);
+  font: 16px/22px var(--font); resize: none; min-height: 36px; background: transparent;
+}
+#tutor button[type=submit]:not([hidden]) { color: var(--bg); background: var(--accent); border-radius: 50% }
+#tutor .tutor-note { font-size: 11px; text-align: center; color: var(--muted); display: block; margin: 8px 4px 0 }
+#tutor .tutor-image:not([hidden]) { display: flex; align-items: center; gap: 8px; margin-bottom: 8px }
+#tutor .tutor-image img { width: 58px; height: 52px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px }
+#tutor .tutor-image[hidden] { display: none }
+@media(max-width:620px) {
+  #tutor-open:not([hidden]) { padding: 13px; right: 12px; bottom: max(12px,env(safe-area-inset-bottom)) }
+  #tutor-open span { display: none }
+  #tutor[open]:not(.tutor-full) { inset: auto 8px max(8px,env(safe-area-inset-bottom)); width: auto; height: min(80dvh,630px) }
+  #tutor .tutor-bar { padding: 10px }
+  #tutor .tutor-scroll { padding: 14px }
+  #tutor form { padding-bottom: max(10px,env(safe-area-inset-bottom)) }
+}
+#tutor select {
+  max-width: 100%; padding: 6px 8px; border-radius: 9px; margin: 6px 0 8px;
+  background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+  font: 600 13px var(--font); cursor: pointer;
+}
+
+/* Keep the tree's right-hand explanation visible while chatting. */
+@media (min-width: 920px) {
+  body:has(.kt-panel:not([hidden])) #tutor:not(.tutor-full,.tutor-swapped),
+  body:not(:has(.kt-panel:not([hidden]))) #tutor.tutor-swapped:not(.tutor-full) {
+    left: max(18px,env(safe-area-inset-left)); right: auto;
+  }
+}
+#tutor.tutor-full [data-dock]:not([hidden]) { display: none }
+@media (max-width: 919px) {
+  #tutor [data-dock]:not([hidden]) { display: none }
+}

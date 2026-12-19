@@ -35,6 +35,12 @@ jobs:
       - name: Run HTTP build smoke check
         run: npm run smoke
 
+      - name: Configure optional tutor backend after test builds
+        if: vars.TUTOR_API_URL != ''
+        env:
+          TUTOR_API_URL: ${{ vars.TUTOR_API_URL }}
+        run: node build-site.mjs
+
       - name: Add .nojekyll for clean static serving
         run: touch dist/.nojekyll
 

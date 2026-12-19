@@ -738,6 +738,7 @@ function renderKnowledgeTree({ signal }) {
 
   function showDetails(node) {
     selected = node.id;
+    window.orbitTutor?.tree(item.slug,node);
     const path = [];
     for (let p = node.parent; p; p = p.parent) path.unshift(p);
     const x = node.exercise;
@@ -825,6 +826,7 @@ function renderKnowledgeTree({ signal }) {
   function closeDetails(restoreFocus = false) {
     const card = listing ? outline.querySelector('.kt-selected') : elements.get(selected)?.card;
     selected = null;
+    window.orbitTutor?.tree(item.slug,tree.root);
     panel.hidden = true;
     map.inert = outline.inert = false;
     panel.classList.remove('kt-reading');
@@ -984,5 +986,6 @@ function renderKnowledgeTree({ signal }) {
     if (topic.children.length) expanded.add(topic.id);
     showDetails(topic);
   }
+  if (!selected) window.orbitTutor?.tree(item.slug,branchRoot);
   draw(selected || branchRoot.id, false, true);
 }

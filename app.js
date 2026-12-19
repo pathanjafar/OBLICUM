@@ -696,6 +696,7 @@ async function renderRoute() {
   saved=readSet(storageKey);
   main.classList.remove('player-wrap');
   updateNav();
+  if(view!=='tree' || course)window.orbitTutor?.route(course,view,params);
   if(course){
     const n=Number(params.get('lesson'));
     if(topicLesson)renderTopicLesson(course,params.get('topic'));

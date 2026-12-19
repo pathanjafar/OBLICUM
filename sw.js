@@ -1,5 +1,5 @@
 // Raise this number with every release that changes scripts. Returning visitors then get one complete set of files.
-const SHELL_CACHE = 'orbit-shell-v20';
+const SHELL_CACHE = 'orbit-shell-v21';
 const VENDOR_CACHE = 'orbit-vendor-v1';
 const ACTIVE_CACHES = [SHELL_CACHE, VENDOR_CACHE];
 
@@ -10,6 +10,8 @@ const SHELL_ASSETS = [
   'styles.css',
   'player.css',
   'knowledge-tree.css',
+  'tutor.js',
+  'tutor.css',
   'knowledge-tree.js',
   'tree-topic-guides.js',
   'tree-diagrams.js',

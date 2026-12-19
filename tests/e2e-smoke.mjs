@@ -4,6 +4,7 @@
 // 3. If Playwright is installed locally, opens each view in Chromium and fails on page errors.
 //    Without Playwright the browser step is reported as skipped.
 // Run: node tests/e2e-smoke.mjs
+import { checkTutor } from './tutor.mjs';
 import { checkInvestigations } from './investigations.mjs';
 import { existsSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -60,6 +61,7 @@ try {
     ].filter(Boolean);
     const exe = candidates.find(p => existsSync(p));
     const browser = await playwright.chromium.launch(exe ? { executablePath: exe } : {});
+    await checkTutor(browser, base);
     await checkInvestigations(browser, base);
     const page = await browser.newPage();
     const errors = [];

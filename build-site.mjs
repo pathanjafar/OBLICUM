@@ -159,7 +159,14 @@ async function collectRelativeFiles(dirUrl, prefix) {
 }
 
 export async function buildSite({ root = DEFAULT_ROOT, output = new URL('dist/', root), hook } = {}) {
-  const html = await readFile(new URL('index.html', root), 'utf8');
+  let html = await readFile(new URL('index.html', root), 'utf8');
+  // Optional public address for static deployments. Never inject credentials.
+  if (process.env.TUTOR_API_URL) {
+    const api = new URL(process.env.TUTOR_API_URL);
+    if (api.protocol !== 'https:' || api.username || api.password || api.pathname !== '/api/chat' || api.search || api.hash)
+      throw Error('TUTOR_API_URL must be an HTTPS address ending in /api/chat');
+    html = html.replace('</head>', `  <meta name="tutor-endpoint" content="${api.origin}/api/chat">\n</head>`);
+  }
   const mergedHook = Array.isArray(hook) ? { extraAssets: hook, root } : { ...(hook || {}), root };
   const assets = getBuildAssets(html, mergedHook);
 

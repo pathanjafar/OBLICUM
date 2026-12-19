@@ -8,7 +8,8 @@
     "build": "node build-site.mjs",
     "test": "node --test tests/curriculum.test.mjs tests/core.test.mjs tests/labs.test.mjs",
     "smoke": "node tests/e2e-smoke.mjs",
-    "serve": "python -m http.server 4173 -b 127.0.0.1 -d dist"
+    "serve": "python -m http.server 4173 -b 127.0.0.1 -d dist",
+    "serve:tutor": "node build-site.mjs && python -B tools/serve-tutor.py"
   },
   "devDependencies": {
     "@fontsource/ibm-plex-mono": "^5.2.7",
