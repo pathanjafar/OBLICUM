@@ -15,6 +15,10 @@ The static `npm run serve` command only serves the built files.
 
 ## Hosting
 
+For OBLICUM, push to `main` or run **Deploy Orbit Tutor and GitHub Pages** from the Actions tab. The workflow tests both parts, deploys the Python function to the dedicated Vercel project and checks a live Nemotron response before publishing the Pages artifact. The check uses one short model request per deployment.
+
+GitHub Actions uses the public repository variables `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` and `TUTOR_API_URL`. The Vercel OIDC policy allows deployment from this repository's `.github/workflows/deploy.yml` on `main` only. The NVIDIA key stays in Vercel. After rotating it, rerun the workflow to pick up the new value. To temporarily publish only the local study guide, remove `TUTOR_API_URL` and rerun the workflow.
+
 The Python function in `api/chat.py` handles `POST /api/chat`. For a Vercel preview set the private server environment variable `NVIDIA_API_KEY` and set `TUTOR_ORIGIN` to the exact browser origin, including the scheme and no path. For a same-origin preview that is the preview's own origin.
 
 To use a separately hosted backend with GitHub Pages, set the function's `TUTOR_ORIGIN` to `https://pathanjafar.github.io`. Set the repository Actions **variable** `TUTOR_API_URL` to the HTTPS address of the function ending in `/api/chat`, then rebuild Pages. This address is public. Never put credentials in it. Without a backend address, GitHub Pages offers local study notes only.

@@ -1,0 +1,5 @@
+{
+  "framework": null,
+  "functions": { "api/chat.py": { "maxDuration": 90 } },
+  "git": { "deploymentEnabled": false }
+}
