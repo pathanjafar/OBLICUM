@@ -95,7 +95,10 @@ jobs:
           audience: https://github.com/pathanjafar
 
       - name: Deploy Orbit Tutor
-        run: vercel deploy --cwd "$RUNNER_TEMP/tutor" --prod --yes --non-interactive
+        # Start the CLI outside the checkout so it cannot read the Pages build config.
+        run: |
+          cd "$RUNNER_TEMP/tutor"
+          vercel deploy --prod --yes --non-interactive
 
       - name: Check the live tutor before publishing Pages
         env:
